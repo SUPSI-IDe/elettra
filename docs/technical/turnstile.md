@@ -1,8 +1,9 @@
-# Turnstile registration integration
+# Turnstile authentication integration
 
 Registration mounts the reusable CAPTCHA component and sends its token to
-`POST /auth/register`. Login does not mount it yet; conditional login protection
-is a later step. No real widget credentials are required for local development.
+`POST /auth/register`. Login mounts it only when requested by the backend and
+sends the token to `POST /auth/login`. No real widget credentials are required
+for local development.
 
 ## Registration flow
 
@@ -27,6 +28,42 @@ Leaving the page aborts a pending browser request, removes the widget and cancel
 the redirect timer. Late responses cannot update another page or navigate it.
 Tokens are never persisted in local/session storage or included in error objects.
 
+## Conditional login flow
+
+A clean login sends only email/password, without creating a widget, fetching its
+configuration, or loading Cloudflare's script. The backend decides when CAPTCHA
+is necessary (currently after three credential failures in ten minutes per
+normalized email); the browser does not count failures itself.
+
+`AuthApiError.captchaRequired` preserves a strict boolean from
+`detail.captcha_required`, with `null` when absent/invalid. The form responds to
+`captchaRequired: true` or the known `captcha_*` codes, including the third
+credential failure's HTTP 401 hint or HTTP 403 on an already-protected account.
+It mounts the shared widget with action `login`, keeps email/password/remember
+preference, and disables submission until a token is verified. Programmatic
+submissions obey the same guard. Required/invalid/expired/unavailable errors and
+credential errors are translated in all four app languages.
+
+The next request adds `captcha_token`; ordinary logins omit that property. Every
+failed verified submission discards its previous token, including HTTP 429,
+service failures, and network failures. No request is retried automatically.
+A boolean `false` from the backend clears the visible requirement when its window
+has expired or another successful login has reset it. Request quotas remain
+enforced server-side even after successful verification.
+
+Changing to another email removes the widget and token. Changes to case or
+surrounding whitespace preserve it. Returning to a protected email still needs
+the server's decision; editing email cannot bypass server protection. Old widget
+callbacks cannot restore a discarded token.
+
+Language changes translate the form in place, retain fields and pending requests,
+and recreate any widget with a fresh token. Inputs and retry controls are locked
+while submitting; pending and successful requests cannot submit twice. A
+successful login removes the widget, preserves existing session/remember-email
+behavior, and opens home. Leaving the page aborts login/profile requests, removes
+the widget, cancels delayed navigation, and ignores late responses so they cannot
+persist a late login result or overwrite profile data on another page.
+
 ## Public configuration
 
 `getTurnstileConfig()` reads the shared `runtime-config.json` loader used by
@@ -48,7 +85,8 @@ at startup; the existing entrypoint writes only these public values alongside
 the CARTO key. Do not provide backend secret keys to the frontend.
 
 Omitting both runtime variables still allows other app pages to load, but a
-production bundle without public Turnstile configuration cannot register users.
+production bundle without public Turnstile configuration cannot register users
+or complete a login that requires verification. Clean logins still work.
 If either runtime variable is configured, both must be valid.
 Staging/production modes reject all official test sitekeys. Explicit local mode
 accepts only those test keys. A bad runtime pair never falls back to a developer's
@@ -82,7 +120,7 @@ to `verified`, `expired`, `error`, or `unavailable`. `mount()` and `reset()` res
 to a boolean. `getState()` is available for callers/tests. `destroy()` is
 idempotent, clears the token and removes DOM, provider instance, and event
 listeners. Tokens live only in the controller and are never persisted or added
-to hidden form fields. The registration API client sends the token explicitly.
+to hidden form fields. The authentication API client sends the token explicitly.
 
 The script loader requests Cloudflare's fixed `api.js?render=explicit` URL once
 per document, shares the pending request, and supports retry after load errors or
@@ -104,16 +142,16 @@ Narrow containers use compact rendering; larger containers use flexible sizing.
 ```bash
 taskset --cpu-list 0-7 node --test tests/turnstile.test.mjs tests/carto-basemap.test.mjs
 taskset --cpu-list 0-7 node --test tests/auth-api.test.mjs
-taskset --cpu-list 0-7 npm run test:e2e -- tests/e2e/registration-captcha.spec.js tests/e2e/register-agency-preview.spec.js
+taskset --cpu-list 0-7 npm run test:e2e -- tests/e2e/login-captcha.spec.js tests/e2e/registration-captcha.spec.js tests/e2e/home.spec.js tests/e2e/usage-notice.spec.js
 taskset --cpu-list 0-7 npm run build:local
-taskset --cpu-list 0-7 npm run test:dist -- tests/dist/registration-captcha.spec.js tests/dist/production-bundle.spec.js
+taskset --cpu-list 0-7 npm run test:dist -- tests/dist/login-captcha.spec.js tests/dist/registration-captcha.spec.js tests/dist/production-bundle.spec.js
 ```
 
 Unit tests exercise configuration precedence, test-key boundaries, shared loading,
 failure recovery, the actual shell JSON writer, and translation completeness.
 Browser tests cover desktop/mobile lifecycle, callbacks, retry, cleanup, language
 changes, concurrent instances, script failures, and compact layout with a mocked
-provider. The same registration scenarios run against the production bundle,
+provider. The same login and registration scenarios run against the production bundle,
 including the expected API origin. Choose up to eight permitted CPU IDs if this
 machine cannot use 0–7. Source tests for the standalone widget remain available
 in `tests/e2e/turnstile-widget.spec.js`.

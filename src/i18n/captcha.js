@@ -1,5 +1,6 @@
 export const captchaTranslations = {
   en: {
+    "captcha.login_required": "Complete the security verification before signing in.",
     "captcha.label": "Security verification",
     "captcha.required": "Complete the security verification before creating your account.",
     "captcha.loading": "Loading security verification…",
@@ -11,6 +12,7 @@ export const captchaTranslations = {
     "captcha.retry": "Retry verification",
   },
   de: {
+    "captcha.login_required": "Schliessen Sie die Sicherheitsprüfung ab, bevor Sie sich anmelden.",
     "captcha.label": "Sicherheitsprüfung",
     "captcha.required": "Schliessen Sie die Sicherheitsprüfung ab, bevor Sie Ihr Konto erstellen.",
     "captcha.loading": "Sicherheitsprüfung wird geladen…",
@@ -22,6 +24,7 @@ export const captchaTranslations = {
     "captcha.retry": "Prüfung wiederholen",
   },
   fr: {
+    "captcha.login_required": "Effectuez la vérification de sécurité avant de vous connecter.",
     "captcha.label": "Vérification de sécurité",
     "captcha.required": "Effectuez la vérification de sécurité avant de créer votre compte.",
     "captcha.loading": "Chargement de la vérification de sécurité…",
@@ -33,6 +36,7 @@ export const captchaTranslations = {
     "captcha.retry": "Réessayer la vérification",
   },
   it: {
+    "captcha.login_required": "Completa la verifica di sicurezza prima di accedere.",
     "captcha.label": "Verifica di sicurezza",
     "captcha.required": "Completa la verifica di sicurezza prima di creare il tuo account.",
     "captcha.loading": "Caricamento della verifica di sicurezza…",

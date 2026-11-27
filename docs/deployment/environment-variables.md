@@ -40,7 +40,7 @@ Used by Docker containers at runtime (not embedded in the bundle).
 |----------|---------|---------|--------|
 | `API_BACKEND_URL` | Backend URL used by the nginx container to proxy `/auth` and `/api` requests at runtime. | `http://isaac-elettra.dacd.supsi.ch:8002` | `docker/env.example`, `docker-compose.yml` |
 | `CARTO_API_KEY` | CARTO browser API key injected into `runtime-config.json` when the nginx container starts. Required for container deployments. | None | `docker/env.example`, `docker-compose.yml` |
-| `TURNSTILE_MODE` | Public CAPTCHA mode injected into runtime configuration; set together with the sitekey. | Unset until auth forms are connected | `docker/env.example`, `docker-compose.yml` |
+| `TURNSTILE_MODE` | Public CAPTCHA mode injected into runtime configuration; set together with the sitekey for registration and challenged logins. | Unset | `docker/env.example`, `docker-compose.yml` |
 | `TURNSTILE_SITE_KEY` | Public Turnstile sitekey for the matching environment. Test keys are accepted only in `local` mode. | Unset | `docker/env.example`, `docker-compose.yml` |
 | `RUNTIME_CONFIG_PATH` | Output path for the public configuration writer; useful for isolated script tests. Container deployments normally keep the default. | `/usr/share/nginx/html/elettra/runtime-config.json` | `docker/40-write-runtime-config.sh` |
 | `ELETTRA_FRONTEND_IMAGE` | Immutable GHCR tag or digest used by the local staging service. | `ghcr.io/supsi-ide/elettra:staging` | `docker/.env.staging` |

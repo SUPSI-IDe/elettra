@@ -424,8 +424,8 @@ export const initializeNavigation = (root = document) => {
 
   document.addEventListener(I18N_CHANGE_EVENT, () => {
     // These forms translate their dynamic state in place. Reloading their
-    // partial would discard edited fields or an in-flight registration.
-    if (root.querySelector('form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"]')) return;
+    // partial would discard edited fields or an in-flight authentication request.
+    if (root.querySelector('form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
     if (!currentRoute.slug) {
       return;
     }

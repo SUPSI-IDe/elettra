@@ -1,11 +1,12 @@
 import { API_ROOT } from "./client.js";
 
 export class AuthApiError extends Error {
-  constructor(message, { code = null, status = null } = {}) {
+  constructor(message, { code = null, status = null, captchaRequired = null } = {}) {
     super(message);
     this.name = "AuthApiError";
     this.code = code;
     this.status = status;
+    this.captchaRequired = captchaRequired;
   }
 }
 
@@ -13,6 +14,7 @@ function responseError(payload, status, fallback) {
   const detail = payload?.detail;
   let message = fallback;
   let code = null;
+  let captchaRequired = null;
   if (typeof detail === "string" && detail) message = detail;
   else if (Array.isArray(detail)) {
     if (typeof detail[0]?.msg === "string") message = detail[0].msg;
@@ -21,18 +23,23 @@ function responseError(payload, status, fallback) {
   } else if (detail && typeof detail === "object") {
     if (typeof detail.message === "string" && detail.message) message = detail.message;
     if (typeof detail.code === "string") code = detail.code;
+    if (typeof detail.captcha_required === "boolean") captchaRequired = detail.captcha_required;
   }
   // Keep only the public message/code, never the raw validation inputs/body.
-  return new AuthApiError(message, { code, status });
+  return new AuthApiError(message, { code, status, captchaRequired });
 }
 
-export const authenticate = async (email, password) => {
+export const authenticate = async (email, password, { captcha_token, signal } = {}) => {
+  if (captcha_token != null && (typeof captcha_token !== "string" || !captcha_token.trim() || captcha_token.length > 2048)) {
+    throw new AuthApiError("Security verification is invalid.", { code: "captcha_invalid" });
+  }
   const response = await fetch(`${API_ROOT}/auth/login`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ...(captcha_token == null ? {} : { captcha_token }) }),
+    signal,
   });
 
   const payload = await response.json().catch(() => null);

@@ -101,3 +101,49 @@ test("login keeps its existing request shape and readable error", async t => {
     name: "AuthApiError", message: "Incorrect email or password", status: 401, code: null,
   });
 });
+
+test("login sends an optional token and forwards cancellation", async t => {
+  const controller = new AbortController();
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "/auth/login");
+    assert.equal(options.signal, controller.signal);
+    assert.deepEqual(JSON.parse(options.body), {
+      email: "user@example.com", password: "password", captcha_token: account.captcha_token,
+    });
+    return Response.json({ access_token: "test-jwt", token_type: "bearer" });
+  });
+  assert.deepEqual(await authenticate("user@example.com", "password", {
+    captcha_token: account.captcha_token, signal: controller.signal,
+  }), { access_token: "test-jwt", token_type: "bearer" });
+});
+
+for (const required of [true, false, "true", undefined]) {
+  test(`login preserves only a boolean CAPTCHA hint: ${String(required)}`, async t => {
+    t.mock.method(globalThis, "fetch", async () => Response.json({ detail: {
+      code: "invalid_credentials", message: "Incorrect email or password", captcha_required: required,
+      input: "sensitive-token",
+    } }, { status: 401 }));
+    await assert.rejects(authenticate("user@example.com", "password"), error => {
+      assert.equal(error.status, 401);
+      assert.equal(error.code, "invalid_credentials");
+      assert.equal(error.captchaRequired, typeof required === "boolean" ? required : null);
+      assert.ok(!JSON.stringify(error).includes("sensitive-token"));
+      return true;
+    });
+  });
+}
+
+for (const token of ["", " ", 42, "x".repeat(2049)]) {
+  test(`login rejects malformed supplied token (${typeof token}, length ${token?.length})`, async t => {
+    t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected request"));
+    await assert.rejects(authenticate("user@example.com", "password", { captcha_token: token }), {
+      name: "AuthApiError", code: "captcha_invalid",
+    });
+  });
+}
+
+test("login cancellation remains identifiable", async t => {
+  const aborted = new DOMException("Aborted", "AbortError");
+  t.mock.method(globalThis, "fetch", async () => { throw aborted; });
+  await assert.rejects(authenticate("user@example.com", "password"), error => error === aborted);
+});

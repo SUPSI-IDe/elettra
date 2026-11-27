@@ -4,7 +4,7 @@ const CURRENT_USER_PATH = `${API_ROOT}/auth/me`;
 const PASSWORD_PATH = `${API_ROOT}/auth/me/password`;
 const AGENCIES_PATH = `${API_ROOT}/api/v1/agency/agencies`;
 
-export const fetchCurrentUser = async () => {
+export const fetchCurrentUser = async ({ signal } = {}) => {
   const headers = authHeaders();
 
   if (!headers.Authorization) {
@@ -14,6 +14,7 @@ export const fetchCurrentUser = async () => {
   const response = await fetch(CURRENT_USER_PATH, {
     method: "GET",
     headers,
+    signal,
   });
 
   const payload = await response.json().catch(() => null);
@@ -96,7 +97,7 @@ export const updateCurrentUser = async (profile = {}) => {
   return payload;
 };
 
-export const fetchAgencyById = async (agencyId) => {
+export const fetchAgencyById = async (agencyId, { signal } = {}) => {
   if (!agencyId) {
     return null;
   }
@@ -111,6 +112,7 @@ export const fetchAgencyById = async (agencyId) => {
     const response = await fetch(`${AGENCIES_PATH}/${agencyId}`, {
       method: "GET",
       headers,
+      signal,
     });
 
     if (!response.ok) {
