@@ -156,6 +156,30 @@ including the expected API origin. Choose up to eight permitted CPU IDs if this
 machine cannot use 0–7. Source tests for the standalone widget remain available
 in `tests/e2e/turnstile-widget.spec.js`.
 
+## Live check on the combined local stack
+
+The backend repository includes `scripts/test_turnstile_local_stack.py`. Run it
+from that repository with its virtualenv and at most eight allowed CPUs. It
+verifies the real nginx/frontend/backend/PostgreSQL chain on local ports
+55558/9005/9004 and calls Cloudflare with the official test keys, without provider
+mocks. It creates one temporary analyst account, checks registration, password
+login, the three-error CAPTCHA gate and reset, then removes the account. Before
+writing it refuses real modes/keys, unexpected service identities, remote
+upstreams/databases, or a leaked frontend secret. It also checks the official
+failure and expired-token test responses without changing runtime credentials.
+
+This check belongs to the local workspace, not a remote SUPSI staging or
+production deployment. Test keys verify integration; they do not assess real bot
+detection. The backend's `docs/turnstile-rollout.md` documents the environment
+matrix, Compose overlay and migration/deployment order.
+
+The two local frontend URLs have separate lifecycles: Vite at port 9010 reads
+the checkout, while nginx at port 55558 serves its compiled Docker image. Code
+edits visible in Vite require an updated frontend image before appearing on
+55558. Docker also needs its own runtime `TURNSTILE_MODE`/`TURNSTILE_SITE_KEY`;
+Vite's development defaults do not configure nginx. The root workspace's local
+`compose.captcha.local` override supplies explicit test settings to both services.
+
 The optional real-data staging save test creates a temporary account through the
 public registration API. It now requires `ELETTRA_STAGING_CAPTCHA_TOKEN`, supplied
 as a fresh token for action `register` on the staging host. Only an explicitly
