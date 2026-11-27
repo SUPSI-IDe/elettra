@@ -48,7 +48,7 @@ async function fixture(page, { input = {}, result = false, hvacUnavailable = fal
     localStorage.setItem('access_token', 'local-browser-test');
     localStorage.setItem('elettra_lang', 'en');
   });
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", id: 'user', email: 'local@example.invalid' } }));
   // Every API request, including writes, is fulfilled locally. Nothing reaches staging.
   await page.route('**/api/v1/**', route => {
     const request = route.request(), path = new URL(request.url()).pathname;

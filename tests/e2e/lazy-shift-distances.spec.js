@@ -28,7 +28,7 @@ test("the feasibility form loads only visible distances until distance sorting r
     localStorage.setItem("elettra_lang", "en");
   });
   await page.route("**/auth/me", (route) =>
-    route.fulfill({ json: { id: "user", email: "local@example.invalid" } })
+    route.fulfill({ json: { role: "analyst", id: "user", email: "local@example.invalid" } })
   );
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

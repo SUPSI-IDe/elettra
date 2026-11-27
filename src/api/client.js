@@ -53,7 +53,7 @@ export const installAuthRedirectHandler = (onUnauthorized) => {
       url,
       headers,
       status: response.status,
-    })) {
+    }) && headers.get("Authorization") === `Bearer ${readAccessToken()}`) {
       onUnauthorized();
     }
 

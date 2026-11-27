@@ -332,7 +332,7 @@ const mountResults = async (
     });
   }
   await page.route("**/auth/me", (route) => route.fulfill({
-    json: { id: "yearly-results-user", email: "yearly-results@example.invalid" },
+    json: { role: "analyst", id: "yearly-results-user", email: "yearly-results@example.invalid" },
   }));
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());

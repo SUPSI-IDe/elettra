@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("elettra_lang", "en");
   });
   await page.route("**/auth/me", (route) => route.fulfill({
-    json: { id: "user-1", email: "rename@example.invalid" },
+    json: { role: "analyst", id: "user-1", email: "rename@example.invalid" },
   }));
 });
 

@@ -274,6 +274,8 @@ export const clearDataCache = () => {
     safeRemoveItem(localStorage, BUSES_BY_MODEL_ID_KEY);
     safeRemoveItem(localStorage, CURRENT_USER_KEY);
     safeRemoveItem(localStorage, CURRENT_AGENCY_KEY);
+    safeRemoveItem(localStorage, 'cache.activeYearlyAnalysis');
+    safeRemoveItem(globalThis.sessionStorage, FLASH_KEY);
 
     // Clear agency centroid cache
     try {

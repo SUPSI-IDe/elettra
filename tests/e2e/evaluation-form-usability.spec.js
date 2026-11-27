@@ -6,7 +6,7 @@ test('filtered bulk selection preserves other selections and the form reveals re
   const shifts = ['40501','40502','40701'].map(name => ({id:name,name,bus_id:'bus',compatible_weekdays:['monday'],
     structure:[{trip_id:'trip-'+name,sequence_number:1,trip_type:'auxiliary'}]}));
   await page.addInitScript(() => {localStorage.setItem('access_token','test');localStorage.setItem('elettra_lang','en');});
-  await page.route('**/auth/me',route => route.fulfill({json:{id:'user',email:'local@example.invalid'}}));
+  await page.route('**/auth/me',route => route.fulfill({json:{ role: "analyst",id:'user',email:'local@example.invalid'}}));
   await page.route('**/api/v1/**',route => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -93,7 +93,7 @@ test('localizes the vehicle block model category while retaining custom names an
     localStorage.setItem('access_token', 'test');
     localStorage.setItem('elettra_lang', 'en');
   });
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", id: 'user', email: 'local@example.invalid' } }));
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname;
     let data = [];

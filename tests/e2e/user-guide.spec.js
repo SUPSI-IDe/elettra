@@ -160,7 +160,7 @@ test("the authenticated sidebar opens the translated guide in a new tab", async 
     localStorage.setItem("elettra_lang", "it");
   });
   await page.route("**/auth/me", (route) => route.fulfill({
-    json: { id: "guide-user", email: "guide@example.invalid" },
+    json: { role: "analyst", id: "guide-user", email: "guide@example.invalid" },
   }));
 
   await page.goto("./#about");

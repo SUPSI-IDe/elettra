@@ -239,7 +239,10 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
     await route.fulfill({ status: 404, json: { detail: `Unused test route: ${method} ${path}` } });
   });
 
+  await page.addInitScript(() => localStorage.setItem("access_token", "test-token"));
+  await page.route("**/auth/me", route => route.fulfill({ json: { id: "user-1", role: "analyst" } }));
   await page.goto("./");
+  await expect(page.locator(".home-page")).toBeVisible();
   await page.evaluate(async () => {
     localStorage.setItem("access_token", "test-token");
     const { setCurrentUserId } = await import("/elettra/src/store.js");

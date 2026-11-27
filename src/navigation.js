@@ -20,10 +20,12 @@ import { initializeRegister } from "./pages/Auth/register";
 import { initializeAbout } from "./pages/About/about";
 import { initializeSettings } from "./pages/Account/settings";
 import { initializeHome } from "./pages/Home/home";
+import { initializeSupervisionEntry, initializeSessionUnavailable } from "./pages/Supervision/supervision-entry.js";
 import { applyTranslations, getCurrentLang, I18N_CHANGE_EVENT, t } from "./i18n";
-import { isAuthenticated } from "./api/session";
-import { consumeWindowRouteState, normalizeRouteOptions } from "./events";
-import { resolveRouteSlug } from "./utils/route-access";
+import { isAuthenticated, getSessionRole, getSessionUser } from "./api/session";
+import { readAccessToken } from "./api/client.js";
+import { consumeWindowRouteState, normalizeRouteOptions, SESSION_CHANGED_EVENT } from "./events";
+import { resolveRouteSlug, defaultWorkspace } from "./utils/route-access";
 
 const partials = import.meta.glob("./pages/**/*.html", {
   query: "?raw",
@@ -33,6 +35,7 @@ const partials = import.meta.glob("./pages/**/*.html", {
 const slugFrom = (node) => node?.dataset.partial?.trim() || "";
 const SHELL_SECTION_BY_SLUG = {
   home: "home",
+  supervision: "supervision",
   about: "about",
   settings: "settings",
   buses: "buses",
@@ -150,6 +153,12 @@ export const initializeNavigation = (root = document) => {
 
   let currentCleanup = null;
   let currentRoute = { slug: "", options: {} };
+  let currentScope = "";
+  const sessionScope = () => {
+    const user = getSessionUser();
+    return user ? `${user.id}:${user.role}:${user.company_id}` : "";
+  };
+  const resolveRoute = slug => resolveRouteSlug(slug, isAuthenticated(), getSessionRole(), Boolean(readAccessToken()));
 
   const runCleanup = () => {
     if (typeof currentCleanup === "function") {
@@ -204,8 +213,15 @@ export const initializeNavigation = (root = document) => {
     }
 
     let cleanup = null;
+    const initializingRoute = currentRoute;
 
     switch (slug) {
+      case "supervision":
+        cleanup = initializeSupervisionEntry(target);
+        break;
+      case "session-unavailable":
+        cleanup = initializeSessionUnavailable(target);
+        break;
       case "home":
         cleanup = initializeHome(target, options);
         break;
@@ -276,11 +292,16 @@ export const initializeNavigation = (root = document) => {
         break;
     }
 
+    if (currentRoute !== initializingRoute) {
+      cleanup?.();
+      return;
+    }
     currentCleanup = cleanup;
   };
 
   const loadAndInitialize = (slug, options = {}, loaderOptions = {}) => {
-    const resolvedSlug = resolveRouteSlug(slug, isAuthenticated());
+    const resolvedSlug = resolveRoute(slug);
+    currentScope = sessionScope();
     const redirected = resolvedSlug !== slug;
     const routeOptions = redirected ? {} : normalizeRouteOptions(options);
 
@@ -339,6 +360,18 @@ export const initializeNavigation = (root = document) => {
   // Update nav visibility based on authentication
   const updateNavVisibility = () => {
     const authenticated = isAuthenticated();
+    const supervisor = getSessionRole() === "supervisor";
+    nav.querySelectorAll("[data-workspace]").forEach(item => {
+      item.hidden = !authenticated || item.dataset.workspace !== (supervisor ? "supervision" : "ordinary");
+    });
+    const logo = nav.querySelector("a.logo");
+    if (logo) {
+      const home = defaultWorkspace(getSessionRole());
+      logo.dataset.partial = home;
+      logo.href = `#${home}`;
+      logo.dataset.i18nAriaLabel = supervisor ? "supervision.logo_label" : "home.logo_label";
+      logo.setAttribute("aria-label", t(logo.dataset.i18nAriaLabel));
+    }
     nav.hidden = !authenticated;
     if (navToggle) {
       navToggle.hidden = !authenticated;
@@ -388,7 +421,7 @@ export const initializeNavigation = (root = document) => {
       }
     : null;
   const fromWindow = fromHash?.slug ? consumeWindowRouteState(fromHash.slug) : null;
-  const defaultSlug = resolveRouteSlug("", isAuthenticated());
+  const defaultSlug = resolveRoute("");
   const initialSlug = fromHistory?.slug || fromHash?.slug || defaultSlug;
   const initialOptions = fromHistory?.options || fromWindow || fromHash?.options || {};
   loadAndInitialize(initialSlug, initialOptions, { hashAction: "replace" });
@@ -404,6 +437,20 @@ export const initializeNavigation = (root = document) => {
     updateNavVisibility();
 
     loadAndInitialize(slug, options);
+  });
+
+  document.addEventListener(SESSION_CHANGED_EVENT, () => {
+    updateNavVisibility();
+    if (currentScope === sessionScope()) return;
+    runCleanup();
+    container.replaceChildren();
+    loadAndInitialize(currentRoute.slug, currentRoute.options, { force: true, hashAction: "replace" });
+  });
+
+  window.addEventListener("hashchange", () => {
+    const route = parseHash();
+    if (route?.slug === currentRoute.slug) return;
+    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace" });
   });
 
   window.addEventListener("popstate", (event) => {

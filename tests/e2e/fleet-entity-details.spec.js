@@ -47,7 +47,7 @@ const installSession = async (page, lang = "en") => {
     localStorage.setItem("elettra_lang", lang);
   }, { lang });
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { id: "user-1", email: "fleet@example.test" })
+    fulfillJson(route, { role: "analyst", id: "user-1", email: "fleet@example.test" })
   );
   await page.route("**/api/v1/**", (route) => fulfillJson(route, []));
 };

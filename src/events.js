@@ -1,5 +1,7 @@
 const WINDOW_ROUTE_STATE_PREFIX = "elettra:route:";
 export const SESSION_AUTHENTICATED_EVENT = "session:authenticated";
+export const SESSION_CHANGED_EVENT = "session:changed";
+export const SESSION_NOTICE_EVENT = "session:notice";
 
 export const normalizeRouteOptions = (detail = {}) =>
     Object.fromEntries(

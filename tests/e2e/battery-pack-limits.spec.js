@@ -9,7 +9,7 @@ async function setup(page, { lang = 'en', models = [modelA, modelB], details, mo
     localStorage.setItem('access_token', 'test');
     localStorage.setItem('elettra_lang', lang);
   }, lang);
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", id: 'user', email: 'local@example.invalid' } }));
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let data = [];

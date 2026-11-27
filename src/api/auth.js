@@ -1,4 +1,4 @@
-import { API_ROOT } from "./client.js";
+import { API_ROOT, authHeaders } from "./client.js";
 
 export class AuthApiError extends Error {
   constructor(message, { code = null, status = null, captchaRequired = null } = {}) {
@@ -48,6 +48,17 @@ export const authenticate = async (email, password, { captcha_token, signal } = 
     throw responseError(payload, response.status, "Unable to authenticate.");
   }
 
+  return payload;
+};
+
+export const revokeSession = async ({ signal } = {}) => {
+  const headers = authHeaders();
+  if (!headers.Authorization) return;
+  const response = await fetch(`${API_ROOT}/auth/logout`, { method: "POST", headers, signal });
+  // An expired/already revoked credential no longer grants a session.
+  if (response.status === 401) return;
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw responseError(payload, response.status, "Unable to close the session.");
   return payload;
 };
 

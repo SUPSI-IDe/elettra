@@ -27,7 +27,7 @@ const test = base.extend({
         localStorage.setItem('elettra_lang', 'en');
         localStorage.setItem('elettra.usageNotice.dismissed.v1', 'true');
       });
-      await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'shift-actions@example.invalid' } }));
+      await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", id: 'user', email: 'shift-actions@example.invalid' } }));
       await page.route('**/api/v1/**', async route => {
         const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
         if (method === 'GET') state.reads.push(path);

@@ -15,7 +15,7 @@ test("the optimized bundle opens authenticated home and returns from the guide",
     localStorage.setItem("access_token", "bundle-home-test");
     localStorage.setItem("elettra.usageNotice.dismissed.v1", "true");
   });
-  await context.route("**/auth/me", route => route.fulfill({ json: { id: "bundle-user", email: "bundle@example.invalid" } }));
+  await context.route("**/auth/me", route => route.fulfill({ json: { role: "analyst", id: "bundle-user", email: "bundle@example.invalid" } }));
   await context.route("**/api/v1/**", route => route.fulfill({ json: { version: "test" } }));
   await page.goto("./#landing");
   await expect(page).toHaveURL(/#home$/);

@@ -335,7 +335,10 @@ async function mockComparisonApi(page, a = analysisA, b = analysisB, model = bus
 
 test("the annual comparison UI stays on General and exports that scope", async ({ page }) => {
   const requests = await mockComparisonApi(page);
+  await page.addInitScript(() => localStorage.setItem("access_token", "fixture-token"));
+  await page.route("**/auth/me", route => route.fulfill({ json: { id: "comparison-user", role: "analyst" } }));
   await page.goto("./");
+  await expect(page.locator(".home-page")).toBeVisible();
   await page.evaluate(async ({ source }) => {
     localStorage.setItem("access_token", "fixture-token");
     localStorage.setItem("elettra_lang", "en");
@@ -448,7 +451,7 @@ for (const [lang, locale] of Object.entries({ en: "en-GB", de: "de-CH", fr: "fr-
         localStorage.setItem("elettra_lang", lang);
         localStorage.setItem("access_token", "fixture-token");
       }, lang);
-      await page.route("**/auth/me", route => route.fulfill({ json: { id: "guide", full_name: "Demo" } }));
+      await page.route("**/auth/me", route => route.fulfill({ json: { role: "analyst", id: "guide", full_name: "Demo" } }));
       await mockComparisonApi(page, ...records, { ...busModel, name: "E-12" });
       await page.goto("./#analysis-comparison");
       const section = page.locator(".analysis-comparison");

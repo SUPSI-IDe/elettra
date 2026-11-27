@@ -42,6 +42,13 @@ outbound Cloudflare access and do not provide real bot detection. Follow the
 [Turnstile setup and flow](docs/technical/turnstile.md) before testing registration
 or a challenged login.
 
+## Supervisor workspace
+
+Verified supervisor accounts enter a dedicated read-only workspace, with
+operational navigation blocked. This increment supplies session and navigation
+support; monitoring dashboards and saved-work inspection follow separately.
+See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
+
 ## Vehicle-block visualization
 
 Saved vehicle blocks open with a space-time diagram that plots time against the

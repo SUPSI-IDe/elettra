@@ -67,7 +67,7 @@ async function fixture(page, {
   await page.addInitScript(() => {
     localStorage.setItem('access_token', 'local-browser-test'); localStorage.setItem('elettra_lang', 'en');
   });
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", id: 'user', email: 'local@example.invalid' } }));
   await page.route('**/api/v1/**', route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     let data = [];

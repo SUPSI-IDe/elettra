@@ -68,7 +68,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { id: "user-1", email: "shifts@example.test" })
+    fulfillJson(route, { role: "analyst", id: "user-1", email: "shifts@example.test" })
   );
   await page.route("**/api/v1/user/bus-models/**", (route) => {
     const url = new URL(route.request().url());

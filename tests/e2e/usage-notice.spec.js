@@ -11,10 +11,11 @@ const installApiMocks = async (context) => {
       });
     }
     return route.fulfill({
-      json: {
+      json: { role: "analyst",
         id: "usage-notice-user",
         email: "notice@example.invalid",
         full_name: "Notice test",
+        role: "analyst",
       },
     });
   });

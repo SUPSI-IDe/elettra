@@ -1,0 +1,16 @@
+.supervision-access-card {
+  max-width: 48rem;
+  width: calc(100% - 2 * var(--layout-content-padding));
+  margin: var(--layout-content-padding);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--border-light);
+  border-radius: .75rem;
+  background: var(--color-surface);
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+.supervision-access-card :is(h2, p) { margin: 0; }
+.supervision-eyebrow { font-weight: 600; color: var(--color-primary); }
+.supervision-session-name { font-weight: 600; overflow-wrap: anywhere; }
+.session-access-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
