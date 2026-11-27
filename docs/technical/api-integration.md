@@ -1,6 +1,6 @@
 # API Integration
 
-> Last updated: 2026-06-01
+> Last updated: 2026-11-27
 
 How the ELETTRA frontend communicates with the backend API.
 
@@ -24,7 +24,10 @@ Returns headers with the JWT token:
 
 ### `installAuthRedirectHandler(onUnauthorized)`
 
-Wraps `globalThis.fetch` to intercept 401/403 responses on API calls. When detected, invokes the provided callback (which clears the session and navigates to login).
+Wraps `globalThis.fetch` to intercept HTTP 401 responses for API requests carrying
+an `Authorization` header. The callback clears the session and navigates to
+login. Public login/registration errors and HTTP 403 verification failures stay
+with their form; they do not trigger this global session redirect.
 
 ---
 
@@ -69,6 +72,35 @@ return payload;
 ```
 
 Errors are normalized from the backend's FastAPI validation format (`detail[0].msg` for Pydantic errors, `detail` string for custom errors).
+
+Authentication uses `AuthApiError` from `src/api/auth.js` instead of stringifying
+structured backend detail. It preserves `code`, `status`, and the strict boolean
+`captchaRequired` (`null` if absent or invalid), alongside a readable message.
+It does not retain the original response or validation inputs, which can contain
+passwords or CAPTCHA tokens.
+
+### Registration and conditional login
+
+`registerUser({ full_name, email, password, company_id, captcha_token }, { signal })`
+requires a nonempty token from the widget with action `register`.
+`authenticate(email, password, { captcha_token, signal })` omits the token on an
+ordinary login and adds a fresh `login` token when requested by the backend.
+The backend decides when verification is required; the frontend never counts
+password failures itself.
+
+By default, the third incorrect credential check within ten minutes returns
+HTTP 401 with `detail.code: "captcha_required"` and
+`detail.captcha_required: true`. The next request requires verification even
+with the correct password. Missing/invalid required verification returns HTTP
+403; verification unavailability returns HTTP 503. Rate limits return HTTP 429
+independently of CAPTCHA. A missing registration token produces HTTP 422 at the
+backend schema boundary; the frontend rejects it before sending a request.
+
+Forms preserve entered values on errors and discard the token after any failed
+verified submission. They never retry authentication automatically. Use their
+abort signals and page cleanup to prevent late responses from changing another
+page or saving a stale session. See [Turnstile authentication](turnstile.md) for
+the component lifecycle, configuration boundaries and dedicated regressions.
 
 ### Pagination
 

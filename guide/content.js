@@ -2,7 +2,7 @@ import { useCaseSections } from "./use-cases.js";
 
 export const GUIDE_BASELINE_VERSION = "1.4.5";
 export const GUIDE_BACKEND_BASELINE_VERSION = "1.9.0";
-export const GUIDE_UPDATED_AT = "26 November 2026";
+export const GUIDE_UPDATED_AT = "27 November 2026";
 
 export const SUPPORTED_GUIDE_LANGUAGES = ["en", "de", "fr", "it"];
 
@@ -462,6 +462,22 @@ export const guideContent = {
             text: "During registration, choose the operator from the suggestions. After creating your account, sign in to open Home. During registration, the CARTO preview uses the latest available GTFS edition and shows every drawable line with its number to help confirm the company. The map is indicative and its routes are simplified, so it should not be used as a detailed network reference.",
           },
           {
+            id: "registration-security",
+            title: "Complete the registration security check",
+            text: "Enter your name, email, password and password confirmation, then choose your operator. Registration always requires the Cloudflare Turnstile security check. Wait for verification to finish before submitting; the button stays disabled until then. The check may finish automatically or ask you to select a checkbox. Follow the instructions shown in the panel.",
+          },
+          {
+            id: "login-security",
+            title: "Sign in after incorrect passwords",
+            text: "Signing in normally requires only your email and password. With the default settings, after 3 incorrect attempts for the same email within 10 minutes, a security check appears for the next attempt. Complete it before submitting again, even if you have corrected the password. Verification alone does not sign you in: the credentials must also be correct. A successful sign-in clears the requirement.",
+          },
+          {
+            id: "security-help",
+            title: "Retry an expired or unavailable check",
+            text: "If verification expires or fails, use Retry verification when offered and wait for a new check to finish. After a failed submission, the form starts a fresh check and keeps the values you entered. Changing language also starts a new check without clearing the fields.",
+            paragraphs: ["If the panel cannot load, check your connection and whether browser settings or extensions block Cloudflare. If the service remains unavailable, try again later or contact the administrator. If too many requests are reported, wait before trying again; completing a check does not remove request limits."],
+          },
+          {
             title: "Choose the interface language",
             text: "Use the language selector in the application header. English, German, French and Italian are available, and the preference is retained in the browser.",
           },
@@ -531,7 +547,7 @@ export const guideContent = {
       baselineLabel: "Referenzversionen",
       baselineValue: referenceVersions,
       updatedLabel: "Handbuch aktualisiert",
-      updatedValue: "26. November 2026",
+      updatedValue: "27. November 2026",
       footer:
         "ELETTRA unterstützt Vorstudien. Endgültige Fahrzeug-, Lade-, Netz- und Infrastrukturentscheidungen müssen durch eine detaillierte Fachplanung bestätigt werden.",
       skipLink: "Zum Handbuch springen",
@@ -722,6 +738,22 @@ export const guideContent = {
             text: "Wählen Sie bei der Registrierung das Transportunternehmen aus der Vorschlagsliste. Melden Sie sich nach der Registrierung an, um die Startseite zu öffnen. Bei der Registrierung verwendet die CARTO-Vorschau die neueste verfügbare GTFS-Ausgabe und zeigt alle darstellbaren Linien mit ihren Nummern, um die Auswahl zu bestätigen. Die Karte dient nur zur Orientierung und stellt die Linien vereinfacht dar; sie ist keine detaillierte Netzreferenz.",
           },
           {
+            id: "registration-security",
+            title: "Sicherheitsprüfung bei der Registrierung abschliessen",
+            text: "Geben Sie Name, E-Mail-Adresse, Passwort und Passwortbestätigung ein und wählen Sie Ihr Transportunternehmen. Die Registrierung erfordert immer die Sicherheitsprüfung von Cloudflare Turnstile. Warten Sie vor dem Absenden, bis die Prüfung abgeschlossen ist; bis dahin bleibt die Schaltfläche deaktiviert. Die Prüfung kann automatisch erfolgen oder Sie auffordern, ein Kontrollkästchen anzuklicken. Folgen Sie den Anweisungen im Prüfbereich.",
+          },
+          {
+            id: "login-security",
+            title: "Nach falschen Passwörtern anmelden",
+            text: "Normalerweise benötigen Sie für die Anmeldung nur E-Mail-Adresse und Passwort. Mit den Standardeinstellungen erscheint nach 3 falschen Versuchen für dieselbe E-Mail-Adresse innerhalb von 10 Minuten eine Sicherheitsprüfung für den nächsten Versuch. Schliessen Sie diese auch dann ab, wenn Sie das Passwort korrigiert haben. Die Prüfung allein meldet Sie nicht an: Auch die Zugangsdaten müssen stimmen. Eine erfolgreiche Anmeldung hebt die Anforderung auf.",
+          },
+          {
+            id: "security-help",
+            title: "Abgelaufene oder nicht verfügbare Prüfung wiederholen",
+            text: "Wenn die Prüfung abläuft oder fehlschlägt, wählen Sie Prüfung wiederholen, sobald angeboten, und warten Sie auf den Abschluss der neuen Prüfung. Nach einem fehlgeschlagenen Absenden startet das Formular eine neue Prüfung und behält Ihre Eingaben. Auch ein Sprachwechsel startet eine neue Prüfung, ohne die Felder zu leeren.",
+            paragraphs: ["Wenn der Prüfbereich nicht lädt, prüfen Sie Ihre Verbindung und ob Browsereinstellungen oder Erweiterungen Cloudflare blockieren. Bleibt der Dienst nicht verfügbar, versuchen Sie es später erneut oder kontaktieren Sie die Administration. Werden zu viele Anfragen gemeldet, warten Sie vor dem nächsten Versuch; eine erfolgreiche Prüfung hebt die Anfragelimits nicht auf."],
+          },
+          {
             title: "Sprache der Benutzeroberfläche wählen",
             text: "Verwenden Sie die Sprachauswahl in der Kopfzeile der Anwendung. Englisch, Deutsch, Französisch und Italienisch stehen zur Verfügung; die Auswahl wird im Browser gespeichert.",
           },
@@ -778,7 +810,7 @@ export const guideContent = {
       baselineLabel: "Versions de référence",
       baselineValue: referenceVersions,
       updatedLabel: "Guide mis à jour",
-      updatedValue: "26 novembre 2026",
+      updatedValue: "27 novembre 2026",
       footer:
         "ELETTRA soutient les études de préfaisabilité. Les décisions finales relatives aux véhicules, à la recharge, au réseau et aux infrastructures doivent être confirmées par des études d’ingénierie détaillées.",
       skipLink: "Accéder au guide",
@@ -963,6 +995,22 @@ export const guideContent = {
         intro: "Le guide est public, mais les données de flotte et les analyses nécessitent un compte ELETTRA.",
         items: [
           { id: "registration", title: "Se connecter ou créer un compte", text: "À l’inscription, choisissez l’entreprise de transport dans la liste de suggestions. Une fois le compte créé, connectez-vous pour accéder à l’accueil. Lors de l’inscription, l’aperçu CARTO utilise la dernière édition GTFS disponible et affiche toutes les lignes représentables avec leur numéro pour aider à confirmer l’entreprise. La carte est indicative et les tracés sont simplifiés; elle ne constitue pas une référence détaillée du réseau." },
+          {
+            id: "registration-security",
+            title: "Effectuer la vérification de sécurité à l’inscription",
+            text: "Saisissez votre nom, votre adresse e-mail, votre mot de passe et sa confirmation, puis choisissez votre entreprise de transport. L’inscription exige toujours la vérification de sécurité Cloudflare Turnstile. Attendez sa réussite avant d’envoyer le formulaire; le bouton reste désactivé jusque-là. La vérification peut se terminer automatiquement ou vous demander de cocher une case. Suivez les instructions du panneau.",
+          },
+          {
+            id: "login-security",
+            title: "Se connecter après des mots de passe incorrects",
+            text: "La connexion habituelle demande uniquement votre adresse e-mail et votre mot de passe. Avec les réglages par défaut, après 3 tentatives incorrectes pour la même adresse en 10 minutes, une vérification de sécurité apparaît pour la tentative suivante. Effectuez-la avant de réessayer, même après avoir corrigé le mot de passe. La vérification seule ne vous connecte pas: les identifiants doivent aussi être corrects. Une connexion réussie supprime cette exigence.",
+          },
+          {
+            id: "security-help",
+            title: "Relancer une vérification expirée ou indisponible",
+            text: "Si la vérification expire ou échoue, choisissez Réessayer la vérification lorsque cette action est proposée et attendez la fin de la nouvelle vérification. Après un envoi échoué, le formulaire lance une nouvelle vérification et conserve vos saisies. Changer de langue relance aussi la vérification sans vider les champs.",
+            paragraphs: ["Si le panneau ne se charge pas, vérifiez votre connexion et si les réglages ou extensions du navigateur bloquent Cloudflare. Si le service reste indisponible, réessayez plus tard ou contactez l’administrateur. Si le nombre de requêtes est dépassé, attendez avant de réessayer; réussir une vérification ne supprime pas les limites de requêtes."],
+          },
           { title: "Choisir la langue de l’interface", text: "Utilisez le sélecteur de langue dans l’en-tête de l’application. L’anglais, l’allemand, le français et l’italien sont disponibles; la préférence est conservée dans le navigateur." },
           { title: "Utiliser la navigation principale", text: "Accueil explique le flux de planification et donne accès aux six sections de travail. Flotte contient Bus, Arrêts personnalisés et Services voiture; Simulations contient Évaluation de faisabilité, Analyses annuelles et Comparaison d'analyses. Le guide reste accessible au bas de la barre latérale. Chaque carte ouvre un outil. Son lien Lire le guide ouvre le chapitre correspondant dans un nouvel onglet." },
         ],
@@ -1011,7 +1059,7 @@ export const guideContent = {
       baselineLabel: "Versioni di riferimento",
       baselineValue: referenceVersions,
       updatedLabel: "Guida aggiornata",
-      updatedValue: "26 novembre 2026",
+      updatedValue: "27 novembre 2026",
       footer:
         "ELETTRA supporta studi di prefattibilità. Le decisioni finali su veicoli, ricarica, rete e infrastrutture devono essere confermate mediante una progettazione tecnica dettagliata.",
       skipLink: "Vai alla guida",
@@ -1196,6 +1244,22 @@ export const guideContent = {
         intro: "La guida è pubblica, ma i dati della flotta e le analisi richiedono un account ELETTRA.",
         items: [
           { id: "registration", title: "Accedere o creare un account", text: "Durante la registrazione scegli l’azienda di trasporto dall’elenco dei suggerimenti. Una volta creato l’account, accedi per aprire la Home. Durante la registrazione, l’anteprima CARTO usa l’ultima edizione GTFS disponibile e mostra tutte le linee disegnabili con il relativo numero per aiutare a confermare l’azienda. La mappa è indicativa e i percorsi sono semplificati: non va utilizzata come riferimento dettagliato della rete." },
+          {
+            id: "registration-security",
+            title: "Completare la verifica di sicurezza alla registrazione",
+            text: "Inserire nome, e-mail, password e conferma della password, quindi scegliere l’azienda di trasporto. La registrazione richiede sempre la verifica di sicurezza Cloudflare Turnstile. Attendere che la verifica sia completata prima di inviare il modulo: fino ad allora il pulsante resta disabilitato. La verifica può concludersi automaticamente oppure chiedere di selezionare una casella. Seguire le istruzioni nel riquadro.",
+          },
+          {
+            id: "login-security",
+            title: "Accedere dopo password errate",
+            text: "Normalmente bastano e-mail e password per accedere. Con le impostazioni predefinite, dopo 3 tentativi errati per la stessa e-mail entro 10 minuti compare una verifica di sicurezza per il tentativo successivo. Completarla prima di riprovare, anche dopo aver corretto la password. La sola verifica non dà accesso: anche le credenziali devono essere corrette. Un accesso riuscito elimina la richiesta di verifica.",
+          },
+          {
+            id: "security-help",
+            title: "Ripetere una verifica scaduta o non disponibile",
+            text: "Se la verifica scade o fallisce, usare Ripeti la verifica quando disponibile e attendere il completamento della nuova verifica. Dopo un invio non riuscito, il modulo avvia una nuova verifica e conserva i valori inseriti. Anche cambiare lingua avvia una nuova verifica senza svuotare i campi.",
+            paragraphs: ["Se il riquadro non si carica, controllare la connessione e se impostazioni o estensioni del browser bloccano Cloudflare. Se il servizio resta non disponibile, riprovare più tardi o contattare l’amministratore. Se viene segnalato un numero eccessivo di richieste, attendere prima di riprovare: completare una verifica non elimina i limiti alle richieste."],
+          },
           { title: "Scegliere la lingua dell’interfaccia", text: "Usare il selettore della lingua nell’intestazione dell’applicazione. Sono disponibili inglese, tedesco, francese e italiano; la preferenza viene memorizzata nel browser." },
           { title: "Usare la navigazione principale", text: "Home spiega il flusso di pianificazione e collega direttamente le sei sezioni operative. Flotta contiene Autobus, Fermate personalizzate e Turni macchina; Simulazioni contiene Valutazione di fattibilità, Analisi annuali e Confronto analisi. La guida utente resta disponibile in fondo alla barra laterale. Ogni scheda della Home apre uno strumento. Il collegamento Leggi la guida apre direttamente il relativo capitolo in una nuova scheda." },
         ],

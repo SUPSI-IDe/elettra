@@ -25,7 +25,43 @@ For your first visit, see [Account and access](#account-and-access).
 ### Account and access
 
 To create an account, select your operator from the suggestions during registration.
-After signing in, open Home to reach your fleet and analyses.
+Enter your name, email, password and password confirmation. The CARTO preview
+uses the latest available GTFS edition to help confirm the operator; its
+simplified routes are indicative. After creating the account, sign in to open
+Home and reach your fleet and analyses.
+
+#### Registration security check
+
+Registration always requires **Cloudflare Turnstile** verification. Wait for the
+check to finish before submitting: the submit button stays disabled until then.
+The check can complete automatically or ask you to select a checkbox. Follow the
+instructions in the verification panel.
+
+#### Signing in after incorrect attempts
+
+A normal sign-in requires only email and password. With the default settings,
+after **3 incorrect attempts for the same email within 10 minutes**, the next
+attempt also requires a security check. Complete it even if you have corrected
+the password. Verification alone does not sign you in: the credentials must also
+be correct. A successful sign-in clears the requirement.
+
+#### If verification does not complete
+
+- If the check expires or fails, select **Retry verification** when offered and
+  wait for a new check to finish.
+- After a failed submission, the form starts a fresh check and keeps your
+  entries. Changing language also restarts verification without clearing fields.
+- If the panel does not load, check your connection and whether browser settings
+  or extensions block Cloudflare. If the service remains unavailable, try again
+  later or contact the administrator.
+- If too many requests are reported, wait before trying again. Completing a
+  security check does not remove request limits.
+
+The online guide includes the same instructions in English, German, French and
+Italian under **Account, language and navigation**. Development uses test keys;
+their immediate success does not represent real bot detection. See the
+[technical setup](../technical/turnstile.md#public-configuration) for environment
+configuration.
 
 The interface and online guide are available in English, German, French, and
 Italian. The globe menu uses the language codes EN, DE, FR and IT. The browser
@@ -91,4 +127,4 @@ Protected API operations require an authorized account.
 
 > Reference versions: Frontend v1.4.5 · Backend v1.9.0
 >
-> Last updated: 2026-11-26
+> Last updated: 2026-11-27

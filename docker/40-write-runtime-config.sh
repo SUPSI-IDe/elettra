@@ -18,9 +18,9 @@ case "$carto_api_key" in
     ;;
 esac
 
-# Optional until the authentication forms are connected. If configured, require
-# a complete pair and validate it before writing public JSON. Never read or
-# publish TURNSTILE_SECRET_KEY here.
+# Optional so other app pages can start without CAPTCHA configuration. Registration
+# and challenged logins need a complete, valid pair. Never read or publish
+# TURNSTILE_SECRET_KEY here.
 if [ -n "$turnstile_mode$turnstile_site_key" ]; then
   case "$turnstile_mode" in
     local|staging|production) ;;

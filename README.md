@@ -33,6 +33,15 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:8002 npm run dev
 The application is built for the `/elettra/` base path. The public, localized
 guide is included in the same build at `/elettra/guide/`.
 
+Registration requires Cloudflare Turnstile verification. Login asks for it only
+after repeated incorrect credentials (by default, three failures in ten minutes).
+Vite development supplies the official public test sitekey; the backend must
+separately use `TURNSTILE_MODE=local` and the matching official test secret.
+Docker needs explicit frontend runtime settings as well. Test keys still need
+outbound Cloudflare access and do not provide real bot detection. Follow the
+[Turnstile setup and flow](docs/technical/turnstile.md) before testing registration
+or a challenged login.
+
 ## Vehicle-block visualization
 
 Saved vehicle blocks open with a space-time diagram that plots time against the
@@ -98,6 +107,7 @@ are regressions to investigate even when assertions pass.
 - [Analysis comparison and export](docs/user-guide/comparison-and-export.md)
 - [Technical architecture](docs/technical/architecture.md)
 - [API integration](docs/technical/api-integration.md)
+- [Turnstile authentication](docs/technical/turnstile.md)
 
 ## Release
 

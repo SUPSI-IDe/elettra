@@ -1,6 +1,6 @@
 # Architecture
 
-> Last updated: 2026-11-10
+> Last updated: 2026-11-27
 
 System architecture overview for developers working on the ELETTRA frontend.
 
@@ -75,11 +75,19 @@ Configured in `docker/nginx.conf.template`.
 ## Authentication flow
 
 1. User submits credentials on the login page
-2. Frontend POSTs to `/auth/login`
+2. Frontend POSTs to `/auth/login`; if the backend requires a security check,
+   the form mounts Turnstile and includes a fresh token on the next submission
 3. Backend returns a JWT access token
 4. Frontend stores token in `localStorage`
 5. All subsequent API calls include `Authorization: Bearer <token>` header
-6. On 401/403 response, the frontend clears the session and redirects to login
+6. On HTTP 401 from an API request carrying an `Authorization` header, the
+   frontend clears the session and redirects to login. Public authentication
+   errors remain in their form; HTTP 403 does not trigger that global redirect
+
+Public registration always requires a Turnstile token verified by the backend.
+Login requires one after repeated incorrect credentials, by default three
+failures in ten minutes. Verification does not replace password authentication
+or server-side request quotas. See [Turnstile authentication](turnstile.md).
 
 Relevant source: `src/api/client.js`, `src/api/session.js`, `src/api/auth.js`
 
@@ -89,7 +97,8 @@ Relevant source: `src/api/client.js`, `src/api/session.js`, `src/api/auth.js`
 
 - Token is stored in `localStorage` as `access_token`
 - `isAuthenticated()` checks for token presence
-- A global fetch interceptor (`installAuthRedirectHandler`) monitors all API responses for 401/403
+- A global fetch interceptor (`installAuthRedirectHandler`) monitors HTTP 401
+  responses to API requests carrying an `Authorization` header
 - Protected pages redirect to login if no valid session exists
 
 ---

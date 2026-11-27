@@ -109,8 +109,19 @@ Set `API_BACKEND_URL` in `docker/.env`:
 ```env
 API_BACKEND_URL=http://your-backend-host:8002
 CARTO_API_KEY=your-domain-restricted-browser-key
+TURNSTILE_MODE=production
+TURNSTILE_SITE_KEY=your-production-widget-sitekey
 ```
 
 `CARTO_API_KEY` is delivered to the browser and is therefore visible in network
 requests. Restrict it to the expected frontend origins in CARTO; do not use a
 machine-to-machine credential.
+
+Use the matching staging mode/sitekey for staging. These two Turnstile values
+are public; the matching `TURNSTILE_SECRET_KEY` belongs only to the backend.
+One widget per environment serves registration and conditional login. The
+dashboard widget mode **Managed** is independent of the application environment
+mode. Containers without the public pair can serve other pages, but cannot
+complete registration or a login requiring verification. See
+[Turnstile authentication](../technical/turnstile.md#public-configuration) for
+local test keys and troubleshooting.

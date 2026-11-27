@@ -121,6 +121,14 @@ This repository is frontend-only. Login, fleet data, GTFS data, shift persistenc
 For the default local staging target, backend Swagger documentation is at
 <http://127.0.0.1:9005/docs>.
 
+Registration also requires a matching frontend/backend Turnstile configuration;
+login requires verification after repeated incorrect credentials. Vite
+development defaults to a public test sitekey, but the backend must separately
+use explicit local mode and its official test secret. Container/static builds
+need explicit public settings. Both sides still need outbound HTTPS to
+Cloudflare. Follow [Turnstile authentication](../technical/turnstile.md) and apply
+backend migration 012 before starting the updated backend.
+
 ---
 
 ## Troubleshooting

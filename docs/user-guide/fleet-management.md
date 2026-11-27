@@ -126,4 +126,4 @@ stable evaluation-level selection.
 
 > Reference versions: Frontend v1.4.5 · Backend v1.9.0
 >
-> Last updated: 2026-11-26
+> Last updated: 2026-11-27

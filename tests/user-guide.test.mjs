@@ -185,8 +185,24 @@ test("the guide baseline follows the frontend version and exposes a valid update
   assert.equal(Number.isNaN(Date.parse(GUIDE_UPDATED_AT)), false);
   assert.deepEqual(
     SUPPORTED_GUIDE_LANGUAGES.map((language) => guideContent[language].ui.updatedValue),
-    ["26 November 2026", "26. November 2026", "26 novembre 2026", "26 novembre 2026"],
+    ["27 November 2026", "27. November 2026", "27 novembre 2026", "27 novembre 2026"],
   );
+});
+
+test("account security guidance is complete and uses the actual retry label in every language", () => {
+  for (const language of SUPPORTED_GUIDE_LANGUAGES) {
+    const items = guideContent[language].sections.find(({ id }) => id === "start").items;
+    const registration = items.find(({ id }) => id === "registration-security");
+    const login = items.find(({ id }) => id === "login-security");
+    const help = items.find(({ id }) => id === "security-help");
+    assert.ok(registration?.title && registration.text.includes("Cloudflare Turnstile"), language);
+    assert.match(login?.text ?? "", /\b3\b.*\b10\b/, language);
+    assert.ok(help?.text.includes(translations[language]["captcha.retry"]), language);
+    assert.ok(help.paragraphs?.every(paragraph => paragraph.trim()), language);
+    for (const item of [registration, login, help]) {
+      assert.doesNotMatch(JSON.stringify(item), /TURNSTILE_SECRET|DUMMY\.TOKEN|1x0000/, language);
+    }
+  }
 });
 
 test("the guide documents compact row actions and localized duplicate names", () => {

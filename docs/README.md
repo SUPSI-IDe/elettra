@@ -1,6 +1,6 @@
 # ELETTRA Documentation
 
-> Last updated: 2026-11-20
+> Last updated: 2026-11-27
 
 **ELETTRA** (Electric Transport Transition Assessment) is a web tool for electric bus fleet planning and simulation, developed within the ELETTRA research project to support public transport companies in transitioning to electric bus fleets.
 
@@ -25,7 +25,7 @@ This repository contains the **frontend only** — a Vite-based single-page appl
 
 ### User Guide
 
-- [Overview](user-guide/overview.md) — Application layout, navigation, supported languages
+- [Overview](user-guide/overview.md) — Account access, security verification, application layout, navigation, supported languages
 - [Fleet Management](user-guide/fleet-management.md) — Bus models and custom operational locations
 - [Vehicle Blocks and Routes](user-guide/shifts-and-routes.md) — GTFS provenance, scheduled trips, auxiliary journeys, space-time diagrams, and trip maps
 - [Feasibility Evaluation](user-guide/feasibility-evaluation.md) — Configuring and launching optimization runs
@@ -38,6 +38,7 @@ This repository contains the **frontend only** — a Vite-based single-page appl
 - [Architecture](technical/architecture.md) — System overview, frontend ↔ backend boundary
 - [Frontend Structure](technical/frontend-structure.md) — Code organization, routing, page lifecycle
 - [API Integration](technical/api-integration.md) — API client, auth, pagination, error handling
+- [Turnstile Authentication](technical/turnstile.md) — Registration, conditional login, local test keys, runtime settings and verification
 - [Configuration Defaults](technical/configuration-defaults.md) — Embedded constants and domain defaults
 - [Feasibility JSON Export](technical/feasibility-export.md) — Schema, availability, collection and reconciliation tests
 - [Internationalization](technical/i18n.md) — Translation system (en/de/fr/it)

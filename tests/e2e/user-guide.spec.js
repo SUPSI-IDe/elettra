@@ -378,10 +378,10 @@ test("reference versions and the localized update date appear only in the guide 
   await expect(page.locator('header .guide-screenshot-note, .guide-hero .guide-screenshot-note, [data-guide-ui="screenshotNote"]')).toHaveCount(0);
 
   for (const [language, date] of Object.entries({
-    en: "26 November 2026",
-    de: "26. November 2026",
-    fr: "26 novembre 2026",
-    it: "26 novembre 2026",
+    en: "27 November 2026",
+    de: "27. November 2026",
+    fr: "27 novembre 2026",
+    it: "27 novembre 2026",
   })) {
     await page.locator("#guide-language").selectOption(language);
     await expect(footerMetadata.locator("dt")).toHaveText([
@@ -398,7 +398,7 @@ test("reference versions and the localized update date appear only in the guide 
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".guide-header")).toBeHidden();
   await expect(footerMetadata.getByText(versions, { exact: true })).toBeVisible();
-  await expect(footerMetadata.getByText("26 novembre 2026", { exact: true })).toBeVisible();
+  await expect(footerMetadata.getByText("27 novembre 2026", { exact: true })).toBeVisible();
 });
 
 
@@ -792,6 +792,30 @@ for (const [language, labels] of Object.entries(LANGUAGES)) {
     await page.waitForLoadState("load");
     await expect(page.locator(".language-select")).toHaveValue(language);
     await expectLandingGuideLink(page, labels.landingLink);
+  });
+}
+
+for (const language of Object.keys(LANGUAGES)) {
+  test(`account security guidance is reachable and readable in ${language}`, async ({ page }) => {
+    const failures = [];
+    page.on("pageerror", error => failures.push(error.message));
+    page.on("requestfailed", request => failures.push(request.url()));
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("./guide/#registration-security");
+    await page.locator("#guide-language").selectOption(language);
+    const items = guideContent[language].sections.find(({ id }) => id === "start").items;
+    for (const id of ["registration-security", "login-security", "security-help"]) {
+      await page.goto(`./guide/#${id}`);
+      const item = items.find(item => item.id === id);
+      const rendered = page.locator(`#start #${id}`);
+      await expect(rendered.getByRole("heading", { level: 3, name: item.title, exact: true })).toBeInViewport();
+      await expect(rendered.locator(":scope > p")).toHaveText([item.text, ...(item.paragraphs ?? [])]);
+      await expect(page.locator("#guide-language")).toHaveValue(language);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    }
+    // Reading help must not mount a CAPTCHA or contact its provider.
+    await expect(page.locator('script[src*="challenges.cloudflare.com"]')).toHaveCount(0);
+    expect(failures).toEqual([]);
   });
 }
 

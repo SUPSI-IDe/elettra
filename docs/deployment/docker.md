@@ -1,6 +1,6 @@
 # Docker Deployment
 
-> Last updated: 2026-06-01
+> Last updated: 2026-11-27
 
 All Docker-related files are in the `docker/` folder. Run Docker commands from that directory.
 
@@ -122,8 +122,19 @@ docker run -d \
   -p 9010:80 \
   -e API_BACKEND_URL=http://isaac-elettra.dacd.supsi.ch:8002 \
   -e CARTO_API_KEY=your-domain-restricted-browser-key \
+  -e TURNSTILE_MODE=staging \
+  -e TURNSTILE_SITE_KEY=your-staging-widget-sitekey \
   elettra:latest
 ```
+
+Use matching mode/sitekey values for the environment. Local Docker validation
+needs explicit `TURNSTILE_MODE=local` and the official test sitekey
+`1x00000000000000000000AA`; Vite development defaults do not apply to nginx.
+The backend needs the corresponding mode, secret, and allowed hostnames in real
+environments, plus migration 012. Never pass its secret to the frontend. The
+entrypoint writes only public configuration; missing public Turnstile settings
+leave registration and challenged logins unavailable. See
+[Turnstile authentication](../technical/turnstile.md) for the full setup.
 
 ---
 

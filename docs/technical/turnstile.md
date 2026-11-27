@@ -5,6 +5,9 @@ Registration mounts the reusable CAPTCHA component and sends its token to
 sends the token to `POST /auth/login`. No real widget credentials are required
 for local development.
 
+For end-user instructions, see [Account and access](../user-guide/overview.md#account-and-access).
+The online guide includes the same security guidance in all four app languages.
+
 ## Registration flow
 
 The submit button starts disabled and becomes available only after verification.
@@ -96,6 +99,29 @@ The official test keys cover visible/invisible pass/fail and forced interaction;
 the corresponding backend test secret must be configured separately. Real
 Cloudflare scripts and HTTPS connectivity are still required for manual tests
 with test keys. Automated tests mock the provider and do not contact Cloudflare.
+
+Cloudflare's dashboard **Managed** setting controls how its widget challenges a
+visitor; keep it for the staging and production widgets. It is separate from
+the application's `local`/`staging`/`production` mode, which validates the allowed
+key type. One environment's sitekey serves both forms, using different actions.
+The local always-pass widget may immediately show success and a test warning;
+that confirms test rendering, not real bot detection.
+
+### Troubleshooting configuration and connectivity
+
+| Symptom | Check |
+| --- | --- |
+| Widget absent on a clean login | Expected; it mounts only after the backend requests verification |
+| Registration submit stays disabled | Wait for verification, then use the retry control on error/expiry; check browser access to Cloudflare's script |
+| Vite works but Docker does not | Inspect Docker's public runtime mode/sitekey and compiled image; Vite defaults do not configure nginx |
+| Widget succeeds but API returns 403 | Check matching frontend/backend environment, allowed hostname, expected action, and a fresh token |
+| API returns 503 | Inspect backend configuration, outbound Cloudflare connectivity and database readiness; a green widget alone is insufficient |
+| API returns 429 | Wait for the request quota to recover; CAPTCHA does not reset it |
+
+Inspect public runtime settings without exposing backend secrets or logging
+tokens. A configuration fetch failure can be retried, but a successfully loaded
+JSON object containing an invalid mode/sitekey pair stays cached for the
+document. Correct the server settings and reload the page in that case.
 
 ## Component contract
 

@@ -5,14 +5,21 @@ Public service base URL: `https://elettra.supsi.ch`
 [Swagger UI](https://elettra.supsi.ch/docs) · [OpenAPI schema](https://elettra.supsi.ch/openapi.json)
 
 ## Authentication (`/auth`)
-*   `POST /auth/register`: Register a new user.
-*   `POST /auth/login`: Authenticate and get a JWT token.
+*   `POST /auth/register`: Register an analyst user with a required `captcha_token` for action `register`.
+*   `POST /auth/login`: Authenticate and get a JWT token; requires `captcha_token` for action `login` after repeated incorrect credentials.
 *   `POST /auth/logout`: Logout.
 *   `GET /auth/me`: Get current user info.
 *   `PUT /auth/me`: Update profile.
 *   `DELETE /auth/me`: Delete account.
 *   `PUT /auth/me/password`: Update password.
 *   `GET /auth/check-email/{email}`: Check email availability.
+
+The default login threshold is three incorrect credentials in ten minutes for
+the normalized email. Authentication errors use structured detail, including
+`code`, `message`, and the login `captcha_required` hint. CAPTCHA does not remove
+the independent request quotas. See the [authentication contract](docs/api-reference.md#authentication-auth)
+and [Turnstile integration](docs/technical/turnstile.md). These describe the
+local feature branch; public service documentation reflects its deployed version.
 
 ## Agency Management (`/api/v1/agency`)
 *   `GET /api/v1/agency/agencies/`: List agencies.

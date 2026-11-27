@@ -1,6 +1,6 @@
 # API Reference
 
-> Last updated: 2026-06-01
+> Last updated: 2026-11-27
 
 This document catalogs all backend API endpoints consumed by the ELETTRA frontend.
 
@@ -24,6 +24,33 @@ Public service base URL: `https://elettra.supsi.ch`
 | DELETE | `/auth/me` | Delete account |
 | PUT | `/auth/me/password` | Update password |
 | GET | `/auth/check-email/{email}` | Check email availability |
+
+Registration sends `full_name`, `email`, `password`, `company_id`, and the required
+`captcha_token` issued for action `register`. The backend assigns the `analyst`
+role; the public form does not choose a role. The token is never part of the
+successful account response.
+
+Login sends `email` and `password`. By default, after three incorrect credential
+checks within ten minutes for the normalized email, the next attempt also needs
+a fresh `captcha_token` for action `login`. The third failure returns HTTP 401
+with `detail: {code: "captcha_required", message, captcha_required: true}`.
+Below that threshold, invalid credentials use `code: "invalid_credentials"` and
+`captcha_required: false`. Successful login returns the existing JWT response
+and clears failures, while request quotas remain active.
+
+| Status | Authentication meaning |
+| --- | --- |
+| 401 | Incorrect credentials; inspect the login CAPTCHA hint |
+| 403 | Required check missing, invalid or expired; inspect `detail.code` |
+| 422 | Request validation, including a missing registration token |
+| 429 | Request quota exceeded; backend supplies `Retry-After` in seconds |
+| 503 | Verification or authentication storage unavailable; refuse the attempt |
+
+CAPTCHA codes are `captcha_required`, `captcha_invalid`,
+`captcha_expired_or_duplicate`, and `captcha_unavailable`. Login verification
+errors include `captcha_required: true`. See [API error handling](technical/api-integration.md#registration-and-conditional-login)
+and [Turnstile setup](technical/turnstile.md). This contract describes the local
+feature branch; the public server's OpenAPI reflects its deployed version.
 
 ---
 
@@ -213,6 +240,9 @@ Public service base URL: `https://elettra.supsi.ch`
 
 ## Notes
 
-- All endpoints except `/auth/login`, `/auth/register`, and system endpoints require JWT authentication via `Authorization: Bearer <token>` header.
+- Protected endpoints require JWT authentication via `Authorization: Bearer <token>`.
+  Login, registration and email availability are public, with server-side quotas
+  and verification as described above. Consult the deployed OpenAPI for each
+  endpoint's authentication requirements.
 - Paginated endpoints accept `skip` and `limit` query parameters.
 - The frontend's API client code in `src/api/` contains the most up-to-date integration details for each endpoint.
