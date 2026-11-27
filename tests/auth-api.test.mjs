@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { authenticate, AuthApiError, registerUser } from "../src/api/auth.js";
+
+const account = {
+  full_name: "New user", email: "new@example.com", password: "Unique!Passw0rdXy",
+  company_id: "11111111-1111-4111-8111-111111111111",
+  captcha_token: "XXXX.DUMMY.TOKEN.XXXX",
+};
+
+test("registration sends the token and canonical fields with an abort signal", async t => {
+  const controller = new AbortController();
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "/auth/register");
+    assert.equal(options.method, "POST");
+    assert.equal(options.signal, controller.signal);
+    assert.deepEqual(JSON.parse(options.body), account);
+    assert.equal(options.headers["Content-Type"], "application/json");
+    return Response.json({ id: "new-user" });
+  });
+  assert.deepEqual(await registerUser({ ...account, role: "admin" }, { signal: controller.signal }), { id: "new-user" });
+});
+
+for (const token of [undefined, null, "", " ", 42]) {
+  test(`missing/invalid token ${String(token)} cannot issue a registration request`, async t => {
+    t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected request"));
+    await assert.rejects(registerUser({ ...account, captcha_token: token }), error =>
+      error instanceof AuthApiError && error.code === "captcha_required");
+  });
+}
+
+test("an overlong token is rejected before fetch", async t => {
+  t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected request"));
+  await assert.rejects(registerUser({ ...account, captcha_token: "x".repeat(2049) }), {
+    name: "AuthApiError", code: "captcha_invalid",
+  });
+});
+
+for (const [status, code] of [[403, "captcha_required"], [403, "captcha_invalid"],
+  [403, "captcha_expired_or_duplicate"], [503, "captcha_unavailable"]]) {
+  test(`registration preserves structured ${code} errors`, async t => {
+    t.mock.method(globalThis, "fetch", async () => Response.json({
+      detail: { code, message: "Readable message" },
+    }, { status }));
+    await assert.rejects(registerUser(account), error => {
+      assert.equal(error.name, "AuthApiError");
+      assert.equal(error.code, code);
+      assert.equal(error.status, status);
+      assert.equal(error.message, "Readable message");
+      assert.equal(error.payload, undefined);
+      return true;
+    });
+  });
+}
+
+for (const [type, code] of [["missing", "captcha_required"], ["string_type", "captcha_invalid"]]) {
+  test(`CAPTCHA schema error ${type} is mapped without storing validation inputs`, async t => {
+    t.mock.method(globalThis, "fetch", async () => Response.json({ detail: [{
+      type, loc: ["body", "captcha_token"], msg: "Invalid verification", input: "sensitive-token",
+    }] }, { status: 422 }));
+    await assert.rejects(registerUser(account), error => {
+      assert.equal(error.code, code);
+      assert.equal(error.status, 422);
+      assert.equal(error.message, "Invalid verification");
+      assert.ok(!JSON.stringify(error).includes("sensitive-token"));
+      return true;
+    });
+  });
+}
+
+for (const [detail, message] of [
+  ["Registration could not be completed", "Registration could not be completed"],
+  [[{ loc: ["body", "password"], msg: "Password is too weak" }], "Password is too weak"],
+  [{ unrecognized: true }, "Registration failed."], [null, "Registration failed."],
+]) {
+  test(`registration handles legacy/malformed detail ${JSON.stringify(detail)}`, async t => {
+    t.mock.method(globalThis, "fetch", async () => Response.json({ detail }, { status: 400 }));
+    await assert.rejects(registerUser(account), error => error.message === message && error.code === null);
+  });
+}
+
+test("an HTML error response produces a readable fallback", async t => {
+  t.mock.method(globalThis, "fetch", async () => new Response("<html>error</html>", { status: 502 }));
+  await assert.rejects(registerUser(account), { message: "Registration failed.", status: 502 });
+});
+
+test("network and cancellation errors remain identifiable to the caller", async t => {
+  const aborted = new DOMException("Aborted", "AbortError");
+  t.mock.method(globalThis, "fetch", async () => { throw aborted; });
+  await assert.rejects(registerUser(account), error => error === aborted);
+});
+
+test("login keeps its existing request shape and readable error", async t => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "/auth/login");
+    assert.deepEqual(JSON.parse(options.body), { email: "user@example.com", password: "password" });
+    return Response.json({ detail: "Incorrect email or password" }, { status: 401 });
+  });
+  await assert.rejects(authenticate("user@example.com", "password"), {
+    name: "AuthApiError", message: "Incorrect email or password", status: 401, code: null,
+  });
+});

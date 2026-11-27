@@ -1,5 +1,7 @@
 export const captchaTranslations = {
   en: {
+    "captcha.label": "Security verification",
+    "captcha.required": "Complete the security verification before creating your account.",
     "captcha.loading": "Loading security verification…",
     "captcha.verifying": "Complete the security verification.",
     "captcha.verified": "Security verification completed.",
@@ -9,6 +11,8 @@ export const captchaTranslations = {
     "captcha.retry": "Retry verification",
   },
   de: {
+    "captcha.label": "Sicherheitsprüfung",
+    "captcha.required": "Schliessen Sie die Sicherheitsprüfung ab, bevor Sie Ihr Konto erstellen.",
     "captcha.loading": "Sicherheitsprüfung wird geladen…",
     "captcha.verifying": "Schliessen Sie die Sicherheitsprüfung ab.",
     "captcha.verified": "Sicherheitsprüfung abgeschlossen.",
@@ -18,6 +22,8 @@ export const captchaTranslations = {
     "captcha.retry": "Prüfung wiederholen",
   },
   fr: {
+    "captcha.label": "Vérification de sécurité",
+    "captcha.required": "Effectuez la vérification de sécurité avant de créer votre compte.",
     "captcha.loading": "Chargement de la vérification de sécurité…",
     "captcha.verifying": "Effectuez la vérification de sécurité.",
     "captcha.verified": "Vérification de sécurité effectuée.",
@@ -27,6 +33,8 @@ export const captchaTranslations = {
     "captcha.retry": "Réessayer la vérification",
   },
   it: {
+    "captcha.label": "Verifica di sicurezza",
+    "captcha.required": "Completa la verifica di sicurezza prima di creare il tuo account.",
     "captcha.loading": "Caricamento della verifica di sicurezza…",
     "captcha.verifying": "Completa la verifica di sicurezza.",
     "captcha.verified": "Verifica di sicurezza completata.",

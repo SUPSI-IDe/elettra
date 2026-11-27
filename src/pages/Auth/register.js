@@ -1,7 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { registerUser } from "../../api/auth";
+import { AuthApiError, registerUser } from "../../api/auth";
 import {
   fetchAgencyNetworkPreview,
   fetchAllAgencies,
@@ -14,6 +14,14 @@ import {
 import { I18N_CHANGE_EVENT, t } from "../../i18n";
 import { normalizeAgencyNetworkLines } from "../../utils/agency-network-preview";
 import { meetsPasswordMinimumLength } from "../../utils/password-policy";
+import { createTurnstileWidget } from "../../utils/turnstile-widget.js";
+
+const CAPTCHA_ERROR_KEYS = {
+  captcha_required: "captcha.required",
+  captcha_invalid: "captcha.error",
+  captcha_expired_or_duplicate: "captcha.expired",
+  captcha_unavailable: "captcha.unavailable",
+};
 
 // Cache for agencies
 let agenciesCache = null;
@@ -228,11 +236,13 @@ const renderAgencyDropdown = (list, agencies, onSelect) => {
 };
 
 // Show feedback message
-const showFeedback = (element, message, tone) => {
+const showFeedback = (element, message, tone, translationKey = null) => {
   if (!element) return;
   element.textContent = message;
   element.dataset.tone = tone;
   element.hidden = false;
+  if (translationKey) element.dataset.i18n = translationKey;
+  else delete element.dataset.i18n;
 };
 
 // Hide feedback message
@@ -242,26 +252,21 @@ const hideFeedback = (element) => {
 };
 
 // Set loading state
-const setLoading = (form, isLoading) => {
-  const submitBtn = form.querySelector('[type="submit"]');
-  const spinner = submitBtn?.querySelector(".spinner");
+const setLoading = (form, isLoading, lockInputs = isLoading) => {
+  const spinner = form.querySelector('[type="submit"] .spinner');
   const inputs = form.querySelectorAll("input");
-
-  if (submitBtn) {
-    submitBtn.disabled = isLoading;
-  }
 
   if (spinner) {
     spinner.hidden = !isLoading;
   }
 
   inputs.forEach((input) => {
-    input.disabled = isLoading;
+    input.disabled = lockInputs;
   });
 };
 
 // Handle registration form submission
-const handleRegister = async (form, feedback) => {
+const handleRegister = async (form, feedback, context) => {
   const formData = new FormData(form);
   const firstName = formData.get("first_name")?.toString().trim();
   const lastName = formData.get("last_name")?.toString().trim();
@@ -272,32 +277,39 @@ const handleRegister = async (form, feedback) => {
 
   // Validation
   if (!firstName || !lastName) {
-    showFeedback(feedback, t("register.name_required"), "error");
+    showFeedback(feedback, t("register.name_required"), "error", "register.name_required");
     return;
   }
 
   if (!email || !password) {
-    showFeedback(feedback, t("register.email_password_required"), "error");
+    showFeedback(feedback, t("register.email_password_required"), "error", "register.email_password_required");
     return;
   }
 
   if (!companyId) {
-    showFeedback(feedback, t("register.company_required"), "error");
+    showFeedback(feedback, t("register.company_required"), "error", "register.company_required");
     return;
   }
 
   if (password !== confirmPassword) {
-    showFeedback(feedback, t("register.passwords_mismatch"), "error");
+    showFeedback(feedback, t("register.passwords_mismatch"), "error", "register.passwords_mismatch");
     return;
   }
 
   if (!meetsPasswordMinimumLength(password)) {
-    showFeedback(feedback, t("register.password_too_short"), "error");
+    showFeedback(feedback, t("register.password_too_short"), "error", "register.password_too_short");
+    return;
+  }
+
+  const captchaToken = context.captcha.getToken();
+  if (!captchaToken) {
+    showFeedback(feedback, t("captcha.required"), "error", "captcha.required");
+    feedback?.focus();
     return;
   }
 
   hideFeedback(feedback);
-  setLoading(form, true);
+  context.setPending(true);
 
   // Combine first and last name into full_name as expected by the API
   const fullName = `${firstName} ${lastName}`;
@@ -308,27 +320,37 @@ const handleRegister = async (form, feedback) => {
       email,
       password,
       company_id: companyId,
-    });
+      captcha_token: captchaToken,
+    }, { signal: context.signal });
+
+    if (!context.isActive()) return;
+    context.succeed();
 
     showFeedback(
       feedback,
       t("register.success"),
-      "success"
+      "success",
+      "register.success",
     );
 
-    // Redirect to login page after short delay
-    setTimeout(() => {
-      triggerPartialLoad("login");
-    }, 1500);
   } catch (error) {
-    console.error("Registration failed:", error);
+    if (!context.isActive()) return;
+    const translationKey = Object.hasOwn(CAPTCHA_ERROR_KEYS, error?.code)
+      ? CAPTCHA_ERROR_KEYS[error.code]
+      : (error instanceof AuthApiError ? null : "register.error");
     showFeedback(
       feedback,
-      error.message || t("register.error"),
-      "error"
+      translationKey ? t(translationKey)
+        : (error instanceof AuthApiError ? error.message : t("register.error")),
+      "error",
+      translationKey,
     );
+    feedback?.focus();
+    // Any failed submission may already have redeemed its token. Keep the
+    // account fields but require a new challenge before sending another one.
+    void context.captcha.reset();
   } finally {
-    setLoading(form, false);
+    if (context.isActive()) context.setPending(false);
   }
 };
 
@@ -521,6 +543,49 @@ export const initializeRegister = (container, options = {}) => {
     return;
   }
 
+  const submitButton = form.querySelector('[type="submit"]');
+  const captchaHost = form.querySelector('[data-role="register-captcha"]');
+  const requestController = new AbortController();
+  let destroyed = false;
+  let submitting = false;
+  let completed = false;
+  let redirectTimer;
+  let captcha;
+  const syncForm = () => {
+    if (destroyed) return;
+    setLoading(form, submitting, submitting || completed);
+    form.setAttribute("aria-busy", String(submitting));
+    if (submitButton) {
+      submitButton.disabled = submitting || completed || !captcha?.getToken();
+    }
+    captchaHost.querySelectorAll("button").forEach(button => {
+      button.disabled = submitting || completed;
+    });
+  };
+  captcha = createTurnstileWidget(captchaHost, { action: "register", onChange: syncForm });
+  const captchaStatus = captchaHost.querySelector('[data-role="captcha-status"]');
+  if (captchaStatus) {
+    captchaStatus.id = "register-captcha-status";
+    submitButton?.setAttribute("aria-describedby", captchaStatus.id);
+  }
+  syncForm();
+  void captcha.mount();
+  const context = {
+    captcha,
+    signal: requestController.signal,
+    isActive: () => !destroyed,
+    setPending(value) { submitting = value; syncForm(); },
+    succeed() {
+      completed = true;
+      captcha.destroy();
+      submitButton?.removeAttribute("aria-describedby");
+      syncForm();
+      redirectTimer = setTimeout(() => {
+        if (!destroyed) triggerPartialLoad("login");
+      }, 1500);
+    },
+  };
+
   // Setup password visibility toggles
   setupPasswordToggles(form);
 
@@ -530,7 +595,8 @@ export const initializeRegister = (container, options = {}) => {
   // Handle form submission
   const handleSubmit = async (event) => {
     event.preventDefault();
-    await handleRegister(form, feedback);
+    if (destroyed || submitting || completed) return;
+    await handleRegister(form, feedback, context);
   };
 
   // Navigate back to landing
@@ -561,6 +627,10 @@ export const initializeRegister = (container, options = {}) => {
 
   // Cleanup function
   return () => {
+    destroyed = true;
+    clearTimeout(redirectTimer);
+    requestController.abort();
+    captcha.destroy();
     void agencyAutocompleteCleanup.then((cleanup) => cleanup?.());
     form.removeEventListener("submit", handleSubmit);
     if (backBtn) {

@@ -1,8 +1,31 @@
-# Turnstile frontend foundation
+# Turnstile registration integration
 
-The reusable CAPTCHA component is ready for the next authentication integration
-steps. Registration and login do not mount it yet, and their API payloads are
-unchanged. No real widget credentials are required for local development.
+Registration mounts the reusable CAPTCHA component and sends its token to
+`POST /auth/register`. Login does not mount it yet; conditional login protection
+is a later step. No real widget credentials are required for local development.
+
+## Registration flow
+
+The submit button starts disabled and becomes available only after verification.
+Local field validation does not spend the token. During an API request, fields
+and retry controls are locked and duplicate submissions are ignored. The API
+client sends only the existing account fields plus `captcha_token`, preserving
+structured backend error codes/status without retaining raw validation inputs.
+
+CAPTCHA errors are translated in the four app languages. Backend validation,
+duplicate-account errors, and network errors retain a readable message. Every
+failed request discards the previous challenge and creates a new one, because
+the backend may already have redeemed the token. Account fields are preserved.
+No registration request is retried automatically.
+
+Language changes translate registration in place instead of reloading its
+partial, preserving entered fields, pending requests, and visible feedback.
+The CAPTCHA itself is recreated in the selected language with a fresh token.
+
+Success clears the widget, keeps submission disabled, and redirects to login.
+Leaving the page aborts a pending browser request, removes the widget and cancels
+the redirect timer. Late responses cannot update another page or navigate it.
+Tokens are never persisted in local/session storage or included in error objects.
 
 ## Public configuration
 
@@ -24,8 +47,9 @@ back to test keys. For containers, set `TURNSTILE_MODE` and `TURNSTILE_SITE_KEY`
 at startup; the existing entrypoint writes only these public values alongside
 the CARTO key. Do not provide backend secret keys to the frontend.
 
-Until the forms are connected, omitting both runtime variables preserves the
-existing deployment configuration. If either is configured, both must be valid.
+Omitting both runtime variables still allows other app pages to load, but a
+production bundle without public Turnstile configuration cannot register users.
+If either runtime variable is configured, both must be valid.
 Staging/production modes reject all official test sitekeys. Explicit local mode
 accepts only those test keys. A bad runtime pair never falls back to a developer's
 local build settings. Runtime JSON remains served without browser caching.
@@ -58,7 +82,7 @@ to `verified`, `expired`, `error`, or `unavailable`. `mount()` and `reset()` res
 to a boolean. `getState()` is available for callers/tests. `destroy()` is
 idempotent, clears the token and removes DOM, provider instance, and event
 listeners. Tokens live only in the controller and are never persisted or added
-to hidden form fields. Later API integration must send the token explicitly.
+to hidden form fields. The registration API client sends the token explicitly.
 
 The script loader requests Cloudflare's fixed `api.js?render=explicit` URL once
 per document, shares the pending request, and supports retry after load errors or
@@ -79,14 +103,26 @@ Narrow containers use compact rendering; larger containers use flexible sizing.
 
 ```bash
 taskset --cpu-list 0-7 node --test tests/turnstile.test.mjs tests/carto-basemap.test.mjs
-taskset --cpu-list 0-7 npm run test:e2e -- tests/e2e/turnstile-widget.spec.js
+taskset --cpu-list 0-7 node --test tests/auth-api.test.mjs
+taskset --cpu-list 0-7 npm run test:e2e -- tests/e2e/registration-captcha.spec.js tests/e2e/register-agency-preview.spec.js
+taskset --cpu-list 0-7 npm run build:local
+taskset --cpu-list 0-7 npm run test:dist -- tests/dist/registration-captcha.spec.js tests/dist/production-bundle.spec.js
 ```
 
 Unit tests exercise configuration precedence, test-key boundaries, shared loading,
 failure recovery, the actual shell JSON writer, and translation completeness.
 Browser tests cover desktop/mobile lifecycle, callbacks, retry, cleanup, language
 changes, concurrent instances, script failures, and compact layout with a mocked
-provider. Choose up to eight permitted CPU IDs if this machine cannot use 0–7.
+provider. The same registration scenarios run against the production bundle,
+including the expected API origin. Choose up to eight permitted CPU IDs if this
+machine cannot use 0–7. Source tests for the standalone widget remain available
+in `tests/e2e/turnstile-widget.spec.js`.
+
+The optional real-data staging save test creates a temporary account through the
+public registration API. It now requires `ELETTRA_STAGING_CAPTCHA_TOKEN`, supplied
+as a fresh token for action `register` on the staging host. Only an explicitly
+local-mode backend can use `XXXX.DUMMY.TOKEN.XXXX`. Missing configuration fails
+before any staging writes; there is no CAPTCHA bypass or silent test skip.
 
 See [environment variables](../deployment/environment-variables.md),
 [Cloudflare rendering](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/),

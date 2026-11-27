@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockTurnstile } from "../../test-support/turnstile-fixture.js";
 
 const agency = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -16,6 +17,7 @@ const fulfillJson = (route, body, status = 200) =>
 test("company selection shows a compact, responsive network confirmation", async ({
   page,
 }) => {
+  await mockTurnstile(page, { autoPass: true });
   const tileRequests = [];
   await page.route("**/runtime-config.json", (route) =>
     route.fulfill({ json: { CARTO_API_KEY: "test-key" } })

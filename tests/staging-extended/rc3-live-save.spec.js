@@ -10,6 +10,10 @@ const { frontendUrl, backendUrl } = resolveStagingTargets();
 test('real staging composer creates and edits a shift with owned depot connections', async ({ page, request, baseURL }, info) => {
   const applicationOrigin = browserApplicationOrigin(baseURL);
   test.skip(info.project.name.includes('mobile'), 'One real-data transaction; responsive variants use the deterministic bundle tests.');
+  const registrationCaptchaToken = process.env.ELETTRA_STAGING_CAPTCHA_TOKEN;
+  expect(Boolean(registrationCaptchaToken?.trim()),
+    'Set ELETTRA_STAGING_CAPTCHA_TOKEN to a fresh register token for this staging host. '
+    + 'Use the official dummy token only when that backend is explicitly in local Turnstile mode.').toBe(true);
   test.setTimeout(150_000);
   const suffix = randomUUID();
   const name = 'RC3 QA ' + suffix;
@@ -66,7 +70,7 @@ test('real staging composer creates and edits a shift with owned depot connectio
     const password = 'Q!a7!' + Array.from(randomBytes(16), byte => byte.toString(16).padStart(2, '0')).join('!');
     user = await json('POST', '/auth/register', {
       company_id: agency.id, email: 'rc3-qa-' + suffix + '@example.com',
-      full_name: name, password,
+      full_name: name, password, captcha_token: registrationCaptchaToken,
     });
     const login = await json('POST', '/auth/login', { email: user.email, password });
     token = login.access_token;
