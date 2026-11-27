@@ -1,25 +1,7 @@
+import { loadRuntimeConfig } from "./runtime-config.js";
+
 const CARTO_VOYAGER_TILE_URL =
   "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
-
-let runtimeConfigPromise;
-
-async function loadRuntimeConfig() {
-  if (!runtimeConfigPromise) {
-    const baseUrl = import.meta.env?.BASE_URL ?? "/elettra/";
-    runtimeConfigPromise = fetch(`${baseUrl}runtime-config.json`, {
-      cache: "no-store",
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Runtime configuration returned ${response.status}`);
-        }
-        return response.json();
-      })
-      .catch(() => ({}));
-  }
-
-  return runtimeConfigPromise;
-}
 
 export async function getCartoApiKey() {
   const runtimeConfig = await loadRuntimeConfig();

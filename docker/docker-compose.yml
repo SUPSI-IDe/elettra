@@ -113,6 +113,8 @@ services:
     environment:
       - API_BACKEND_URL=${API_BACKEND_URL:-http://isaac-elettra.dacd.supsi.ch:8002}
       - CARTO_API_KEY=${CARTO_API_KEY:?CARTO_API_KEY is required}
+      - TURNSTILE_MODE=${TURNSTILE_MODE:-}
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
     restart: unless-stopped
     profiles:
       - prod
@@ -132,6 +134,8 @@ services:
     environment:
       - API_BACKEND_URL=${API_BACKEND_URL:-http://host.docker.internal:8002}
       - CARTO_API_KEY=${CARTO_API_KEY:?CARTO_API_KEY is required}
+      - TURNSTILE_MODE=${TURNSTILE_MODE:-}
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

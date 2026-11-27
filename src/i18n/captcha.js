@@ -1,0 +1,38 @@
+export const captchaTranslations = {
+  en: {
+    "captcha.loading": "Loading security verification…",
+    "captcha.verifying": "Complete the security verification.",
+    "captcha.verified": "Security verification completed.",
+    "captcha.expired": "The verification expired. Please try again.",
+    "captcha.error": "The verification failed. Please try again.",
+    "captcha.unavailable": "Security verification is unavailable. Please try again.",
+    "captcha.retry": "Retry verification",
+  },
+  de: {
+    "captcha.loading": "Sicherheitsprüfung wird geladen…",
+    "captcha.verifying": "Schliessen Sie die Sicherheitsprüfung ab.",
+    "captcha.verified": "Sicherheitsprüfung abgeschlossen.",
+    "captcha.expired": "Die Prüfung ist abgelaufen. Bitte versuchen Sie es erneut.",
+    "captcha.error": "Die Prüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "captcha.unavailable": "Die Sicherheitsprüfung ist nicht verfügbar. Bitte versuchen Sie es erneut.",
+    "captcha.retry": "Prüfung wiederholen",
+  },
+  fr: {
+    "captcha.loading": "Chargement de la vérification de sécurité…",
+    "captcha.verifying": "Effectuez la vérification de sécurité.",
+    "captcha.verified": "Vérification de sécurité effectuée.",
+    "captcha.expired": "La vérification a expiré. Veuillez réessayer.",
+    "captcha.error": "La vérification a échoué. Veuillez réessayer.",
+    "captcha.unavailable": "La vérification de sécurité est indisponible. Veuillez réessayer.",
+    "captcha.retry": "Réessayer la vérification",
+  },
+  it: {
+    "captcha.loading": "Caricamento della verifica di sicurezza…",
+    "captcha.verifying": "Completa la verifica di sicurezza.",
+    "captcha.verified": "Verifica di sicurezza completata.",
+    "captcha.expired": "La verifica è scaduta. Riprova.",
+    "captcha.error": "La verifica non è riuscita. Riprova.",
+    "captcha.unavailable": "La verifica di sicurezza non è disponibile. Riprova.",
+    "captcha.retry": "Ripeti la verifica",
+  },
+};
