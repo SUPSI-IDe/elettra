@@ -4,7 +4,7 @@ The frontend supports the agency-independent supervisor contract implemented in
 backend follow-up steps 1–5. Both repositories remain on
 `codex/captcha-monitoring-supervisor`. This step changes no deployment database,
 account affiliation, stored simulation, migration, foreign key or ownership rule.
-Step 7's final verification is recorded below; coordinated local cutover is step 8.
+Step 7's final verification and the completed step-8 local cutover are recorded below.
 
 ## Verified identity and account settings
 
@@ -155,3 +155,35 @@ separately. Final logs and source/bundle last-run metadata are in ignored
 `logs/global-supervisor-step7-*` files/directories. The paired backend records
 the fresh whole-database restore/conversion/final-constraint proof before local
 cutover; software tests do not substitute for that data gate.
+
+## Completed local cutover (follow-up step 8)
+
+The verified pair is installed at `http://127.0.0.1:55558/elettra/`, through the
+owning `elettra-local` Compose project and its existing configuration plus
+`compose.global-supervisor.local`. Application sources are frontend `a9e6e7b` and
+backend `010eeca`; step-7 verification commits are frontend `54a1cce` and backend
+`2f26623`. Only the frontend/backend containers were recreated. Existing runtime
+configuration, passwords, JWT/audit keys, model/core identity, database volume and
+retention settings were preserved. The original elevation worker resumed healthy.
+
+The fresh frozen-source backup was restored and compared in full before migration:
+**31 original tables / 20,961,242 rows**. The actual source comparison checked all
+32 expanded tables and the exact target/session/audit delta. Schema 016 and its
+final constraint are active. `super@supsi.ch` is now a global supervisor without
+an agency; its password/UUID/creation time and saved work remain unchanged. Only
+its outstanding session was revoked, so it must sign in again with the same
+password. Ordinary users retain their account/agency/session data.
+
+The actual compiled UI passed global profile/header checks in four languages at
+320 pixels, no account-agency request, independent inspection filters, real global
+login snapshots, old-token rejection, operational API refusal and logout/replay.
+Public saved payloads for nine existing resource kinds matched their pre-cutover
+fingerprints. Full post-start comparisons preserved business/user/state/provenance
+contents and all prior audit/session history; normal new observations were
+accounted for separately. Steady mobile visual QA passed after drawer transitions
+finished. No calculation, business repair or scientific resave was performed.
+
+Backend `docs/global-supervisor-cutover.md` records image identities, complete
+preservation evidence and operational details. Private evidence is referenced by
+`infra/global-supervisor-cutover-path.local` outside Git. No push, tag, release,
+staging or production operation was performed; work stops at step 8.

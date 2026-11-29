@@ -55,6 +55,9 @@ Agency-independent identity, cache and historical attribution are described in
 Its follow-up final regression gate covers the complete source/bundle suites,
 verified affiliation fixtures, a four-language 320-pixel profile and the paired
 backend's full-data restore/conversion proof.
+The paired local cutover is complete: `super@supsi.ch` now has global supervision
+without an agency. [Local verification and data-preservation results](docs/technical/global-supervisor.md)
+are recorded separately from the later combined release/staging/production work.
 See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
 
 ## Vehicle-block visualization
