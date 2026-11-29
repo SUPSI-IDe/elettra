@@ -97,6 +97,11 @@ npm run build:local
 npm run test:dist
 ```
 
+
+For the combined CAPTCHA/supervision release, see the
+[real API and PostgreSQL integration checks](docs/technical/combined-release-integration.md).
+They use a disposable stack owned by the sibling backend runner.
+
 The staging smoke suite checks the complete local chain:
 
 - frontend: `http://127.0.0.1:55558`;
