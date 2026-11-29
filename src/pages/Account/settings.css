@@ -61,3 +61,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.settings-page .form-group[hidden] {
+  display: none;
+}

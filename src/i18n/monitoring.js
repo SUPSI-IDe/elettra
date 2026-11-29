@@ -1,4 +1,8 @@
 const rows = {
+  role_login: ['Role at login', 'Ruolo all’accesso', 'Rôle lors de la connexion', 'Rolle bei der Anmeldung'],
+  preserved_before_global_scope: ['Agency preserved before global supervision', 'Agenzia conservata prima della supervisione globale', 'Agence conservée avant la supervision globale', 'Agentur vor globaler Aufsicht bewahrt'],
+  provenance_owner_mismatch: ['The current owner differs from the owner recorded with the historical agency.', 'Il proprietario attuale è diverso da quello registrato con l’agenzia storica.', 'Le propriétaire actuel diffère de celui enregistré avec l’agence historique.', 'Der aktuelle Eigentümer unterscheidet sich vom Eigentümer der historischen Agenturzuordnung.'],
+  operator_supervisor_creation: ['Supervisor account created', 'Account supervisore creato', 'Compte de supervision créé', 'Aufsichtskonto erstellt'],
   overview: ['Overview', 'Riepilogo', 'Vue d’ensemble', 'Übersicht'],
   users: ['Users', 'Utenti', 'Utilisateurs', 'Benutzer'],
   sessions: ['Sessions', 'Sessioni', 'Sessions', 'Sitzungen'],

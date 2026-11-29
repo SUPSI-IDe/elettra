@@ -1,3 +1,4 @@
+import { agencyContextLabel } from "../../utils/agency-context.js";
 import { fetchSupervision, SUPERVISION_ACTIONS, validateSupervisionWindow } from "../../api/supervision.js";
 import { getSessionUser, handleUnauthorizedSession } from "../../api/session.js";
 import { readAccessToken } from "../../api/client.js";
@@ -92,7 +93,7 @@ export const initializeDashboard = root => {
     output.append(table(key("run_statuses"), ["status", "predictions", "optimizations"], statusRows));
     output.append(element("p", key("attribution"), "monitor-explanation"));
     output.append(table(key("distribution"), ["agency", "current_users", "active", "logins", "submissions", "predictions", "optimizations"],
-      payload.agency_distribution.map(row => [row.agency_name || key("unknown_agency"), number(row.current_users), number(row.active_users_last_15_minutes),
+      payload.agency_distribution.map(row => [agencyContextLabel(row.agency_scope, row.agency_name, t), number(row.current_users), number(row.active_users_last_15_minutes),
         number(row.login_successes), number(row.simulation_submissions), number(row.prediction_runs), number(row.optimization_runs)])));
   };
   const renderPayload = () => {
@@ -102,13 +103,13 @@ export const initializeDashboard = root => {
     if (state.tab === "overview") { renderOverview(payload); return; }
     if (!payload.items.length) output.append(element("p", key("empty"), "monitor-empty"));
     else if (state.tab === "users") output.append(table(key("users"), ["identity", "email", "agency", "role", "last_login", "last_seen", "valid_sessions", "consult"],
-      payload.items.map(user => [user.full_name, user.email, user.agency_name, t(`session.role.${user.role}`) === `session.role.${user.role}` ? user.role : t(`session.role.${user.role}`),
+      payload.items.map(user => [user.full_name, user.email, agencyContextLabel(user.agency_scope, user.agency_name, t), t(`session.role.${user.role}`) === `session.role.${user.role}` ? user.role : t(`session.role.${user.role}`),
         displayTime(user.last_successful_login_at), displayTime(user.last_seen_at), number(user.valid_session_count), userActions(user)])));
     else if (state.tab === "agencies") output.append(table(key("agencies"), ["agency", "timezone", "current_users", "consult"], payload.items.map(agency => [
       agency.name, agency.timezone, number(agency.current_user_count), button(key("use_agency"), () => { state.agency = agency; resetPages(); open("overview"); }),
     ])));
-    else if (state.tab === "sessions") output.append(table(key("sessions"), ["identity", "agency_login", "login_time", "last_seen", "expires", "ended", "status", "reason"],
-      payload.items.map(row => [button(row.user_id, () => selectUser(row.user_id, row.user_id, "events")), row.agency_name_at_login, displayTime(row.created_at),
+    else if (state.tab === "sessions") output.append(table(key("sessions"), ["identity", "agency_login", "role_login", "login_time", "last_seen", "expires", "ended", "status", "reason"],
+      payload.items.map(row => [button(row.user_id, () => selectUser(row.user_id, row.user_id, "events")), agencyContextLabel(row.agency_scope_at_login, row.agency_name_at_login, t), row.role_at_login ? t(`session.role.${row.role_at_login}`) : key("not_recorded"), displayTime(row.created_at),
         displayTime(row.last_seen_at), displayTime(row.expires_at), row.ended_at ? displayTime(row.ended_at) : key("not_ended"), vocabulary(row.status), vocabulary(row.end_reason)])));
     else if (["runs", "analyses", "resources"].includes(state.tab)) output.append(table(key(state.tab), ["name", "kind", "owner", "agency_work", "agency_context_source", "created", "status", "duration", "result_state", "consult"], payload.items.map(row => [
       row.name || row.id, vocabulary(row.kind), row.owner_user_id || key("unknown"), row.agency_name || key("unknown_agency"), vocabulary(row.agency_context_source),
@@ -117,7 +118,7 @@ export const initializeDashboard = root => {
     ])));
     else output.append(table(key("events"), ["occurred", "action", "category", "actor", "owner", "agency_actor", "agency_work", "resource", "outcome", "consult"], payload.items.map(row => [
       displayTime(row.occurred_at), vocabulary(row.action), vocabulary(row.category), row.actor_user_id || key("anonymous"), row.owner_user_id || "—",
-      row.actor_agency_name || "—", row.resource_agency_name || key("unknown_agency"), [row.resource_type, row.resource_id].filter(Boolean).join(" · ") || "—", vocabulary(row.outcome),
+      agencyContextLabel(row.actor_agency_scope, row.actor_agency_name, t), row.resource_agency_name || key("unknown_agency"), [row.resource_type, row.resource_id].filter(Boolean).join(" · ") || "—", vocabulary(row.outcome),
       button(key("detail"), () => inspect({ kind: "events", id: row.id })),
     ])));
     state.pager?.update(payload);
@@ -189,7 +190,7 @@ export const initializeDashboard = root => {
         field(listForm, "action", ["", ...SUPERVISION_ACTIONS]);
         field(listForm, "identity_scope", ["actor", "owner"]);
       }
-      if (["runs", "analyses", "resources"].includes(tab)) field(listForm, "agency_context_source", ["", "recorded", "derived_current", "unknown"]);
+      if (["runs", "analyses", "resources"].includes(tab)) field(listForm, "agency_context_source", ["", "recorded", "preserved_before_global_scope", "derived_current", "unknown"]);
       if (tab === "runs") { field(listForm, "kind", ["", "prediction", "optimization"]); field(listForm, "status", ["", "pending", "running", "completed", "failed"]); }
       if (tab === "resources") field(listForm, "resource_kind", RESOURCE_KINDS);
       if (previous?.applied.tab === tab && previous.draft) for (const [name, value] of Object.entries(previous.draft)) {

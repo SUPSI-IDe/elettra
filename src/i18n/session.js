@@ -1,4 +1,6 @@
 const messages = {
+  "session.scope.global": ["Global supervision", "Supervisione globale", "Supervision globale", "Globale Aufsicht"],
+  "session.scope.global_description": ["This supervisor account has no agency affiliation.", "Questo account supervisore non è associato a un’agenzia.", "Ce compte de supervision n’est rattaché à aucune agence.", "Dieses Aufsichtskonto ist keiner Agentur zugeordnet."],
   "supervision.title": ["Supervision", "Supervisione", "Supervision", "Aufsicht"],
   "supervision.logo_label": ["ELETTRA supervision", "Supervisione ELETTRA", "Supervision ELETTRA", "ELETTRA Aufsicht"],
   "supervision.read_only": ["Read-only access", "Accesso in sola lettura", "Accès en lecture seule", "Lesezugriff"],

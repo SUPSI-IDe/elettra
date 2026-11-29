@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 test("the feasibility form batches stop candidates and reuses them across mode changes", async ({ page }) => {
@@ -30,7 +31,7 @@ test("the feasibility form batches stop candidates and reuses them across mode c
     localStorage.setItem("elettra_lang", "en");
   });
   await page.route("**/auth/me", (route) =>
-    route.fulfill({ json: { role: "analyst", id: "user", email: "local@example.invalid" } })
+    route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: "user", email: "local@example.invalid" } })
   );
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -150,7 +151,7 @@ test("the feasibility form aborts an obsolete batch and ignores its result", asy
     };
   });
   await page.route("**/auth/me", (route) =>
-    route.fulfill({ json: { role: "analyst", id: "user", email: "local@example.invalid" } })
+    route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: "user", email: "local@example.invalid" } })
   );
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -202,3 +203,5 @@ test("the feasibility form aborts an obsolete batch and ignores its result", asy
   releaseFirstRequest();
   await expect(page.locator(`tr[data-stop-id="${firstStopId}"]`)).toHaveCount(0);
 });
+
+installIdentityAgencyFixture(test);

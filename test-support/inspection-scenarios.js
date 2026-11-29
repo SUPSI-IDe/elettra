@@ -18,13 +18,14 @@ export function registerInspectionTests(test, expect) {
   });
   await context.route('**/auth/**', route => {
    const path = new URL(route.request().url()).pathname;
-   if (path === '/auth/me') return route.fulfill({ json: { id: userId(1), role: state.role, full_name: 'Inspection supervisor', email: 'supervisor@example.invalid' } });
+   if (path === '/auth/me') return route.fulfill({ json: { id: userId(1), role: state.role, company_id: state.role === 'supervisor' ? null : 'test-agency', full_name: 'Inspection supervisor', email: 'supervisor@example.invalid' } });
    if (path === '/auth/logout') return route.fulfill({ json: { message: 'Closed' } });
    state.unexpected.push(path); return route.fulfill({ status: 500 });
   });
   await context.route('**/api/v1/**', async route => {
    const request = route.request(), url = new URL(request.url());
    if (url.pathname === '/api/v1/version') return route.fulfill({ json: { version: 'inspection-test' } });
+   if (url.pathname === '/api/v1/agency/agencies/test-agency') return route.fulfill({ json: { id: 'test-agency', agency_name: 'Test agency' } });
    const path = url.pathname.replace('/api/v1/supervision/', ''), detail = path.match(pattern);
    const isList = ['overview', 'users', 'sessions', 'agencies', 'events', 'runs', 'analyses', ...resourceKinds.map(kind => `resources/${kind}`)].includes(path);
    if (!url.pathname.startsWith('/api/v1/supervision/') || request.method() !== 'GET' || !detail && !isList || detail && [...url.searchParams].length) {
@@ -44,6 +45,30 @@ export function registerInspectionTests(test, expect) {
   const state = states.get(page); expect(state.unexpected).toEqual([]); expect(state.errors).toEqual([]);
   expect(state.requests.every(row => row.authorization === row.expectedAuthorization)).toBe(true);
   expect(state.requests.every(row => row.origin === new URL(page.url()).origin)).toBe(true);
+ });
+ test('preserved agency provenance is translated, filterable and read without modifying saved work', async ({ page }) => {
+  const state=states.get(page), provenance={owner_user_id:userId(1),agency_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',agency_name:'Historical Alpha',operation_id:workId(98),captured_at:'2026-11-28T12:00:00Z',basis:'owner_affiliation_before_global_scope'};
+  state.transform=(path,data)=>{
+   if(path.startsWith('runs/')) Object.assign(data,{agency_name:'Historical Alpha',agency_context_source:'preserved_before_global_scope',agency_provenance:provenance,integrity_warnings:['provenance_owner_mismatch']});
+   if(path==='runs' && state.requests.at(-1).params.agency_context_source==='preserved_before_global_scope') {
+    data.items=[{...savedDetail('optimization'),agency_name:'Historical Alpha',agency_context_source:'preserved_before_global_scope',agency_provenance:provenance}];data.total=1;data.count=1;data.has_next=false;
+   }
+  };
+  await state.detail('optimization');
+  const before=state.requests.length;
+  for(const lang of ['en','it','fr','de']) {
+   await page.locator('.language-select').selectOption(lang);
+   await expect(content(page)).toContainText(translations[lang]['monitor.preserved_before_global_scope']);
+   await expect(content(page).locator('[data-inspection-section="provenance"]')).toContainText(translations[lang]['inspect.provenance_title']);
+   await expect(content(page)).toContainText(translations[lang]['monitor.provenance_owner_mismatch']);
+   await expect(content(page)).toContainText('Historical Alpha');
+  }
+  expect(state.requests.length).toBe(before);
+  await page.locator('[data-inspect="workspace"]').click();await tab(page,'runs');
+  await page.locator('[name="agency_context_source"]').selectOption('preserved_before_global_scope');
+  await page.locator('[data-monitor="list-filters"] button').click();
+  await expect(rows(page)).toHaveCount(1);await expect(rows(page)).toContainText('Historical Alpha');
+  expect(state.requests.at(-1).params.agency_context_source).toBe('preserved_before_global_scope');
  });
  test('saved lists preserve owner, pagination and drafts while Back reloads fresh records', async ({ page }) => {
   const state = states.get(page); await state.start(); await tab(page, 'users');
@@ -140,7 +165,7 @@ export function registerInspectionTests(test, expect) {
  test('invalid links and ordinary accounts do not request inspection details', async ({ page }) => {
   const state = states.get(page); await page.goto('./#supervision-detail?kind=unknown&id=bad'); await loaded(page);
   await expect(content(page)).toContainText('invalid or unsupported'); expect(state.requests.length).toBe(0);
-  for (const role of ['analyst', 'viewer', 'admin']) { state.role = role; await page.goto('./#about'); await page.reload(); await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`); await expect(page.locator('.home-page')).toBeVisible(); }
+  for (const role of ['analyst', 'viewer', 'admin']) { state.role = role; await page.goto('./#about'); await page.reload(); await expect(page.locator('[data-role="session-role"]')).toHaveText(translations.en[`session.role.${role}`]); await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`); await expect(page.locator('.home-page')).toBeVisible(); }
   expect(state.requests.length).toBe(0);
  });
  test('leaving a pending detail cancels it without caches or late private rendering', async ({ page }) => {

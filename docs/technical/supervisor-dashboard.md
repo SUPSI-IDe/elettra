@@ -87,3 +87,7 @@ redirect their API calls away from the preview origin; origin assertions remain
 enabled. API fixtures were deterministic, with no unexpected proxy failures.
 Complete source-suite and live frontend/backend/database release checks remain
 part of the later integration step; these results do not claim deployment validation.
+
+The [global supervisor follow-up](global-supervisor.md) adds explicit global and
+unknown context labels, immutable login-role display and the preserved-agency
+source/filter without changing agency inspection filter semantics.

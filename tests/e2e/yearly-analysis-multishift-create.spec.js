@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 const battery = (name, packs) => ({
@@ -240,7 +241,7 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
   });
 
   await page.addInitScript(() => localStorage.setItem("access_token", "test-token"));
-  await page.route("**/auth/me", route => route.fulfill({ json: { id: "user-1", role: "analyst" } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { id: "user-1", role: "analyst", company_id: "test-agency" } }));
   await page.goto("./");
   await expect(page.locator(".home-page")).toBeVisible();
   await page.evaluate(async () => {
@@ -371,3 +372,5 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
 test.afterEach(async ({ page }) => {
   await page.evaluate(() => window.__yearlyCleanup?.());
 });
+
+installIdentityAgencyFixture(test);

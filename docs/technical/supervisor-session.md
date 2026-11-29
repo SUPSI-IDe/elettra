@@ -6,6 +6,11 @@ application. Role strings in local storage and decoded JWT claims do not grant
 navigation access. The verified identity is held in memory and bound to the
 credential that obtained it; the backend remains responsible for authorization.
 
+Global supervisors keep an explicit null current affiliation and use the
+[global supervisor frontend](global-supervisor.md) behavior for header, profile
+and caches. Ordinary roles still require an agency; affiliated legacy supervisors
+remain supported until coordinated cutover.
+
 ## Workspace entry
 
 A supervisor’s default entry after login is `#supervision`; valid saved-detail

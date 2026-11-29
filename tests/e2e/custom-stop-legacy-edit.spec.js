@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 import { translations } from "../../src/i18n/translations.js";
 
@@ -33,7 +34,7 @@ const installSession = async (page, lang = "it") => {
     localStorage.setItem("elettra_lang", lang);
   }, lang);
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { role: "analyst", id: "user-1", email: "custom-stop@example.test" })
+    fulfillJson(route, { role: "analyst", company_id: "test-agency", id: "user-1", email: "custom-stop@example.test" })
   );
   await page.route("**/api/v1/**", (route) => fulfillJson(route, []));
 };
@@ -274,3 +275,5 @@ test("editing a current stop preserves its complete feature payload", async ({
   await expect.poll(getUpdateBody).not.toBeNull();
   expect(getUpdateBody().features).toEqual(depot.features);
 });
+
+installIdentityAgencyFixture(test);

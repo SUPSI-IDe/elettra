@@ -29,10 +29,13 @@ const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_
   if (elements.userMenu) elements.userMenu.hidden = !loggedIn;
   if (elements.userName) elements.userName.textContent = user?.full_name || user?.email || "";
   if (elements.userCompany) {
-    elements.userCompany.textContent = loggedIn ? company : "";
-    elements.userCompany.hidden = !loggedIn || !company;
+    const global = user?.agency_scope === "global";
+    elements.userCompany.textContent = loggedIn ? (global ? t("session.scope.global") : company) : "";
+    elements.userCompany.hidden = !loggedIn || (!global && !company);
+    if (loggedIn && global) elements.userCompany.dataset.i18n = "session.scope.global";
+    else delete elements.userCompany.dataset.i18n;
   }
-  if (elements.separator) elements.separator.hidden = !loggedIn || !company;
+  if (elements.separator) elements.separator.hidden = !loggedIn || (user?.agency_scope !== "global" && !company);
   if (elements.userEmail) elements.userEmail.textContent = user?.email || "";
   if (elements.roleBadge) {
     elements.roleBadge.hidden = !loggedIn;
@@ -77,20 +80,22 @@ export const loadSessionUserInfo = async ({ signal, notify = false } = {}) => {
   if (!token) return null;
   const previous = getSessionUser();
   const check = identity.begin(token);
+  clearIdentityInfo();
+  updateUI(null);
   const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000);
   const current = () => !signal?.aborted && identity.isCurrent(check, readAccessToken());
   try {
     const user = await fetchCurrentUser({ signal: requestSignal });
     if (!current()) return null;
-    if (getCurrentUserId() !== user?.id || previous?.role !== user?.role || previous?.company_id !== user?.company_id) clearDataCache();
     const verified = identity.accept(check, user, readAccessToken());
     if (!verified) return null;
+    if (getCurrentUserId() !== verified.id || previous?.role !== verified.role || previous?.company_id !== verified.company_id) clearDataCache();
     clearIdentityInfo();
     setCurrentUserId(verified.id);
     setCurrentAgencyId(verified.company_id);
     localStorage.setItem("user_email", verified.email);
     localStorage.setItem("user_name", verified.full_name);
-    localStorage.setItem("user_agency_id", verified.company_id);
+    if (verified.company_id !== null) localStorage.setItem("user_agency_id", verified.company_id);
     updateUI(verified, "");
     if (verified.company_id) {
       const agency = await fetchAgencyById(verified.company_id, { signal: requestSignal });
@@ -178,6 +183,7 @@ export const initializeSession = async loginButton => {
     if (event.key !== "access_token" && event.key !== null) return;
     identity.clear();
     clearDataCache();
+    clearIdentityInfo();
     updateUI(null);
     changed();
     if (!readAccessToken()) {

@@ -84,3 +84,7 @@ changes. Desktop/mobile screenshots and all four interface languages were checke
 These checks use deterministic API fixtures. Complete source-suite and live
 frontend/backend/database verification belong to the subsequent integration
 step; release/deployment and physical retention cleanup remain subsequent work.
+
+The [global supervisor follow-up](global-supervisor.md) also displays immutable
+agency provenance, its captured owner/time/operation and translated integrity
+notes. Stored inputs/results remain unchanged and read-only.

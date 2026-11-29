@@ -23,8 +23,8 @@ async function tab(page, name) {
 }
 function detailCount() { return +sql(data, "SELECT count(*) FROM audit_events WHERE action='supervision.detail_viewed'"); }
 function businessFingerprint() {
-  const tables = ['buses_models', 'buses', 'depots', 'shifts', 'shifts_structures', 'gtfs_routes', 'gtfs_trips', 'gtfs_stops',
-    'gtfs_stops_times', 'prediction_runs', 'optimization_runs', 'yearly_analysis', 'elevation_profile_jobs'];
+  const tables = sql(data, "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('users','audit_events','auth_sessions','auth_attempt_counters') ORDER BY tablename").split('\n');
+  if (!tables.every(name => /^[a-z_]+$/.test(name))) throw new Error('Unexpected isolated table name.');
   return sql(data, `SELECT md5(coalesce(string_agg(value, '|' ORDER BY value), '')) FROM (${tables.map(table => `SELECT '${table}:' || row_to_json(t)::text AS value FROM ${table} t`).join(' UNION ALL ')}) snapshot`);
 }
 
@@ -129,7 +129,7 @@ test('all saved work is read-only across API and UI, sanitized and audited once 
   const token = await login(request, 'supervisor');
   await browserSession(context, token);
   const state = states.get(page);
-  state.allowedApi = (path, method) => method === 'GET' && (path === '/auth/me' || path === '/api/v1/version' || path === `/api/v1/agency/agencies/${data.users.supervisor.agency_id}` || path.startsWith(api + '/'));
+  state.allowedApi = (path, method) => method === 'GET' && (path === '/auth/me' || path === '/api/v1/version' || path.startsWith(api + '/'));
   const before = businessFingerprint(), count = detailCount();
   const details = [
     ['prediction', data.ids.prediction, `runs/prediction/${data.ids.prediction}`],
@@ -246,7 +246,7 @@ test('audit storage failure withholds private UI data and Retry succeeds after r
 test('missing saved resources stay unavailable and never trigger business or calculation requests', async ({ request, context, page }) => {
   const token = await login(request, 'supervisor');
   await browserSession(context, token);
-  states.get(page).allowedApi = (path, method) => method === 'GET' && (path === '/auth/me' || path === '/api/v1/version' || path === `/api/v1/agency/agencies/${data.users.supervisor.agency_id}` || path.startsWith(api + '/'));
+  states.get(page).allowedApi = (path, method) => method === 'GET' && (path === '/auth/me' || path === '/api/v1/version' || path.startsWith(api + '/'));
   const before = businessFingerprint();
   await page.goto(`./#supervision-detail?kind=analysis&id=${data.ids.deleted}`);
   await expect(content(page).getByRole('alert')).toBeVisible();
@@ -277,5 +277,42 @@ test('logout rejects token replay and password changes revoke both real device s
   } finally {
     const updated = await login(request, 'sessions', { password: changed });
     expect((await request.put(`${base}/auth/me/password`, { headers: bearer(updated), data: { current_password: changed, new_password: data.users.sessions.password } })).status()).toBe(200);
+  }
+});
+
+
+test('global supervisor profile and preserved historical analysis use no account-agency lookup and conserve stored data', async ({ request, context, page }) => {
+  const token=await login(request,'supervisor'), auth=bearer(token), state=states.get(page);
+  state.allowedApi=(path,method)=>(method==='GET' && (path==='/auth/me' || path==='/api/v1/version' || path.startsWith(api+'/'))) || (method==='PUT' && path==='/auth/me');
+  const original=await (await request.get(`${base}/auth/me`,{headers:auth})).json();
+  expect(original.company_id).toBeNull();expect(original.role).toBe('supervisor');
+  const before=businessFingerprint();
+  const userHash=()=>sql(data,`SELECT md5((to_jsonb(t)-'full_name')::text) FROM users t WHERE id='${original.id}'`);
+  const otherUsers=()=>sql(data,`SELECT md5(coalesce(string_agg(row_to_json(t)::text,'|' ORDER BY id),'')) FROM users t WHERE id<>'${original.id}'`);
+  const originalHash=userHash(), others=otherUsers();
+  await browserSession(context,token);
+  await page.goto('./#supervision');await expect(panel(page)).toHaveAttribute('aria-busy','false');
+  await expect(page.locator('[data-role="user-company"]')).toHaveText('Global supervision');
+  await page.locator('.user-menu-toggle').click();await page.locator('[data-action="account-settings"]').click();
+  await expect(page.locator('#settings-name')).toBeEnabled();
+  await expect(page.locator('#settings-agency')).toBeHidden();await expect(page.locator('[data-role="settings-scope"]')).toBeVisible();
+  try {
+    await page.locator('#settings-name').fill('Global monitored supervisor');
+    await page.locator('[data-form="profile-settings"] button[type="submit"]').click();
+    await expect(page.locator('.user-name')).toHaveText('Global monitored supervisor');
+    await page.goto(`./#supervision-detail?kind=analysis&id=${data.ids.supervisor_analysis}`);
+    await expect(content(page)).toHaveAttribute('aria-busy','false');
+    await expect(content(page)).toContainText('Integration Alpha');
+    await expect(content(page).locator('[data-inspection-section="provenance"]')).toBeVisible();
+    for(const lang of ['it','fr','de','en']) {
+      await page.locator('.language-select').selectOption(lang);
+      await expect(content(page).locator('[data-inspection-section="provenance"]')).toContainText('Integration Alpha');
+    }
+    const saved=await request.get(`${base}${api}/analyses/${data.ids.supervisor_analysis}`,{headers:auth});
+    const body=await saved.json();expect(body.agency_context_source).toBe('preserved_before_global_scope');
+    expect(body.results).toEqual({results:{energy:42}});
+    expect(userHash()).toBe(originalHash);expect(otherUsers()).toBe(others);expect(businessFingerprint()).toBe(before);
+  } finally {
+    expect((await request.put(`${base}/auth/me`,{headers:auth,data:{full_name:original.full_name,email:original.email}})).status()).toBe(200);
   }
 });

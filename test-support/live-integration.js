@@ -14,7 +14,7 @@ export function validateManifest(data, runId) {
   if (!data.ids || !data.agencies || !data.users) throw new Error('Missing integration fixture.');
   for (const id of [...Object.values(data.ids), ...Object.values(data.agencies)]) if (!uuid.test(id)) throw new Error('Invalid fixture UUID.');
   for (const user of Object.values(data.users)) {
-    if (!uuid.test(user.id) || !uuid.test(user.agency_id) || !user.email.endsWith('@integration.example.com') || typeof user.password !== 'string') throw new Error('Only synthetic fixture identities are accepted.');
+    if (!uuid.test(user.id) || !(uuid.test(user.agency_id) || user.role === 'supervisor' && user.agency_id === null) || !user.email.endsWith('@integration.example.com') || typeof user.password !== 'string') throw new Error('Only synthetic fixture identities are accepted.');
   }
   return data;
 }

@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from '@playwright/test';
 import { translations } from '../../src/i18n/translations';
 
@@ -19,7 +20,7 @@ test('calculation and feasibility colours distinguish active work, infeasibility
   const modeLabels={battery_only:'Battery only',charging_only:'Charging',joint:'Joint'};
   samples.forEach((row,index)=>Object.assign(row,{name:row.id,mode:modes[index%modes.length],created_at:'2026-10-30T18:16:30Z',input_params:{shift_ids:[]},shift_ids:[]}));
   await page.addInitScript(()=>{localStorage.setItem('access_token','status-colour-test');localStorage.setItem('elettra_lang','en');});
-  await page.route('**/auth/me',route=>route.fulfill({json:{ role: "analyst",id:'user-1',email:'status@example.invalid'}}));
+  await page.route('**/auth/me',route=>route.fulfill({json:{ role: "analyst", company_id: "test-agency",id:'user-1',email:'status@example.invalid'}}));
   await page.route('**/api/v1/**',route=>{
     const path=new URL(route.request().url()).pathname;
     const body=path.endsWith('/optimization-runs/')?samples:
@@ -55,7 +56,7 @@ test('Italian paired feasibility labels consistently translate the Mean profile'
   ];
   samples.forEach(row=>Object.assign(row,{name:row.id,mode:'battery_only',status:'completed',created_at:'2026-10-30T18:16:30Z',input_params:{shift_ids:[]},shift_ids:[]}));
   await page.addInitScript(()=>{localStorage.setItem('access_token','status-colour-test');localStorage.setItem('elettra_lang','it');});
-  await page.route('**/auth/me',route=>route.fulfill({json:{ role: "analyst",id:'user-1',email:'status@example.invalid'}}));
+  await page.route('**/auth/me',route=>route.fulfill({json:{ role: "analyst", company_id: "test-agency",id:'user-1',email:'status@example.invalid'}}));
   await page.route('**/api/v1/**',route=>{
     const path=new URL(route.request().url()).pathname;
     const body=path.endsWith('/optimization-runs/')?samples:
@@ -76,3 +77,5 @@ test('Italian paired feasibility labels consistently translate the Mean profile'
   await expect(page.locator('[data-i18n-title="simulation.col_feasibility_help"]')).toHaveAttribute('title',/Media o Q95/);
   expect(Object.entries(translations.it).filter(([,value])=>/\bMean\b/.test(value))).toEqual([]);
 });
+
+installIdentityAgencyFixture(test);

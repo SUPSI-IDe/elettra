@@ -1,5 +1,7 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
+installIdentityAgencyFixture(test);
 
 const shifts = [
   ...Array.from({ length: 25 }, (_, index) => ({
@@ -68,7 +70,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { role: "analyst", id: "user-1", email: "shifts@example.test" })
+    fulfillJson(route, { role: "analyst", company_id: "test-agency", id: "user-1", email: "shifts@example.test" })
   );
   await page.route("**/api/v1/user/bus-models/**", (route) => {
     const url = new URL(route.request().url());

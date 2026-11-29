@@ -4,8 +4,8 @@ import { resolveStagingTargets } from "./test-support/staging-targets.mjs";
 const stagingTargets = resolveStagingTargets();
 
 // The browser source suite is served by Vite so it can import individual
-// modules. Any request not fulfilled by a test mock is forced to the staging
-// backend; an already-running server with unknown proxy settings is rejected.
+// modules. Unmocked API requests fail locally; they never reach the deployment.
+// An already-running server with unknown settings is rejected.
 process.env.ELETTRA_TEST_FRONTEND_URL = stagingTargets.frontendUrl;
 process.env.ELETTRA_TEST_BACKEND_URL = stagingTargets.backendUrl;
 process.env.VITE_API_ROOT = "";

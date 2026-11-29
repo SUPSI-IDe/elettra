@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { translations } from "../../src/i18n/translations.js";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
@@ -336,7 +337,7 @@ async function mockComparisonApi(page, a = analysisA, b = analysisB, model = bus
 test("the annual comparison UI stays on General and exports that scope", async ({ page }) => {
   const requests = await mockComparisonApi(page);
   await page.addInitScript(() => localStorage.setItem("access_token", "fixture-token"));
-  await page.route("**/auth/me", route => route.fulfill({ json: { id: "comparison-user", role: "analyst" } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { id: "comparison-user", role: "analyst", company_id: "test-agency" } }));
   await page.goto("./");
   await expect(page.locator(".home-page")).toBeVisible();
   await page.evaluate(async ({ source }) => {
@@ -451,7 +452,7 @@ for (const [lang, locale] of Object.entries({ en: "en-GB", de: "de-CH", fr: "fr-
         localStorage.setItem("elettra_lang", lang);
         localStorage.setItem("access_token", "fixture-token");
       }, lang);
-      await page.route("**/auth/me", route => route.fulfill({ json: { role: "analyst", id: "guide", full_name: "Demo" } }));
+      await page.route("**/auth/me", route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: "guide", full_name: "Demo" } }));
       await mockComparisonApi(page, ...records, { ...busModel, name: "E-12" });
       await page.goto("./#analysis-comparison");
       const section = page.locator(".analysis-comparison");
@@ -476,3 +477,5 @@ for (const [lang, locale] of Object.entries({ en: "en-GB", de: "de-CH", fr: "fr-
     });
   });
 }
+
+installIdentityAgencyFixture(test);

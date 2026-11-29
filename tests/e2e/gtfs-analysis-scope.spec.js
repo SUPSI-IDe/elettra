@@ -14,7 +14,7 @@ const model={id:'model',user_id:'user',name:'Model',specs:{min_battery_packs:2,m
 async function setup(page,{prefill=null,empty=false}={}) {
   const requests=[];
   await page.addInitScript(()=>{localStorage.setItem('access_token','test');localStorage.setItem('elettra_lang','en');});
-  await page.route('**/auth/me',route=>route.fulfill({json:{id:'user',role:'analyst'}}));
+  await page.route('**/auth/me',route=>route.fulfill({json:{id:'user',role:'analyst', company_id: "test-agency"}}));
   await page.route('**/api/v1/**',async route=>{
     const request=route.request(),path=new URL(request.url()).pathname;
     let data=[];

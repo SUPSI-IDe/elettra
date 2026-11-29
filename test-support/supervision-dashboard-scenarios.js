@@ -1,4 +1,4 @@
-import { supervisionResponse, supervisionUsers, supervisionEvents, AGENCY_A, AGENCY_B, userId } from './supervision-fixture.js';
+import { supervisionResponse, supervisionUsers, supervisionEvents, supervisionSessions, AGENCY_A, AGENCY_B, userId } from './supervision-fixture.js';
 import { translations } from '../src/i18n/translations.js';
 export function registerDashboardTests(test, expect) {
   test.use({ timezoneId: 'Europe/Rome' });
@@ -22,13 +22,14 @@ export function registerDashboardTests(test, expect) {
     });
     await context.route('**/auth/**', route => {
       const path = new URL(route.request().url()).pathname;
-      if (path === '/auth/me') return route.fulfill({ json: { id: userId(1), role: state.role, full_name: 'Dashboard supervisor', email: 'supervisor@example.invalid' } });
+      if (path === '/auth/me') return route.fulfill({ json: { id: userId(1), role: state.role, company_id: state.role === 'supervisor' ? null : 'test-agency', full_name: 'Dashboard supervisor', email: 'supervisor@example.invalid' } });
       if (path === '/auth/logout') return route.fulfill({ json: { message: 'Closed' } });
       state.unexpected.push(path); return route.fulfill({ status: 500 });
     });
     await context.route('**/api/v1/**', async route => {
       const request = route.request(), url = new URL(request.url());
       if (url.pathname === '/api/v1/version') return route.fulfill({ json: { version: 'dashboard-test' } });
+      if (url.pathname === '/api/v1/agency/agencies/test-agency') return route.fulfill({ json: { id: 'test-agency', agency_name: 'Test agency' } });
       const section = url.pathname.replace('/api/v1/supervision/', '');
       const allowed = { overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
       if (request.method() !== 'GET' || !allowed[section] || [...url.searchParams.keys()].some(key => !allowed[section].includes(key))) {
@@ -47,6 +48,26 @@ export function registerDashboardTests(test, expect) {
     const state = fixtures.get(page);
     expect(state.unexpected).toEqual([]); expect(state.errors).toEqual([]);
     expect(state.requests.every(row => row.authorization === 'Bearer dashboard-test')).toBe(true);
+  });
+  test('global users, immutable login scope and unknown work have distinct translated labels', async ({ page }) => {
+    const state=fixtures.get(page), globalUser={...supervisionUsers()[0],agency_id:null,agency_name:null,agency_scope:'global'};
+    state.overrides.users=[globalUser];
+    state.overrides.sessions=[{...supervisionSessions()[0],agency_id_at_login:null,agency_name_at_login:null,role_at_login:'supervisor',agency_scope_at_login:'global'},
+      {...supervisionSessions()[1],role_at_login:null,agency_scope_at_login:'agency'}];
+    state.overrides.events=[{...supervisionEvents()[1],actor_role:'supervisor',actor_agency_id:null,actor_agency_name:null,actor_agency_scope:'global'}];
+    state.transform=(section,data)=>{ if(section==='overview') data.agency_distribution.push({agency_id:null,agency_name:null,agency_scope:'global',current_users:1,active_users_last_15_minutes:1,login_successes:2,simulation_submissions:0,prediction_runs:0,optimization_runs:0}); };
+    await state.start();
+    for(const lang of ['en','it','fr','de']) {
+      await page.locator('.language-select').selectOption(lang);
+      await expect(output(page)).toContainText(translations[lang]['session.scope.global']);
+      await expect(output(page)).toContainText(translations[lang]['monitor.unknown_agency']);
+    }
+    await open(page,'users');await expect(rows(page)).toContainText(translations.de['session.scope.global']);
+    await open(page,'sessions');await expect(rows(page).first()).toContainText(translations.de['session.scope.global']);
+    await expect(rows(page).nth(1)).toContainText('Agency Beta at login');
+    await open(page,'events');await expect(rows(page)).toContainText(translations.de['session.scope.global']);
+    await expect(rows(page)).toContainText('Work agency Beta');
+    expect(state.requests.every(r=>r.params.agency_id==null)).toBe(true);
   });
   test('overview keeps distinct presence, logical submissions, physical runs and coverage separate', async ({ page }, testInfo) => {
     const state = fixtures.get(page); await state.start();

@@ -31,23 +31,29 @@ const proxy = {
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const E2E_VERSION = process.env.ELETTRA_E2E_VERSION;
-const deterministicVersionPlugin = E2E_VERSION
-  ? {
-      name: "elettra-e2e-version",
-      configureServer(server) {
-        server.middlewares.use((request, response, next) => {
-          const pathname = new URL(request.url || "/", "http://localhost").pathname;
-          if (request.method !== "GET" || pathname !== "/api/v1/version") {
-            next();
-            return;
-          }
-
-          response.statusCode = 200;
-          response.setHeader("Content-Type", "application/json");
-          response.end(JSON.stringify({ version: E2E_VERSION }));
-        });
-      },
+const installBrowserTestApi = server => {
+  server.middlewares.use((request, response, next) => {
+    const pathname = new URL(request.url || "/", "http://localhost").pathname;
+    if (request.method === "GET" && pathname === "/api/v1/version") {
+      response.statusCode = 200;
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ version: E2E_VERSION }));
+      return;
     }
+    if (pathname.startsWith("/api/") || pathname.startsWith("/auth/")) {
+      // Browser suites provide explicit API fixtures. Never forward an omitted
+      // mock to the operational backend, even when it happens to be running.
+      server.config.logger.error(`Unmocked browser API request: ${request.method} ${pathname}`);
+      response.statusCode = 503;
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ detail: { code: "unmocked_api", message: "Unmocked API request" } }));
+      return;
+    }
+    next();
+  });
+};
+const deterministicVersionPlugin = E2E_VERSION
+  ? { name: "elettra-browser-test-api", configureServer: installBrowserTestApi, configurePreviewServer: installBrowserTestApi }
   : null;
 
 export default defineConfig({

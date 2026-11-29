@@ -1,4 +1,5 @@
 import './supervision-entry.css';
+import { agencyContextLabel } from '../../utils/agency-context.js';
 import { fetchSupervisionDetail } from '../../api/supervision.js';
 import { getSessionUser, handleUnauthorizedSession } from '../../api/session.js';
 import { readAccessToken } from '../../api/client.js';
@@ -44,7 +45,7 @@ export const initializeInspection = (root, options = {}) => {
     output.append(element('p', `${tr('id')}: ${payload.id}`, 'inspection-identifier'));
     output.append(element('p', t('inspect.timezone', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }), 'monitor-explanation'));
     if (target.kind === 'users') {
-      output.append(describe([['user', payload.full_name], ['email', payload.email], ['role', t(`session.role.${payload.role}`)], ['agency', payload.agency_name],
+      output.append(describe([['user', payload.full_name], ['email', payload.email], ['role', t(`session.role.${payload.role}`)], ['agency', agencyContextLabel(payload.agency_scope, payload.agency_name, t)],
         ['created', displayTime(payload.created_at)], ['last_login', displayTime(payload.last_successful_login_at)], ['last_seen', displayTime(payload.last_seen_at)], ['sessions', payload.valid_session_count]]));
       const controls = element('div', null, 'monitor-row-actions');
       for (const view of ['sessions', 'runs', 'analyses', 'resources']) controls.append(button(vocabulary(view), () => selectUserView(view)));
@@ -52,7 +53,7 @@ export const initializeInspection = (root, options = {}) => {
       output.append(controls);
     } else if (target.kind === 'events') {
       output.append(describe([['action', vocabulary(payload.action)], ['occurred', displayTime(payload.occurred_at)], ['recorded', displayTime(payload.recorded_at)],
-        ['actor', payload.actor_user_id || tr('anonymous')], ['actor_agency', payload.actor_agency_name], ['owner', payload.owner_user_id], ['agency', payload.resource_agency_name],
+        ['actor', payload.actor_user_id || tr('anonymous')], ['actor_agency', agencyContextLabel(payload.actor_agency_scope, payload.actor_agency_name, t)], ['owner', payload.owner_user_id], ['agency', payload.resource_agency_name],
         ['resource', [payload.resource_type, payload.resource_id].filter(Boolean).join(' · ')], ['outcome', vocabulary(payload.outcome)], ['reason', payload.reason_code], ['operation', payload.operation_id]]));
       const candidates = [inspectionEventTarget(payload.resource_type, payload.resource_id),
         ...[payload.actor_user_id, payload.owner_user_id].map(id => inspectionEventTarget('user', id)),
@@ -67,6 +68,14 @@ export const initializeInspection = (root, options = {}) => {
       output.append(describe([['kind', vocabulary(payload.kind)], ['owner', payload.owner_user_id], ['agency', payload.agency_name], ['context', vocabulary(payload.agency_context_source)],
         ['created', displayTime(payload.created_at)], ['status', vocabulary(payload.status)], ['started', displayTime(payload.started_at)], ['completed', displayTime(payload.completed_at)],
         ['duration', payload.duration_seconds == null ? tr('not_recorded') : `${payload.duration_seconds} s`], ['operation', payload.operation_id]]));
+      if (payload.agency_provenance) {
+        const p = payload.agency_provenance, section = element('section', null, 'inspection-section');
+        section.dataset.inspectionSection = 'provenance';
+        section.append(element('h2', tr('provenance_title')), element('p', tr('provenance_hint')),
+          describe([['agency', `${p.agency_name} · ${p.agency_id}`], ['provenance_owner', p.owner_user_id],
+            ['provenance_captured', displayTime(p.captured_at)], ['provenance_operation', p.operation_id]]));
+        output.append(section);
+      }
       if (payload.owner_user_id) output.append(button(tr('owner_detail'), () => openReference({ kind: 'users', id: payload.owner_user_id })));
       if (payload.integrity_warnings?.length) {
         const warnings = element('div', null, 'monitor-warning'); warnings.setAttribute('role', 'note');

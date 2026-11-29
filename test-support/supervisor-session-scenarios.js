@@ -1,12 +1,14 @@
+import { installIdentityAgencyFixture } from "./identity-agency-fixture.js";
 import { translations } from "../src/i18n/translations.js";
 import { supervisionResponse } from "./supervision-fixture.js";
 
-export function registerSupervisorSessionTests(test, expect) {
+export function registerSupervisorSessionTests(test, expect, { globalScope = false } = {}) {
+  installIdentityAgencyFixture(test);
   const fixtures = new WeakMap();
   test.beforeEach(async ({ page, context }) => {
     const state = {
       token: "session-test-1", revoked: false, meStatus: 200, putStatus: 200, logoutStatus: 200,
-      user: { id: "supervisor-user", role: "supervisor", full_name: "Test supervisor", email: "supervisor@example.invalid", company_id: "agency" },
+      user: { id: "supervisor-user", role: "supervisor", full_name: "Test supervisor", email: "supervisor@example.invalid", company_id: globalScope ? null : "agency" },
       requests: [], unexpected: [], errors: [], seed: true,
     };
     fixtures.set(page, state);
@@ -56,6 +58,7 @@ export function registerSupervisorSessionTests(test, expect) {
       const path = new URL(route.request().url()).pathname;
       state.requests.push({ path, method: route.request().method() });
       if (path === "/api/v1/version") return route.fulfill({ json: { version: "session-test" } });
+      if (path === "/api/v1/agency/agencies/test-agency") return route.fulfill({ json: { id: "test-agency", agency_name: "Test agency" } });
       if (path === "/api/v1/agency/agencies/agency") return route.fulfill({ json: { id: "agency", agency_name: "Test agency", gtfs_agency_id: "TEST" } });
       if (path === "/api/v1/supervision/overview") return route.fulfill({ json: supervisionResponse("overview", new URL(route.request().url()).searchParams) });
       state.unexpected.push(path);
@@ -83,6 +86,39 @@ export function registerSupervisorSessionTests(test, expect) {
     expect(state.unexpected).toEqual([]);
     expect(state.errors).toEqual([]);
   });
+
+  if (globalScope) {
+    test("global identity clears former affiliation and settings never look up an account agency", async ({ page, context }) => {
+      await context.addInitScript(() => {
+        for (const key of ["user_company", "user_agency_name", "user_agency_id", "user_gtfs_agency_id", "cache.currentUser.agencyId"]) localStorage.setItem(key, "FORMER-AGENCY-CANARY");
+        localStorage.setItem("cache.buses.owned", '[{"id":"old-private-bus"}]');
+      });
+      const state = fixtures.get(page);
+      state.user.agency_id = "stale-alias-canary";
+      await page.goto("./#supervision");
+      await expect(page.locator(".supervision-page")).toBeVisible();
+      await expect(page.locator('[data-role="user-company"]')).toHaveText(translations.en["session.scope.global"]);
+      await state.openSettings();
+      await expect(page.locator('[data-role="settings-scope"]')).toBeVisible();
+      await expect(page.locator("#settings-agency")).toBeHidden();
+      for (const lang of ["it", "fr", "de", "en"]) {
+        await page.locator(".language-select").selectOption(lang);
+        await expect(page.locator('[data-role="user-company"]')).toHaveText(translations[lang]["session.scope.global"]);
+        await expect(page.locator('[data-role="settings-scope"]')).toContainText(translations[lang]["session.scope.global_description"]);
+      }
+      expect(state.requests.filter(r => r.path.startsWith("/api/v1/agency/agencies/"))).toEqual([]);
+      const cache = await page.evaluate(() => ({ ...localStorage }));
+      for (const key of ["user_company", "user_agency_name", "user_agency_id", "user_gtfs_agency_id", "cache.currentUser.agencyId", "cache.buses.owned"]) expect(cache[key]).toBeUndefined();
+      expect(JSON.stringify(cache)).not.toContain("FORMER-AGENCY-CANARY");
+    });
+    for (const role of ["admin", "analyst", "viewer"]) test(`ordinary ${role} with a null agency stays closed despite a stale alias`, async ({ page }) => {
+      const state = fixtures.get(page); state.user.role = role; state.user.agency_id = "agency";
+      await page.goto("./#home");
+      await expect(page.locator(".session-unavailable-page")).toBeVisible();
+      await expect(page.locator(".home-page")).toHaveCount(0);
+      expect(state.requests.filter(r => r.path.startsWith("/api/v1/agency/agencies/"))).toEqual([]);
+    });
+  }
 
   test("supervisor entry, refresh and operational bookmarks never load operational data", async ({ page }) => {
     const state = fixtures.get(page);
@@ -118,6 +154,7 @@ export function registerSupervisorSessionTests(test, expect) {
   for (const role of ["admin", "analyst", "viewer"]) {
     test(`${role} accounts cannot open the supervision workspace, even with a forged stored role`, async ({ page, context }) => {
       fixtures.get(page).user.role = role;
+      fixtures.get(page).user.company_id = "agency";
       await context.addInitScript(() => localStorage.setItem("user_role", "supervisor"));
       await page.goto("./#supervision");
       await expect(page).toHaveURL(/#home$/);
@@ -130,6 +167,7 @@ export function registerSupervisorSessionTests(test, expect) {
   for (const role of [null, "unrecognized-role"]) {
     test(`missing or unknown role (${role}) keeps the workspace closed`, async ({ page }) => {
       fixtures.get(page).user.role = role;
+      fixtures.get(page).user.company_id = "agency";
       await page.goto("./#buses");
       await expect(page.locator(".session-unavailable-page")).toBeVisible();
       await expect(page.locator("#primary-nav")).toBeHidden();
@@ -290,7 +328,7 @@ export function registerSupervisorSessionTests(test, expect) {
     // a second SPA and coupling this storage-event test to its startup time.
     await other.goto(new URL("./guide/", page.url()).toString());
     expect(await other.evaluate(() => localStorage.getItem("access_token"))).toBe(state.token);
-    state.user = { ...state.user, id: "other-user", role: "analyst", full_name: "Other account" };
+    state.user = { ...state.user, id: "other-user", role: "analyst", company_id: "test-agency", full_name: "Other account" };
     state.token = "session-test-2";
     await other.evaluate(token => localStorage.setItem("access_token", token), state.token);
     await expect(page.locator(".home-page")).toBeVisible();

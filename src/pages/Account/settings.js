@@ -11,6 +11,8 @@ import {
   requireNewLogin,
 } from "../../api/session";
 import { readAccessToken } from "../../api/client.js";
+import { normalizeSessionUser } from "../../utils/session-identity.js";
+import { getCurrentUserId, getCurrentAgencyId } from "../../store.js";
 import { t } from "../../i18n";
 import { toggleFormDisabled, updateFeedback } from "../../ui-helpers";
 import { meetsPasswordMinimumLength } from "../../utils/password-policy";
@@ -30,16 +32,17 @@ const resolveDisplayName = (user) =>
   "";
 
 const resolveAgencyName = async (user) => {
+  if (user.agency_scope === "global") return "";
+  const companyId = user.company_id;
   const cachedAgencyName =
     localStorage.getItem("user_company") ||
     localStorage.getItem("user_agency_name") ||
     "";
 
-  if (cachedAgencyName) {
+  if (cachedAgencyName && getCurrentUserId() === user.id && getCurrentAgencyId() === companyId && localStorage.getItem("user_agency_id") === companyId) {
     return cachedAgencyName;
   }
 
-  const companyId = user?.company_id || user?.agency_id;
   if (!companyId) {
     return "";
   }
@@ -70,8 +73,11 @@ const fillForms = async (section, user) => {
   }
 
   if (agencyInput) {
+    agencyInput.closest(".form-group").hidden = user.agency_scope === "global";
     agencyInput.value = await resolveAgencyName(user);
   }
+  const scope = section.querySelector('[data-role="settings-scope"]');
+  if (scope) scope.hidden = user.agency_scope !== "global";
 };
 
 export const initializeSettings = async (root = document) => {
@@ -102,7 +108,7 @@ export const initializeSettings = async (root = document) => {
   setSettingsDisabled(passwordForm, true);
 
   try {
-    currentUser = await fetchCurrentUser({ signal: controller.signal });
+    currentUser = normalizeSessionUser(await fetchCurrentUser({ signal: controller.signal }));
     if (!active()) return () => controller.abort();
     await fillForms(section, currentUser);
     if (!active()) return () => controller.abort();

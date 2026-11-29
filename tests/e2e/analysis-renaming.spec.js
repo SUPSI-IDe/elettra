@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 const pageEnvelope = (items) => ({
@@ -17,7 +18,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("elettra_lang", "en");
   });
   await page.route("**/auth/me", (route) => route.fulfill({
-    json: { role: "analyst", id: "user-1", email: "rename@example.invalid" },
+    json: { role: "analyst", company_id: "test-agency", id: "user-1", email: "rename@example.invalid" },
   }));
 });
 
@@ -150,3 +151,5 @@ test("a yearly analysis can be renamed from its list row", async ({ page }) => {
     "Renamed yearly analysis_copy"
   );
 });
+
+installIdentityAgencyFixture(test);

@@ -50,6 +50,8 @@ and agency summaries, with server-side filters, pagination and history coverage.
 Saved simulations, yearly analyses and supporting resources open in dedicated
 read-only detail views. See [saved-work inspection](docs/technical/supervisor-inspection.md) and the
 [monitoring dashboard](docs/technical/supervisor-dashboard.md).
+Agency-independent identity, cache and historical attribution are described in
+[Global supervisor frontend](docs/technical/global-supervisor.md).
 See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
 
 ## Vehicle-block visualization

@@ -79,6 +79,11 @@ const aliases = { user: 'identity', email: 'email', role: 'role', agency: 'agenc
   action: 'action', occurred: 'occurred', recorded: 'recorded', actor: 'actor', actor_agency: 'agency_actor', resource: 'resource', outcome: 'outcome', reason: 'reason',
   anonymous: 'anonymous', unknown: 'unknown', retry: 'retry', loading: 'loading', forbidden: 'forbidden', verify: 'verify_access', open: 'detail' };
 const extra = {
+ provenance_title: ['Historical agency attribution', 'Attribuzione storica dell’agenzia', 'Attribution historique de l’agence', 'Historische Agenturzuordnung'],
+ provenance_hint: ['Agency attribution retained when the owner became a global supervisor.', 'Attribuzione dell’agenzia conservata quando il proprietario è diventato supervisore globale.', 'Attribution conservée lorsque le propriétaire est devenu superviseur global.', 'Agenturzuordnung, die beim Wechsel des Eigentümers zur globalen Aufsicht bewahrt wurde.'],
+ provenance_owner: ['Owner at capture', 'Proprietario al momento della registrazione', 'Propriétaire lors de l’enregistrement', 'Eigentümer bei der Erfassung'],
+ provenance_captured: ['Captured on', 'Registrata il', 'Enregistrée le', 'Erfasst am'],
+ provenance_operation: ['Conversion operation', 'Operazione di conversione', 'Opération de conversion', 'Umwandlungsvorgang'],
  started: ['Started', 'Avvio', 'Début', 'Gestartet'], recorded: ['Recorded', 'Registrazione', 'Enregistrement', 'Aufgezeichnet'],
  operation: ['Operation identifier', 'Identificativo operazione', 'Identifiant d’opération', 'Vorgangskennung'],
  metadata: ['Recorded event metadata', 'Metadati registrati dell’evento', 'Métadonnées enregistrées de l’événement', 'Gespeicherte Ereignismetadaten'],

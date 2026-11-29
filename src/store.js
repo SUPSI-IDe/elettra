@@ -63,7 +63,8 @@ let currentAgencyResolved = false;
 export const setCurrentAgencyId = (id = '') => {
     currentAgencyId = typeof id === 'string' ? id : String(id ?? '');
     currentAgencyResolved = true;
-    safeSetItem(CURRENT_AGENCY_KEY, currentAgencyId);
+    if (currentAgencyId) safeSetItem(CURRENT_AGENCY_KEY, currentAgencyId);
+    else safeRemoveItem(localStorage, CURRENT_AGENCY_KEY);
     return currentAgencyId;
 };
 

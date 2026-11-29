@@ -26,7 +26,7 @@ test("a response from before logout or another account check cannot restore old 
   identity.clear();
   const current = identity.begin("same-test-token");
   assert.equal(identity.accept(old, { id: "old", role: "supervisor" }, "same-test-token"), null);
-  identity.accept(current, { id: "new", role: "viewer" }, "same-test-token");
+  identity.accept(current, { id: "new", role: "viewer", company_id: "agency" }, "same-test-token");
   assert.equal(identity.get("same-test-token").id, "new");
 });
 
@@ -65,4 +65,22 @@ test("all session/supervisor messages are present in every supported language", 
       assert.equal(translations[lang][key], sessionTranslations[lang][key]);
     }
   }
+});
+
+for (const role of ['admin', 'analyst', 'viewer']) {
+  for (const agency of [null, undefined, '', ' ', 42]) test(`${role} cannot use missing/invalid agency ${String(agency)} or a stale alias`, () => {
+    const identity = new SessionIdentity(), check = identity.begin('token');
+    assert.throws(() => identity.accept(check, { id:'user', role, company_id:agency, agency_id:'stale-agency' }, 'token'));
+    assert.equal(identity.get('token'), null);
+  });
+}
+test('a global supervisor keeps canonical null and never restores an older agency alias', () => {
+  const identity = new SessionIdentity(), check = identity.begin('token');
+  const user = identity.accept(check, { id:'user', role:'supervisor', company_id:null, agency_id:'stale' }, 'token');
+  assert.equal(user.company_id, null);
+  assert.equal(user.agency_scope, 'global');
+});
+test('a supervisor with an absent agency field is unavailable rather than implicitly global', () => {
+  const identity = new SessionIdentity(), check = identity.begin('token');
+  assert.throws(() => identity.accept(check, { id:'user', role:'supervisor' }, 'token'));
 });

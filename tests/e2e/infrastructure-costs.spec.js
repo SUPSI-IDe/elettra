@@ -9,7 +9,7 @@ async function openFeasibilityWithCosts(page, language = 'en') {
   const predictions=shifts.map(shift=>({id:'prediction-'+shift.id,shift_id:shift.id,status:'completed',contextual_parameters:{num_battery_packs:16}}));
   let submitted;
   await page.addInitScript(lang=>{localStorage.setItem('access_token','test');localStorage.setItem('elettra_lang',lang);}, language);
-  await page.route('**/auth/me',route=>route.fulfill({json:{ role: "analyst",id:'user',email:'local@example.invalid'}}));
+  await page.route('**/auth/me',route=>route.fulfill({json:{ role: "analyst", company_id: "test-agency",id:'user',email:'local@example.invalid'}}));
   await page.route('**/api/v1/**',route=>{
     const request=route.request(),path=new URL(request.url()).pathname;
     let data=[];

@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 
@@ -46,7 +47,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { role: "analyst", id: "user-1", email: "pagination@example.test" })
+    fulfillJson(route, { role: "analyst", company_id: "test-agency", id: "user-1", email: "pagination@example.test" })
   );
   await page.route("**/api/v1/user/bus-models/**", (route) => {
     const url = new URL(route.request().url());
@@ -118,3 +119,5 @@ test("changing rows per page reloads from the first result", async ({ page }) =>
   await expect(range).toHaveText("Showing 1–45 of 45");
   await expect(pageSize).toHaveValue("100");
 });
+
+installIdentityAgencyFixture(test);

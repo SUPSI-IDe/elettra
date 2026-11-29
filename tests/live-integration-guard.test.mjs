@@ -18,3 +18,12 @@ test('rejects private identities and SQL-shaped UUIDs before any database access
   const data = valid(); data.users.owner.email = 'real@example.com'; assert.throws(() => validateManifest(data, runId), /synthetic/);
   const other = valid(); other.ids.run = "';DROP SCHEMA public"; assert.throws(() => validateManifest(other, runId), /UUID/);
 });
+
+test('a synthetic global supervisor has an explicit null current affiliation', () => {
+  const data=valid();data.users.owner={...data.users.owner,role:'supervisor',agency_id:null};
+  assert.equal(validateManifest(data,runId).users.owner.agency_id,null);
+});
+for(const role of ['admin','analyst','viewer',undefined]) test(`a synthetic ${role} cannot become global from a missing agency`,()=>{
+  const data=valid();data.users.owner={...data.users.owner,role,agency_id:null};
+  assert.throws(()=>validateManifest(data,runId),/synthetic/);
+});

@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 import { translations } from "../../src/i18n/translations.js";
 
@@ -17,7 +18,7 @@ test.beforeEach(async ({ context }) => {
     if (path === "/auth/login") {
       return route.fulfill({ json: { access_token: "home-test-token", token_type: "bearer" } });
     }
-    return route.fulfill({ json: { role: "analyst", id: "home-user", email: "home@example.invalid", full_name: "Home test" } });
+    return route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: "home-user", email: "home@example.invalid", full_name: "Home test" } });
   });
   await context.route("**/api/v1/**", (route) => route.fulfill({
     json: route.request().url().endsWith("/version") ? { version: "test" } : [],
@@ -229,3 +230,5 @@ for (const lang of ["en", "it", "de", "fr"]) {
     }
   });
 }
+
+installIdentityAgencyFixture(test);

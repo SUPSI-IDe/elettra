@@ -20,7 +20,7 @@ configuration, and starts the current backend source with real startup checks.
 All data, credentials and accounts are synthetic. It removes owned containers,
 temporary source/bundle, databases and manifest in cleanup. No release or
 existing deployment is changed. Source/runtime IDs and logs remain in its new
-output directory under `/tmp`.
+output directory (prefer an ignored `logs/` directory via `--output`).
 
 The manifest guard rejects deployment ports, non-loopback origins, mismatched
 run IDs, foreign containers and non-synthetic identities. Before any write, the
@@ -29,12 +29,15 @@ role checks, sessions, CRUD and supervision APIs are never intercepted. External
 CAPTCHA/widget and breached-password responses are deterministic; scientific
 solver jobs and production provider configuration are outside this suite.
 
-Nine scenarios run on desktop Chromium and Pixel 5: registration/CAPTCHA;
+Ten scenarios run on desktop Chromium and Pixel 5: registration/CAPTCHA;
 challenged UI login; supervisor UI and agency filters; saved work and redaction;
 role/owner refusal and supervisor write/calculation refusal; committed CRUD
 audit attribution; audit-failure 503/recovery; unavailable saved work without
-fallback; logout/replay and two-device password revocation. Inspection checks
-business table fingerprints, exact detail-event increments, `no-store`, and
+fallback; logout/replay and two-device password revocation; global profile and
+preserved historical annual analysis. The supervisor is created through real
+operator promotion with null current agency and immutable legacy provenance. Inspection checks
+fingerprints of every public business/state/provenance table and unchanged user
+fields outside the permitted self-name edit, exact detail-event increments, `no-store`, and
 unexpected API/network/page errors.
 
 Run the complete source browser suite after Docker setup/cleanup has finished:
