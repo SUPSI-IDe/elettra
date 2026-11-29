@@ -3,6 +3,7 @@ import { getSessionUser, loadSessionUserInfo, logoutSession } from "../../api/se
 import { defaultWorkspace } from "../../utils/route-access.js";
 import { triggerPartialLoad } from "../../events.js";
 import { t } from "../../i18n/index.js";
+import { initializeDashboard } from "./dashboard.js";
 
 export const initializeSupervisionEntry = root => {
   const name = root.querySelector('[data-role="supervisor-name"]');
@@ -10,7 +11,8 @@ export const initializeSupervisionEntry = root => {
   const button = root.querySelector('[data-action="supervisor-settings"]');
   const open = () => triggerPartialLoad("settings");
   button?.addEventListener("click", open);
-  return () => button?.removeEventListener("click", open);
+  const cleanup = initializeDashboard(root);
+  return () => { cleanup(); button?.removeEventListener("click", open); };
 };
 
 export const initializeSessionUnavailable = root => {

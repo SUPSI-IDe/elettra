@@ -14,10 +14,10 @@ Back/Forward resolve to the supervisor entry without initializing operational
 pages. Ordinary accounts cannot open the supervisor workspace. All verified
 accounts retain access to About and their own account settings.
 
-This increment provides the translated, responsive workspace entry and role
-badge. The monitoring dashboard, user/activity lists, and read-only saved-work
-inspection belong to the following increments. The entry does not request
-inspection data or display placeholder statistics.
+The workspace includes a translated monitoring dashboard with overview, users,
+sessions, activity and agencies. Read-only saved-work details belong to the next
+increment. See [Monitoring dashboard](supervisor-dashboard.md) for filter and
+coverage semantics.
 
 ## Identity failures and session changes
 

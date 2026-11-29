@@ -45,8 +45,10 @@ or a challenged login.
 ## Supervisor workspace
 
 Verified supervisor accounts enter a dedicated read-only workspace, with
-operational navigation blocked. This increment supplies session and navigation
-support; monitoring dashboards and saved-work inspection follow separately.
+operational navigation blocked. The dashboard shows users, sessions, activity
+and agency summaries, with server-side filters, pagination and history coverage.
+Saved-work detail inspection follows separately. See the
+[monitoring dashboard](docs/technical/supervisor-dashboard.md).
 See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
 
 ## Vehicle-block visualization
@@ -86,10 +88,11 @@ need a backend mock every API request, including `/api/v1/version`.
 npm run test:e2e
 ```
 
-The production-bundle suite verifies `dist/` after a build:
+The production-bundle suite verifies `dist/` after a local build. This keeps API
+requests on the preview origin, independently of `.env.production`:
 
 ```bash
-npm run build
+npm run build:local
 npm run test:dist
 ```
 

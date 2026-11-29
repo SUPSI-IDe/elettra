@@ -1,4 +1,5 @@
 import { translations } from "../src/i18n/translations.js";
+import { supervisionResponse } from "./supervision-fixture.js";
 
 export function registerSupervisorSessionTests(test, expect) {
   const fixtures = new WeakMap();
@@ -56,6 +57,7 @@ export function registerSupervisorSessionTests(test, expect) {
       state.requests.push({ path, method: route.request().method() });
       if (path === "/api/v1/version") return route.fulfill({ json: { version: "session-test" } });
       if (path === "/api/v1/agency/agencies/agency") return route.fulfill({ json: { id: "agency", agency_name: "Test agency", gtfs_agency_id: "TEST" } });
+      if (path === "/api/v1/supervision/overview") return route.fulfill({ json: supervisionResponse("overview", new URL(route.request().url()).searchParams) });
       state.unexpected.push(path);
       return route.fulfill({ status: 500, json: { detail: "Unmocked request" } });
     });
