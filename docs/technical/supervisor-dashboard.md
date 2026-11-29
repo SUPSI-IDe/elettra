@@ -1,9 +1,10 @@
 # Supervisor monitoring dashboard (step 8)
 
-The verified supervisor workspace uses only five `GET /api/v1/supervision`
+The monitoring views introduced in step 8 use five `GET /api/v1/supervision`
 endpoints: `overview`, `users`, `sessions`, `events` and `agencies`. It never
 selects an ordinary user's execution context or requests a calculation. Saved
-simulation/resource details and user/event detail inspection remain step 9.
+simulation/resource details and user/event detail inspection are provided by
+[step 9](supervisor-inspection.md).
 
 ## Views and measures
 
@@ -40,7 +41,8 @@ filter.
 
 Selecting a user from the directory filters sessions by `user_id` and activity
 by `actor_user_id`. The activity selector can explicitly switch to owner/target
-(`user_id`); those meanings are never silently interchanged. The overview remains
+(`user_id`); those meanings are never silently interchanged. Saved-work lists
+also use the selected user as owner. The overview remains
 agency-wide, with that distinction stated beside the selected-user context.
 
 Search, category, action, session status and 20/50/100-row pagination run on the

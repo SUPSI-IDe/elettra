@@ -47,7 +47,8 @@ or a challenged login.
 Verified supervisor accounts enter a dedicated read-only workspace, with
 operational navigation blocked. The dashboard shows users, sessions, activity
 and agency summaries, with server-side filters, pagination and history coverage.
-Saved-work detail inspection follows separately. See the
+Saved simulations, yearly analyses and supporting resources open in dedicated
+read-only detail views. See [saved-work inspection](docs/technical/supervisor-inspection.md) and the
 [monitoring dashboard](docs/technical/supervisor-dashboard.md).
 See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
 

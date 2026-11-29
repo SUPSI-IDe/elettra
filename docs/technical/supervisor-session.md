@@ -8,15 +8,15 @@ credential that obtained it; the backend remains responsible for authorization.
 
 ## Workspace entry
 
-A supervisor enters `#supervision` after login and refresh. The sidebar and logo
+A supervisor’s default entry after login is `#supervision`; valid saved-detail
+bookmarks retain their inspection target on refresh. The sidebar and logo
 lead to that workspace. Operational bookmarks, direct hash changes, and browser
 Back/Forward resolve to the supervisor entry without initializing operational
 pages. Ordinary accounts cannot open the supervisor workspace. All verified
 accounts retain access to About and their own account settings.
 
 The workspace includes a translated monitoring dashboard with overview, users,
-sessions, activity and agencies. Read-only saved-work details belong to the next
-increment. See [Monitoring dashboard](supervisor-dashboard.md) for filter and
+sessions, activity and agencies, plus [saved-work inspection](supervisor-inspection.md). See [Monitoring dashboard](supervisor-dashboard.md) for filter and
 coverage semantics.
 
 ## Identity failures and session changes

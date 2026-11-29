@@ -2,12 +2,14 @@ import { shiftPlannerTranslations } from "./shift-planner.js";
 import { captchaTranslations } from "./captcha.js";
 import { sessionTranslations } from "./session.js";
 import { monitoringTranslations } from "./monitoring.js";
+import { inspectionTranslations } from "./inspection.js";
 
 export const translations = {
   en: {
     ...captchaTranslations.en,
     ...sessionTranslations.en,
     ...monitoringTranslations.en,
+    ...inspectionTranslations.en,
     ...shiftPlannerTranslations.en,
     "buses.unable_to_load_defaults": "Estimates are unavailable. Enter the values manually.",
     "buses.length_vecto_tooltip": "There is no VECTO climate control profile for lengths between 13 and 17 m.",
@@ -2370,6 +2372,7 @@ export const translations = {
     ...captchaTranslations.de,
     ...sessionTranslations.de,
     ...monitoringTranslations.de,
+    ...inspectionTranslations.de,
     ...shiftPlannerTranslations.de,
     "buses.unable_to_load_defaults": "Schätzwerte sind nicht verfügbar. Geben Sie die Werte manuell ein.",
     "buses.length_vecto_tooltip": "Für Längen zwischen 13 und 17 m gibt es kein VECTO-Klimatisierungsprofil.",
@@ -4728,6 +4731,7 @@ export const translations = {
     ...captchaTranslations.fr,
     ...sessionTranslations.fr,
     ...monitoringTranslations.fr,
+    ...inspectionTranslations.fr,
     ...shiftPlannerTranslations.fr,
     "buses.unable_to_load_defaults": "Les estimations sont indisponibles. Saisissez les valeurs manuellement.",
     "buses.length_vecto_tooltip": "Il n’existe pas de profil de climatisation VECTO pour les longueurs entre 13 et 17 m.",
@@ -7086,6 +7090,7 @@ export const translations = {
     ...captchaTranslations.it,
     ...sessionTranslations.it,
     ...monitoringTranslations.it,
+    ...inspectionTranslations.it,
     ...shiftPlannerTranslations.it,
     "buses.unable_to_load_defaults": "Le stime non sono disponibili. Inserisci i valori manualmente.",
     "buses.length_vecto_tooltip": "Tra 13 e 17 m manca un profilo di climatizzazione VECTO.",

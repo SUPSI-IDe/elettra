@@ -21,6 +21,8 @@ import { initializeAbout } from "./pages/About/about";
 import { initializeSettings } from "./pages/Account/settings";
 import { initializeHome } from "./pages/Home/home";
 import { initializeSupervisionEntry, initializeSessionUnavailable } from "./pages/Supervision/supervision-entry.js";
+import { initializeInspection } from "./pages/Supervision/inspection.js";
+import { inspectionHash } from "./utils/inspection-target.js";
 import { applyTranslations, getCurrentLang, I18N_CHANGE_EVENT, t } from "./i18n";
 import { isAuthenticated, getSessionRole, getSessionUser } from "./api/session";
 import { readAccessToken } from "./api/client.js";
@@ -36,6 +38,7 @@ const slugFrom = (node) => node?.dataset.partial?.trim() || "";
 const SHELL_SECTION_BY_SLUG = {
   home: "home",
   supervision: "supervision",
+  "supervision-detail": "supervision",
   about: "about",
   settings: "settings",
   buses: "buses",
@@ -58,6 +61,9 @@ const SHELL_SECTION_BY_SLUG = {
 
 const buildHash = (slug, options = {}) => {
   if (!slug) return "";
+  if (slug === "supervision-detail") {
+    try { return inspectionHash(options); } catch { return slug; }
+  }
   return slug;
 };
 
@@ -218,6 +224,9 @@ export const initializeNavigation = (root = document) => {
     switch (slug) {
       case "supervision":
         cleanup = initializeSupervisionEntry(target);
+        break;
+      case "supervision-detail":
+        cleanup = initializeInspection(target, options);
         break;
       case "session-unavailable":
         cleanup = initializeSessionUnavailable(target);
@@ -414,7 +423,8 @@ export const initializeNavigation = (root = document) => {
   updateNavVisibility();
 
   const fromHash = parseHash();
-  const fromHistory = history.state?.route?.slug === fromHash?.slug && fromHash?.slug
+  const fromHistory = history.state?.route?.slug === fromHash?.slug && fromHash?.slug &&
+    (fromHash.slug !== "supervision-detail" || (history.state.route.options?.kind === fromHash.options.kind && history.state.route.options?.id === fromHash.options.id))
     ? {
         slug: history.state.route.slug,
         options: normalizeRouteOptions(history.state.route.options ?? {}),
@@ -436,7 +446,7 @@ export const initializeNavigation = (root = document) => {
     // Update nav visibility when navigating (in case auth status changed)
     updateNavVisibility();
 
-    loadAndInitialize(slug, options);
+    loadAndInitialize(slug, options, { force: slug === "supervision-detail" });
   });
 
   document.addEventListener(SESSION_CHANGED_EVENT, () => {
@@ -449,30 +459,33 @@ export const initializeNavigation = (root = document) => {
 
   window.addEventListener("hashchange", () => {
     const route = parseHash();
-    if (route?.slug === currentRoute.slug) return;
-    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace" });
+    const sameInspection = route?.slug === "supervision-detail" && currentRoute.slug === route.slug &&
+      route.options.kind === currentRoute.options.kind && route.options.id === currentRoute.options.id;
+    if (route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection)) return;
+    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: route?.slug === "supervision-detail" });
   });
 
   window.addEventListener("popstate", (event) => {
-    const fromHistoryState = event.state?.route?.slug
+    const fromHash = parseHash();
+    const fromHistoryState = event.state?.route?.slug &&
+      (fromHash?.slug !== "supervision-detail" || (event.state.route.slug === fromHash.slug && event.state.route.options?.kind === fromHash.options.kind && event.state.route.options?.id === fromHash.options.id))
       ? {
           slug: event.state.route.slug,
           options: normalizeRouteOptions(event.state.route.options ?? {}),
         }
       : null;
-    const fromHash = parseHash();
     const windowRoute = fromHash?.slug ? consumeWindowRouteState(fromHash.slug) : null;
     const targetRoute = fromHistoryState || (fromHash?.slug
       ? { slug: fromHash.slug, options: windowRoute || fromHash.options || {} }
       : null);
     updateNavVisibility();
-    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none" });
+    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none", force: targetRoute?.slug === "supervision-detail" });
   });
 
   document.addEventListener(I18N_CHANGE_EVENT, () => {
     // These forms translate their dynamic state in place. Reloading their
     // partial would discard edited fields or an in-flight authentication request.
-    if (root.querySelector('.supervision-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
+    if (root.querySelector('.supervision-page, .supervision-detail-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
     if (!currentRoute.slug) {
       return;
     }

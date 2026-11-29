@@ -30,7 +30,7 @@
               </div>
             </div>
           </div>
-          <p data-i18n="monitor.period_hint">Dates use your browser time zone; the end is excluded. Without dates: overview/activity use the last 30 days; sessions include all retained logins.</p>
+          <p data-i18n="inspect.period_hint">Dates use your browser time zone; the end is excluded. Without dates: overview/activity use the last 30 days; sessions include all retained logins.</p>
           <p><span data-i18n="monitor.timezone">Time zone</span>: <strong data-monitor="timezone"></strong></p>
           <p data-monitor="invalid" class="monitor-warning" role="alert" data-i18n="monitor.invalid_window" hidden>Enter both dates, in increasing order, at most 366 days apart.</p>
           <div class="monitor-row-actions">
@@ -41,7 +41,7 @@
       </form>
       <aside data-monitor="user-context" class="monitor-user-context" hidden>
         <strong data-monitor="user-label"></strong>
-        <p data-i18n="monitor.user_context_hint">This user filter applies only to sessions and activity. The overview remains agency-wide.</p>
+        <p data-i18n="inspect.user_context_hint">The user filter applies to sessions, activity and saved work. The overview remains agency-wide.</p>
         <button type="button" class="list-secondary-action" data-monitor="clear-user" data-i18n="monitor.clear_user">All users</button>
       </aside>
       <div class="monitor-tabs" role="group" data-i18n-aria-label="monitor.views" aria-label="Consultation views">
@@ -50,6 +50,9 @@
         <button type="button" data-monitor-tab="sessions" data-i18n="monitor.sessions">Sessions</button>
         <button type="button" data-monitor-tab="events" data-i18n="monitor.events">Activity</button>
         <button type="button" data-monitor-tab="agencies" data-i18n="monitor.agencies">Agencies</button>
+        <button type="button" data-monitor-tab="runs" data-i18n="monitor.runs">Simulations</button>
+        <button type="button" data-monitor-tab="analyses" data-i18n="monitor.analyses">Yearly analyses</button>
+        <button type="button" data-monitor-tab="resources" data-i18n="monitor.resources">Supporting resources</button>
       </div>
       <section data-monitor="panel" class="monitor-panel" aria-busy="true"></section>
     </div>

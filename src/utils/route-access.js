@@ -18,6 +18,6 @@ export const resolveRouteSlug = (slug, authenticated, role = null, hasToken = au
   }
   if (slug === "about" || slug === "settings") return slug;
   const home = defaultWorkspace(role);
-  if (role === "supervisor") return home;
+  if (role === "supervisor") return slug === "supervision-detail" ? slug : home;
   return ORDINARY_ROUTES.has(slug) ? slug : home;
 };
