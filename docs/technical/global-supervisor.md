@@ -4,7 +4,7 @@ The frontend supports the agency-independent supervisor contract implemented in
 backend follow-up steps 1–5. Both repositories remain on
 `codex/captcha-monitoring-supervisor`. This step changes no deployment database,
 account affiliation, stored simulation, migration, foreign key or ownership rule.
-Final release verification and coordinated local cutover remain steps 7 and 8.
+Step 7's final verification is recorded below; coordinated local cutover is step 8.
 
 ## Verified identity and account settings
 
@@ -131,3 +131,27 @@ Ignored local evidence under `logs/` includes
 `global-supervisor-step6-operational-readonly.json`.
 The initial failure evidence is retained separately from the passing recheck.
 No release, migration, account conversion or operational deployment was performed.
+
+## Final regression gate (follow-up step 7)
+
+The final source execution passed **1,404 tests**, with 72 optional guide-image
+captures skipped; the complete compiled-bundle execution passed **191 tests**.
+Both finished on the final fixtures with four workers, without automatic retries,
+unmocked API calls, connection-refused errors or network-change interruptions.
+The unit suite passed **1,136 tests** and the production build passed with the
+existing chunk-size warning. The real desktop/mobile API/SQL integration passed
+**20 tests**. Backend verification passed **2,199 tests** (74 optional skips),
+with additional final PostgreSQL 16/18 compatibility/storage checks.
+
+Both paginated operational-list fixtures now install their synthetic agency
+before setup navigation and require its verified header label. The bundle fixture
+also requires the label. Global settings are verified in all four languages at
+320 pixels. These checks protect against a page appearing usable while an
+unmocked account-agency request fails later.
+
+An initial source execution was interrupted after finding two such requests;
+the entire suite was restarted after correction. Its evidence is retained
+separately. Final logs and source/bundle last-run metadata are in ignored
+`logs/global-supervisor-step7-*` files/directories. The paired backend records
+the fresh whole-database restore/conversion/final-constraint proof before local
+cutover; software tests do not substitute for that data gate.

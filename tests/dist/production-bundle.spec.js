@@ -20,6 +20,7 @@ test("the optimized bundle opens authenticated home and returns from the guide",
   await page.goto("./#landing");
   await expect(page).toHaveURL(/#home$/);
   await expect(page.locator(".home-card")).toHaveCount(6);
+  await expect(page.locator('[data-role="user-company"]')).toHaveText('Test agency');
   await page.goto("./guide/");
   await page.locator('header [data-guide-ui="backToApp"]').click();
   await expect(page).toHaveURL(/#home$/);

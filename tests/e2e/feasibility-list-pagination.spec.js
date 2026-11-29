@@ -1,6 +1,7 @@
 import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
+installIdentityAgencyFixture(test);
 
 const TOTAL_RUNS = 45;
 
@@ -72,6 +73,7 @@ test.beforeEach(async ({ page }) => {
   await expect(
     page.locator('[data-role="simulation-runs-pagination"]')
   ).toBeVisible();
+  await expect(page.locator('[data-role="user-company"]')).toHaveText('Test agency');
 });
 
 test("feasibility pagination moves forward, backward, and reaches the final page", async ({
@@ -119,5 +121,3 @@ test("changing rows per page reloads from the first result", async ({ page }) =>
   await expect(range).toHaveText("Showing 1–45 of 45");
   await expect(pageSize).toHaveValue("100");
 });
-
-installIdentityAgencyFixture(test);

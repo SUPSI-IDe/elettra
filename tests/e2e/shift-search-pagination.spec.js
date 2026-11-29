@@ -102,6 +102,7 @@ test.beforeEach(async ({ page }) => {
 
   await page.goto("./#shifts");
   await expect(page.locator('[data-role="shifts-pagination"]')).toBeVisible();
+  await expect(page.locator('[data-role="user-company"]')).toHaveText('Test agency');
 });
 
 

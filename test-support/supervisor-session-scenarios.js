@@ -101,10 +101,12 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
       await state.openSettings();
       await expect(page.locator('[data-role="settings-scope"]')).toBeVisible();
       await expect(page.locator("#settings-agency")).toBeHidden();
+      await page.setViewportSize({ width: 320, height: 900 });
       for (const lang of ["it", "fr", "de", "en"]) {
         await page.locator(".language-select").selectOption(lang);
         await expect(page.locator('[data-role="user-company"]')).toHaveText(translations[lang]["session.scope.global"]);
         await expect(page.locator('[data-role="settings-scope"]')).toContainText(translations[lang]["session.scope.global_description"]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
       }
       expect(state.requests.filter(r => r.path.startsWith("/api/v1/agency/agencies/"))).toEqual([]);
       const cache = await page.evaluate(() => ({ ...localStorage }));

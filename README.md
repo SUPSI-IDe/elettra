@@ -52,6 +52,9 @@ read-only detail views. See [saved-work inspection](docs/technical/supervisor-in
 [monitoring dashboard](docs/technical/supervisor-dashboard.md).
 Agency-independent identity, cache and historical attribution are described in
 [Global supervisor frontend](docs/technical/global-supervisor.md).
+Its follow-up final regression gate covers the complete source/bundle suites,
+verified affiliation fixtures, a four-language 320-pixel profile and the paired
+backend's full-data restore/conversion proof.
 See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
 
 ## Vehicle-block visualization
