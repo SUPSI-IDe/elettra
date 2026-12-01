@@ -28,10 +28,14 @@
               </select>
             </label>
             <div class="monitor-agency-picker">
-              <span data-i18n="monitor.agency">Agency</span><strong data-monitor="agency-label"></strong>
-              <div class="monitor-row-actions">
-                <button type="button" class="list-secondary-action" data-monitor="choose-agency" data-i18n="monitor.choose_agency">Choose agency</button>
-                <button type="button" class="list-secondary-action" data-monitor="clear-agency" data-i18n="monitor.clear" hidden>Clear</button>
+              <label for="supervision-agency" data-i18n="monitor.agency">Agency</label>
+              <div class="autocomplete-wrapper monitor-agency-entry">
+                <input type="text" id="supervision-agency" data-monitor="agency-search" role="combobox" autocomplete="off" maxlength="100" aria-autocomplete="list" aria-controls="supervision-agency-options" aria-expanded="false" data-i18n-placeholder="monitor.all_agencies" placeholder="All agencies" />
+                <button type="button" class="monitor-agency-clear" data-monitor="clear-agency" data-i18n-aria-label="monitor.all_agencies" aria-label="All agencies" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+                <div class="autocomplete-dropdown monitor-agency-dropdown" data-monitor="agency-dropdown" hidden>
+                  <ul id="supervision-agency-options" class="autocomplete-list" role="listbox" data-i18n-aria-label="monitor.agency" aria-label="Agency"></ul>
+                  <div class="monitor-agency-status" data-monitor="agency-status" role="status" aria-live="polite" hidden></div>
+                </div>
               </div>
             </div>
           </div>

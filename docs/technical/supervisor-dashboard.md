@@ -61,6 +61,22 @@ historical agency buckets are preserved in the overview. The agency chooser
 itself searches all current agencies and receives no date or selected-agency
 filter.
 
+The shared filter bar uses a registration-style searchable agency combobox.
+Empty selection means All agencies; selecting a suggestion applies its
+canonical ID immediately in the current view, keeping period and user context.
+The inline clear action and the All agencies option restore the unfiltered
+agency scope. Unselected text is restored on Escape/outside focus rather than
+silently broadening the applied filter.
+
+Suggestions use only `GET /api/v1/supervision/agencies`, with a 200 ms debounce,
+server search and 20-row pages. Thus a matching agency beyond the first 100
+records remains reachable without loading the whole directory or entering an
+ordinary user's context. Keyboard selection, cancellation, bounded per-view
+cache, translated labels and text-only rendering are supported. Lookup failures
+preserve the applied scope; 401/403 follow the dashboard's session/denial flow,
+including cancellation of pending private results. Registration logic and its
+network-preview calls are not initialized by this supervisor control.
+
 Selecting a user from the directory filters sessions by `user_id` and activity
 by `actor_user_id`. The activity selector can explicitly switch to owner/target
 (`user_id`); those meanings are never silently interchanged. Saved-work lists

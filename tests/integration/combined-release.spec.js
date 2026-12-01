@@ -121,7 +121,7 @@ test('the supervisor logs in through the compiled UI and filters real users, ses
   await expect(rows(page)).toHaveCount(2);
   await rows(page).filter({ hasText: 'Integration Beta' }).getByRole('button').click();
   await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('[data-monitor="agency-label"]')).toContainText('Integration Beta');
+  await expect(page.locator('[data-monitor="agency-search"]')).toHaveValue('Integration Beta');
   await tab(page, 'runs');
   await expect(rows(page)).toHaveCount(0);
 });

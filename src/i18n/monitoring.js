@@ -56,6 +56,8 @@ const rows = {
   to: ['Until (excluded)', 'Fino a (escluso)', 'Au (exclu)', 'Bis (ausschliesslich)'],
   agency: ['Agency', 'Agenzia', 'Agence', 'Agentur'],
   all_agencies: ['All agencies', 'Tutte le agenzie', 'Toutes les agences', 'Alle Agenturen'],
+  agency_search_error: ['Agency search is unavailable.', 'Ricerca agenzie non disponibile.', 'Recherche d’agences indisponible.', 'Agentursuche nicht verfügbar.'],
+  agency_search_more: ['Refine your search for more results.', 'Affina la ricerca per altri risultati.', 'Affinez la recherche pour plus de résultats.', 'Verfeinern Sie die Suche für weitere Ergebnisse.'],
   choose_agency: ['Choose agency', 'Scegli agenzia', 'Choisir une agence', 'Agentur wählen'],
   use_agency: ['Filter by this agency', 'Filtra per questa agenzia', 'Filtrer par cette agence', 'Nach dieser Agentur filtern'],
   clear: ['Clear', 'Rimuovi', 'Effacer', 'Entfernen'],

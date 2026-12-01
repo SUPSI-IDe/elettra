@@ -69,10 +69,17 @@
 .monitor-filter-footer { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: .75rem 1rem; margin-top: 1rem; }
 .monitor-filter-footer .monitor-period-summary { margin: 0; font-size: .85rem; color: var(--text-secondary); }
 .monitor-history-status { display: inline-block; color: var(--text-secondary); font-size: .8rem; }
-.supervision-page .monitor-agency-picker { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; }
-.monitor-agency-picker > span { flex-basis: 100%; font-size: .875rem; font-weight: 600; }
-.monitor-agency-picker > strong { flex: 1 1 6rem; overflow-wrap: anywhere; }
-.monitor-agency-picker > .monitor-row-actions { flex: 0 1 auto; }
+.supervision-page .monitor-agency-picker { display: grid; align-content: start; gap: .4rem; }
+.monitor-agency-picker > label { font-size: .875rem; font-weight: 600; }
+.monitor-agency-entry { min-width: 0; }
+.supervision-page .monitor-filters .monitor-agency-entry > input { padding-right: 2.75rem; }
+.monitor-agency-clear { position: absolute; right: 1px; top: 1px; height: calc(2.75rem - 2px); width: 2.5rem; display: grid; place-items: center; background: transparent; color: var(--text-secondary); border: 0; cursor: pointer; }
+.monitor-agency-clear:hover { background: var(--bg-hover); }
+.monitor-agency-dropdown { max-height: 18rem; border-top: 1px solid var(--border-medium); border-radius: .35rem; }
+.monitor-agency-dropdown .autocomplete-item { font-size: .9rem; overflow-wrap: anywhere; padding: .7rem .8rem; }
+.monitor-agency-status { padding: .6rem .8rem; font-size: .85rem; color: var(--text-secondary); }
+.monitor-agency-spinner { display: block; width: 1.1rem; height: 1.1rem; border: 2px solid var(--border-light); border-top-color: var(--color-primary); border-radius: 50%; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .monitor-agency-spinner { animation: none; } }
 .supervision-page .monitor-list-filters { display: flex; flex-direction: row; align-items: end; justify-content: flex-start; gap: .75rem; }
 .supervision-page .monitor-list-filters label { flex: 0 1 16rem; font-size: .875rem; }
 .supervision-page .monitor-filter-fields label { font-size: .875rem; }

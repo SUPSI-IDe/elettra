@@ -165,7 +165,7 @@ export function registerDashboardTests(test, expect) {
   });
   test('agency selection reaches later pages and applies UTC periods only to applicable surfaces', async ({ page }) => {
     const state = fixtures.get(page); await state.start();
-    await page.locator('[data-monitor="choose-agency"]').click(); await expect(rows(page)).toHaveCount(20);
+    await open(page, 'agencies'); await expect(rows(page)).toHaveCount(20);
     await page.locator('[data-role="pagination-page-size"]').selectOption('100'); await expect(rows(page)).toHaveCount(100);
     await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(25);
     await rows(page).filter({ hasText: 'Agency Beta' }).getByRole('button').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
@@ -184,7 +184,8 @@ export function registerDashboardTests(test, expect) {
     await page.locator('[name="to"]').fill('27.11.2026'); await page.locator('[data-monitor="filters"] button[type="submit"]').click();
     await expect(page.locator('[data-monitor="invalid"]')).toBeVisible(); expect(state.requests.length).toBe(before);
     await page.locator('[data-monitor="reset"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
-    await expect(page.locator('[data-monitor="agency-label"]')).toHaveText('All agencies');
+    await expect(page.locator('[data-monitor="agency-search"]')).toHaveValue('');
+    await expect(page.locator('[data-monitor="agency-search"]')).toHaveAttribute('placeholder', 'All agencies');
   });
   test('temporary errors and invalid filters clear old data and offer a translated retry', async ({ page }) => {
     const state = fixtures.get(page); await state.start(); state.statuses.overview = 503;
@@ -195,6 +196,86 @@ export function registerDashboardTests(test, expect) {
     state.statuses.overview = 200; await output(page).getByRole('button').click(); await expect(page.locator('[data-metric="active"] strong')).toHaveText('2');
     state.statuses.users = 422; await open(page, 'users'); await expect(output(page)).toContainText('I filtri sono stati rifiutati');
     state.statuses.users = 200; await output(page).getByRole('button').click(); await expect(rows(page)).toHaveCount(20);
+  });
+  test('agency autocomplete finds later agencies in place and preserves period and user filters', async ({ page }) => {
+    const state = fixtures.get(page); await state.start();
+    await page.locator('[name="period"]').selectOption('last7'); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    await open(page, 'users');
+    await rows(page).first().getByRole('button', { name: 'Activity', exact: true }).click();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false'); const from = state.last('events').params.from;
+    const input = page.locator('[data-monitor="agency-search"]');
+    await expect(input).toHaveAttribute('placeholder', 'All agencies');
+    await input.fill('Beta');
+    await page.locator(`[data-agency-option="${AGENCY_B}"]`).click();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('agencies').params).toMatchObject({ q: 'Beta', limit: '20' });
+    expect(state.last('events').params).toMatchObject({ agency_id: AGENCY_B, actor_user_id: userId(1), from });
+    await expect(input).toHaveValue('Agency Beta'); await expect(page).toHaveURL(/view=events/);
+    await expect(page.locator('[name="period"]')).toHaveValue('last7');
+    await page.locator('[data-monitor="clear-agency"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('events').params.agency_id).toBeUndefined(); expect(state.last('events').params.actor_user_id).toBe(userId(1));
+    await expect(input).toHaveValue('');
+  });
+  test('agency keyboard selection and abandoned free text never silently broaden the filter', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); const input = page.locator('[data-monitor="agency-search"]');
+    await input.fill('Alpha'); await expect(page.locator(`[data-agency-option="${AGENCY_A}"]`)).toBeVisible();
+    await input.press('ArrowDown'); await input.press('Enter'); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('overview').params.agency_id).toBe(AGENCY_A);
+    const reads = state.requests.filter(row => row.section === 'overview').length;
+    await input.fill('missing-agency'); await expect(page.locator('[data-monitor="agency-status"]')).toContainText(translations.en['register.no_agencies']);
+    await input.press('Escape'); await expect(input).toHaveValue('Agency Alpha');
+    expect(state.requests.filter(row => row.section === 'overview')).toHaveLength(reads);
+    await input.fill(''); await page.locator('[data-agency-option="all"]').click();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false'); expect(state.last('overview').params.agency_id).toBeUndefined();
+  });
+  test('late agency suggestions cannot replace a newer search', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); let release;
+    state.gates.agencies = new Promise(resolve => { release = resolve; });
+    const input = page.locator('[data-monitor="agency-search"]'); await input.fill('Alpha');
+    await expect.poll(() => state.last('agencies')?.params.q).toBe('Alpha');
+    state.gates.agencies = null; await input.fill('Beta');
+    await expect(page.locator(`[data-agency-option="${AGENCY_B}"]`)).toBeVisible(); release();
+    await expect(page.locator(`[data-agency-option="${AGENCY_A}"]`)).toHaveCount(0);
+    await expect(input).toHaveValue('Beta');
+    expect(state.requests.filter(row => row.section === 'overview')).toHaveLength(1);
+  });
+  test('agency lookup errors retain the applied scope and retry without leaking server text', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); const input = page.locator('[data-monitor="agency-search"]');
+    await input.fill('Alpha'); await page.locator(`[data-agency-option="${AGENCY_A}"]`).click();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false'); state.statuses.agencies = 503;
+    await input.fill('Beta');
+    await expect(page.locator('[data-monitor="agency-status"]')).toContainText(translations.en['monitor.agency_search_error']);
+    expect(state.last('overview').params.agency_id).toBe(AGENCY_A);
+    expect(await page.locator('body').innerText()).not.toContain('PRIVATE-ERROR-CANARY');
+    state.statuses.agencies = 200;
+    await page.locator('[data-monitor="agency-status"]').getByRole('button', { name: 'Retry' }).click();
+    await page.locator(`[data-agency-option="${AGENCY_B}"]`).click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('overview').params.agency_id).toBe(AGENCY_B);
+  });
+  test('agency-search denial cancels pending dashboard data and clears the private workspace', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); let release;
+    state.gates.overview = new Promise(resolve => { release = resolve; });
+    await page.locator('[data-monitor="apply-period"]').click();
+    await expect(page.locator('.monitor-loading-popup')).toBeVisible();
+    state.statuses.agencies = 403; await page.locator('[data-monitor="agency-search"]').fill('Beta');
+    await expect(page.locator('[data-monitor="denied"]')).toBeVisible(); release();
+    await expect(page.locator('.monitor-workspace')).toBeEmpty();
+    expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('dashboard-test');
+    expect(await page.locator('body').innerText()).not.toContain('Agency Alpha');
+  });
+  test('agency suggestions translate All agencies and render names as inert text', async ({ page }) => {
+    const state = fixtures.get(page), name = '<svg onload="window.agencyXss=true">';
+    state.overrides.agencies = [{ id: AGENCY_A, name, timezone: 'Europe/Rome', current_user_count: 1 }];
+    await state.start(); const input = page.locator('[data-monitor="agency-search"]');
+    for (const lang of ['en', 'it', 'fr', 'de']) {
+      await page.locator('.language-select').selectOption(lang); await input.click();
+      await expect(page.locator('[data-agency-option="all"]')).toHaveText(translations[lang]['monitor.all_agencies']);
+      await expect(page.locator(`[data-agency-option="${AGENCY_A}"]`)).toHaveText(name);
+      await expect(page.locator('[data-monitor="agency-dropdown"] svg, [data-monitor="agency-dropdown"] script')).toHaveCount(0);
+      expect(await page.evaluate(() => window.agencyXss)).toBeUndefined();
+    }
+    await page.locator(`[data-agency-option="${AGENCY_A}"]`).click();
+    await expect(input).toHaveValue(name); expect(state.last('overview').params.agency_id).toBe(AGENCY_A);
   });
   test('calendar presets apply immediately with clear local dates and no time fields', async ({ page }) => {
     const state = fixtures.get(page);

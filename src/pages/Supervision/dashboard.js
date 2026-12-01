@@ -8,6 +8,7 @@ import { RESOURCE_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
+import { initializeAgencyPicker } from './agency-picker.js';
 import { supervisionPeriod, localDateInput, europeanDateInput, parseEuropeanDate, displaySupervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates } from "../../utils/supervision-period.js";
 
 import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
@@ -23,10 +24,8 @@ export const initializeDashboard = (root, options = {}) => {
   const common = section.querySelector('[data-monitor="filters"]');
   const invalid = section.querySelector('[data-monitor="invalid"]');
   const denied = section.querySelector('[data-monitor="denied"]');
-  const agencyLabel = section.querySelector('[data-monitor="agency-label"]');
   const userLabel = section.querySelector('[data-monitor="user-label"]');
   const userContext = section.querySelector('[data-monitor="user-context"]');
-  const clearAgency = section.querySelector('[data-monitor="clear-agency"]');
   const period = common.elements.namedItem('period');
   const periodPicker = section.querySelector('[data-monitor="period-picker"]');
   const customPeriod = section.querySelector('[data-monitor="custom-period"]');
@@ -48,7 +47,7 @@ export const initializeDashboard = (root, options = {}) => {
     }
   }
   if (options.view != null) state.tab = supervisionView(options.view);
-  let output, coverage, listForm, pagerHost;
+  let output, coverage, listForm, pagerHost, agencyPicker;
   const listen = (node, event, handler) => node.addEventListener(event, handler, { signal: lifetime.signal });
   const listState = () => state.lists[state.tab] ??= { skip: 0, limit: 20, q: "", category: "", action: "", status: "", identity_scope: "actor", kind: "", agency_context_source: "", resource_kind: "bus-models" };
   const periodControls = () => {
@@ -76,8 +75,7 @@ export const initializeDashboard = (root, options = {}) => {
   };
   const contextLabels = () => {
     periodControls();
-    agencyLabel.textContent = state.agency?.name || key("all_agencies");
-    clearAgency.hidden = !state.agency;
+    agencyPicker?.sync();
     userContext.hidden = !state.user || !['sessions', 'events', 'runs', 'analyses', 'resources'].includes(state.tab);
     userLabel.textContent = state.user?.name || "";
     userLabel.title = state.user?.id || "";
@@ -174,6 +172,8 @@ export const initializeDashboard = (root, options = {}) => {
     state.pager?.setVisible(false);
     if (error?.status === 401) { handleUnauthorizedSession(); return; }
     if (error?.status === 403) {
+      state.request?.abort(); ++state.generation;
+      agencyPicker?.destroy();
       clearWorkspace();
       state.pager?.destroy(); state.pager = null; state.user = null; state.agency = null; state.lists = {};
       workspace.hidden = true; workspace.replaceChildren();
@@ -301,8 +301,6 @@ export const initializeDashboard = (root, options = {}) => {
     Object.assign(state, { period: 'last30', from: window.from, to: window.to, agency: null, user: null, lists: {} });
     invalid.hidden = true; open(state.tab);
   });
-  listen(section.querySelector('[data-monitor="choose-agency"]'), "click", () => open("agencies"));
-  listen(clearAgency, "click", () => { state.agency = null; resetPages(); contextLabels(); void load(); });
   listen(section.querySelector('[data-monitor="clear-user"]'), "click", () => { state.user = null; resetPages(); contextLabels(); void load(); });
   listen(section.querySelector('[data-monitor="verify-access"]'), "click", () => window.location.reload());
   listen(document, I18N_CHANGE_EVENT, () => {
@@ -324,7 +322,12 @@ export const initializeDashboard = (root, options = {}) => {
     else if (state.error) fail(state.error);
     else if (panel.getAttribute("aria-busy") === "true") output.replaceChildren(loadingPopup());
   });
+  agencyPicker = initializeAgencyPicker(section.querySelector('.monitor-agency-picker'), {
+    current, selection: () => state.agency,
+    onSelect: agency => { state.agency = agency; resetPages(); contextLabels(); void load(); },
+    onDenied: fail,
+  });
   open(state.tab);
   previous = null;
-  return () => { if (current() && !workspace.hidden) saveWorkspace(); lifetime.abort(); state.request?.abort(); state.pager?.destroy(); state.payload = null; state.lists = {}; };
+  return () => { if (current() && !workspace.hidden) saveWorkspace(); agencyPicker?.destroy(); lifetime.abort(); state.request?.abort(); state.pager?.destroy(); state.payload = null; state.lists = {}; };
 };
