@@ -2760,9 +2760,12 @@ table input[type="checkbox"] {
 
 .login-header .back-btn,
 .register-header .back-btn {
-  position: absolute;
-  left: 0;
-  top: 0;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
   padding: var(--space-2xs);
   border-radius: var(--radius-sm);
   color: var(--dark-gray);
@@ -3095,22 +3098,27 @@ table input[type="checkbox"] {
 }
 
 .login-register-link,
+.login-recovery-link,
 .register-login-link {
   font-size: var(--font-size-md);
   color: var(--text-secondary);
   margin: 0 0 var(--space-sm) 0;
 }
 
-.login-register-link a,
-.register-login-link a {
+.login-footer a,
+.register-footer a {
   color: var(--brand-teal);
   font-weight: 500;
-  margin-left: var(--space-xs);
   transition: color 0.2s ease;
 }
 
-.login-register-link a:hover,
-.register-login-link a:hover {
+.login-register-link a,
+.register-login-link a {
+  margin-left: var(--space-xs);
+}
+
+.login-footer a:hover,
+.register-footer a:hover {
   color: var(--brand-teal-dark);
   text-decoration: underline;
 }
