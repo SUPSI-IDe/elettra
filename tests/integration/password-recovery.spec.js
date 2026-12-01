@@ -40,7 +40,7 @@ for(const role of ['analyst','supervisor']) test(`real email recovery for ${role
   await page.locator('#recovery-email').fill(user.email);
   await expect(page.locator('[data-form="forgot-password"] [type="submit"]')).toBeEnabled();
   await page.locator('[data-form="forgot-password"] [type="submit"]').click();
-  await expect(page.locator('[data-role="recovery-feedback"]')).toContainText('Se l’indirizzo è registrato');
+  await expect(page.locator('[data-role="recovery-feedback"]')).toContainText(`Se ${user.email} è un indirizzo registrato`);
   const mail=await messageFor(user.email,'Reimposta la password Elettra');
   const link=mail.Text.match(/http:\/\/[^\s]+#reset-password\?token=[A-Za-z0-9_-]{43}/)?.[0];
   expect(Boolean(link)).toBe(true);

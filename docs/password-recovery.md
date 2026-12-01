@@ -13,6 +13,13 @@ Retry-After feedback. Copy is provided in English, Italian, French and German.
 SMTP/queue details are not part of the interface. A disabled service offers
 retry and administrator guidance. Backend authorization remains authoritative.
 
+The request introduction, conditional receipt and retry countdown name the
+address entered by the user; they never reveal whether that account exists.
+Long waits use minutes and seconds. Editing the address discards the previous
+client countdown, while every new request still passes the server's shared
+limits. An operator's scoped server-side unlock requires reloading an already
+blocked page because its existing countdown lives in component memory.
+
 Backend contract, SQL integration and local Mailpit setup are documented in
 the paired backend repository under `docs/password-recovery-*.md`.
 
