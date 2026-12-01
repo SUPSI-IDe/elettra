@@ -1,0 +1,107 @@
+import { translations } from "../src/i18n/translations.js";
+
+const proof = "a".repeat(43), newerProof = "b".repeat(43), password = "Changed-Secure_6Nz2!";
+
+export function registerPasswordResetTests(test, expect) {
+  const fixtures = new WeakMap();
+  test.beforeEach(async ({ page }) => {
+    const x = { posts: [], unexpected: [], errors: [], urls: [], meStatus: 200, role: "analyst", response: { status: 200, json: { status: "completed" } } };
+    fixtures.set(page, x);
+    await page.addInitScript(() => localStorage.setItem("elettra.usageNotice.dismissed.v1", "true"));
+    for (const path of ["**/api/v1/**", "**/auth/**"]) await page.route(path, route => { x.unexpected.push(route.request().url()); return route.fulfill({ status: 500, json: { detail: "Missing test mock" } }); });
+    await page.route("**/api/v1/version", route => route.fulfill({ json: { version: "test" } }));
+    await page.route("**/api/v1/agency/agencies/agency-a", route => route.fulfill({ json: { id: "agency-a", agency_name: "Other agency" } }));
+    await page.route("**/auth/me", async route => { if (x.meWait) await x.meWait; return route.fulfill({ status: x.meStatus, json: x.meStatus === 200 ? { id: "other-user", role: x.role, email: "other@example.com", full_name: "Other user", company_id: x.role === "supervisor" ? null : "agency-a" } : { detail: "Unavailable" } }); });
+    await page.route("**/auth/password-reset/confirm", async route => { x.posts.push({ body: route.request().postDataJSON(), authorization: route.request().headers().authorization }); if (x.wait) await x.wait; return route.fulfill(x.response); });
+    page.on("pageerror", error => x.errors.push(error.message));
+    page.on("request", request => x.urls.push(request.url()));
+    x.open = async (token = proof) => { await page.goto(`./#reset-password?token=${token}`); await expect(page.locator('[data-form="reset-password"]')).toBeVisible(); await expect(page).toHaveURL(/#reset-password$/); };
+    x.fill = async () => { await page.locator("#reset-password").fill(password); await page.locator("#reset-confirmation").fill(password); };
+    x.send = async () => { await x.fill(); await page.locator('[data-form="reset-password"] [type="submit"]').click(); };
+    x.storage = () => page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, history: history.state, name: window.name }));
+  });
+  test.afterEach(async ({ page }) => {
+    const x = fixtures.get(page); expect(x.unexpected).toEqual([]); expect(x.errors).toEqual([]);
+    expect(x.urls.every(url => !url.includes(proof) && !url.includes(newerProof) && !url.includes(password))).toBe(true);
+    const state = await x.storage(); expect(state).not.toContain(proof); expect(state).not.toContain(newerProof); expect(state).not.toContain(password);
+  });
+
+  test("fragment is scrubbed before any fetch; reset POST alone contains secrets", async ({ page }) => {
+    const x = fixtures.get(page);
+    await page.addInitScript(() => { const original = window.fetch; window.firstFetchHash = null; window.fetch = (...args) => { window.firstFetchHash ??= location.hash; return original(...args); }; });
+    await x.open(); expect(await page.evaluate(() => window.firstFetchHash)).toBe("#reset-password");
+    expect(x.posts).toEqual([]); await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
+    expect(x.posts).toEqual([{ body: { token: proof, new_password: password, confirm_password: password, language: "en" }, authorization: undefined }]);
+    await expect(page.locator('[data-form="reset-password"]')).toBeHidden();
+  });
+  test("reload, Back and malformed links require reopening the email or a new link", async ({ page }) => {
+    const x = fixtures.get(page); await x.open(); await page.reload();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.invalid"]);
+    await expect(page.locator('[data-form="reset-password"]')).toBeHidden();
+    await page.goto("./#reset-password?token=private-invalid-canary");
+    await expect(page).toHaveURL(/#reset-password$/);
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.invalid"]); expect(x.posts).toEqual([]);
+  });
+  test("mismatch, UTF-8 boundaries and server policy errors preserve a usable proof", async ({ page }) => {
+    const x = fixtures.get(page); await x.open(); await x.fill();
+    await page.locator("#reset-confirmation").fill("Different-Secure_8Qz!");
+    await page.locator('[data-form="reset-password"] [type="submit"]').click();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.mismatch"]); expect(x.posts).toEqual([]);
+    for (const name of ["#reset-password", "#reset-confirmation"]) await page.locator(name).fill("Äz9Q".repeat(15));
+    await page.locator('[data-form="reset-password"] [type="submit"]').click();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.too_long"]); expect(x.posts).toEqual([]);
+    x.response = { status: 422, json: { detail: { code: "password_reset_validation", reason: "password_policy", message: "private-error-canary" } } };
+    await x.send(); await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.password_policy"]);
+    x.response = { status: 200, json: { status: "completed" } }; await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
+  });
+  for (const status of [400, 429, 503]) test(`reset HTTP ${status} has localized safe feedback`, async ({ page }) => {
+    const x = fixtures.get(page); x.response = { status, headers: { "Retry-After": "1" }, json: { detail: { code: status === 400 ? "password_reset_invalid" : "password_reset_unavailable", message: "private-error-canary" } } };
+    await x.open(); await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).not.toContainText("private-error-canary");
+    await expect(page.locator('[data-role="reset-feedback"]')).toBeVisible();
+    if (status === 400) await expect(page.locator('[data-form="reset-password"]')).toBeHidden();
+    else await expect(page.locator('[data-form="reset-password"]')).toBeVisible();
+  });
+  for (const status of [200, 401, 503]) test(`initial session HTTP ${status} cannot block the public reset route`, async ({ page }) => {
+    const x = fixtures.get(page); x.meStatus = status;
+    await page.addInitScript(() => localStorage.setItem("access_token", "existing-credential"));
+    await x.open(); await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
+    expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe(status === 401 ? null : "existing-credential");
+  });
+  test("supervisor's unrelated account survives recovery and revoked own session is cleared", async ({ page }) => {
+    const x = fixtures.get(page); x.role = "supervisor";
+    await page.addInitScript(() => localStorage.setItem("access_token", "existing-credential"));
+    await x.open(); await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
+    expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("existing-credential");
+    await x.open(); x.meStatus = 401; await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
+    expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBeNull();
+  });
+  test("a newer login wins a pending revalidation and never loses its credential", async ({ page }) => {
+    const x = fixtures.get(page); await page.addInitScript(() => localStorage.setItem("access_token", "old-credential"));
+    await x.open(); let release; x.meWait = new Promise(resolve => { release = resolve; }); x.meStatus = 401;
+    await x.send(); await expect.poll(() => x.posts.length).toBe(1);
+    await page.evaluate(() => localStorage.setItem("access_token", "newer-credential")); release();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
+    expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("newer-credential");
+  });
+  test("newly opened email replaces the proof and language changes preserve the form", async ({ page }) => {
+    const x = fixtures.get(page); await x.open(); await x.fill();
+    await page.locator('.language-select').selectOption("it"); await expect(page.locator("#reset-password")).toHaveValue(password);
+    await page.evaluate(token => { location.hash = `reset-password?token=${token}`; }, newerProof);
+    await expect(page).toHaveURL(/#reset-password$/); await expect(page.locator("#reset-password")).toHaveValue("");
+    await x.send(); await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.it["recovery.completed"]);
+    expect(x.posts[0].body.token).toBe(newerProof); expect(x.posts[0].body.language).toBe("it");
+  });
+  test("pending confirmation uses shared popup and leaving does not permit a late redirect", async ({ page }) => {
+    const x = fixtures.get(page); let release; x.wait = new Promise(resolve => { release = resolve; });
+    await x.open(); await x.send(); await expect(page.locator('.monitor-loading-popup')).toBeVisible();
+    await page.locator('[data-form="reset-password"]').evaluate(form => form.requestSubmit()); expect(x.posts).toHaveLength(1);
+    await page.locator('[data-role="reset-return"]').click(); await expect(page).toHaveURL(/#login$/); release();
+    await expect(page.locator('.login-form')).toBeVisible(); await expect(page.locator('.monitor-loading-popup')).toHaveCount(0);
+  });
+}

@@ -1,4 +1,8 @@
 const rows = {
+  password_recovery: ['Password recovery', 'Recupero password', 'Récupération du mot de passe', 'Passwortwiederherstellung'],
+  method: ['Method', 'Metodo', 'Méthode', 'Methode'],
+  recovery_requested: ['Recovery requested', 'Recupero richiesto', 'Récupération demandée', 'Wiederherstellung angefordert'],
+  invalid_recovery_link: ['Invalid recovery link', 'Link di recupero non valido', 'Lien de récupération invalide', 'Ungültiger Wiederherstellungslink'],
   view_help: ['About this view', 'Informazioni sulla vista', 'À propos de cette vue', 'Informationen zu dieser Ansicht'],
   filter_help: ['Period and filter information', 'Informazioni su periodo e filtri', 'Informations sur la période et les filtres', 'Informationen zu Zeitraum und Filtern'],
   unknown_user: ['User unavailable', 'Utente non disponibile', 'Utilisateur indisponible', 'Benutzer nicht verfügbar'],
@@ -138,6 +142,8 @@ const rows = {
   operator_revoked: ['Revoked by operator', 'Revocata dall’operatore', 'Révoquée par l’opérateur', 'Durch Betreiber widerrufen'],
 };
 const actions = {
+  'auth.password_reset_requested': ['Password recovery requested', 'Recupero password richiesto', 'Récupération du mot de passe demandée', 'Passwortwiederherstellung angefordert'],
+  'auth.password_reset_rejected': ['Password recovery rejected', 'Recupero password rifiutato', 'Récupération du mot de passe refusée', 'Passwortwiederherstellung abgelehnt'],
   'auth.login_succeeded': ['Successful login', 'Accesso riuscito', 'Connexion réussie', 'Erfolgreiche Anmeldung'],
   'auth.logout': rows.logout,
   'auth.login_failed': ['Failed login', 'Accesso fallito', 'Échec de connexion', 'Fehlgeschlagene Anmeldung'],

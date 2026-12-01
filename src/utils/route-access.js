@@ -11,7 +11,7 @@ export const defaultWorkspace = role => role === "supervisor" ? "supervision" : 
 
 // Use the same destination for startup, in-app navigation and browser history.
 export const resolveRouteSlug = (slug, authenticated, role = null, hasToken = authenticated) => {
-  if (slug === "forgot-password") return slug;
+  if (["forgot-password", "reset-password"].includes(slug)) return slug;
   if (!authenticated || (!ORDINARY_ROLES.has(role) && role !== "supervisor")) {
     if (hasToken) return slug === "about" ? "about" : "session-unavailable";
     if (!slug) return "landing";

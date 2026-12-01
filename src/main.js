@@ -1,3 +1,4 @@
+import "./utils/recovery-token.js";
 import "./style.css";
 import { installAuthRedirectHandler } from "./api/client";
 import { initializeSession, handleUnauthorizedSession } from "./api/session";
