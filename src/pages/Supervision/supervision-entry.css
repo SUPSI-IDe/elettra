@@ -25,7 +25,7 @@
 .monitor-filters legend { font-weight: 600; margin-bottom: .75rem; }
 .monitor-filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
 .monitor-filter-fields label, .monitor-list-filters label, .monitor-agency-picker { display: grid; gap: .4rem; min-width: 0; }
-.monitor-filters input, .monitor-list-filters :is(input, select) { width: 100%; min-width: 0; padding: .5rem; border: 1px solid var(--border-light); border-radius: .3rem; background: var(--color-surface); color: inherit; }
+.monitor-filters :is(input, select), .monitor-list-filters :is(input, select) { width: 100%; min-width: 0; padding: .5rem; border: 1px solid var(--border-light); border-radius: .3rem; background: var(--color-surface); color: inherit; }
 .monitor-filters p, .monitor-explanation, .monitor-coverage { font-size: .875rem; line-height: 1.5; }
 .monitor-user-context { margin-top: 1rem; overflow-wrap: anywhere; }
 .monitor-panel { min-width: 0; margin-top: 1.25rem; }
@@ -45,8 +45,6 @@
 .monitor-warning, .monitor-denied { border-left: 4px solid #a45100; padding: .75rem; background: #fff6e8; color: #592e00; }
 .monitor-coverage { margin-top: 1rem; overflow-wrap: anywhere; }
 .monitor-coverage summary { cursor: pointer; font-weight: 600; }
-.monitor-view-help { margin: .5rem 0 1rem; font-size: .875rem; color: var(--text-secondary); }
-.monitor-view-help summary { cursor: pointer; }
 .inspection-event-references { display: grid; gap: .65rem; margin: 1rem 0; }
 .inspection-missing-reference { color: var(--text-secondary); font-size: .875rem; }
 .monitor-empty { padding: 1rem 0; }
@@ -58,7 +56,13 @@
 .supervision-page .page-title { margin: 0; font-size: 1.5rem; }
 .supervision-page .intro { margin: .35rem 0 0; font-size: .9rem; }
 .supervision-page .monitor-filters { display: block; }
-.supervision-page .monitor-filters input { padding: .5rem; font-size: .875rem; min-height: 2.5rem; }
+.supervision-page .monitor-filters[hidden] { display: none; }
+.supervision-page .monitor-filters :is(input, select) { padding: .65rem .75rem; font-size: .95rem; min-height: 2.75rem; }
+.monitor-custom-period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 36rem; gap: 1rem; margin-top: 1rem; }
+.monitor-custom-period label { display: grid; gap: .4rem; font-size: .875rem; }
+.monitor-filter-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.monitor-filter-footer .monitor-period-summary { margin: 0; font-size: .85rem; color: var(--text-secondary); }
+.monitor-history-status { display: inline-block; color: var(--text-secondary); font-size: .8rem; }
 .supervision-page .monitor-agency-picker { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; }
 .monitor-agency-picker > span { flex-basis: 100%; font-size: .875rem; font-weight: 600; }
 .monitor-agency-picker > strong { flex: 1 1 6rem; overflow-wrap: anywhere; }
@@ -68,9 +72,6 @@
 .supervision-page .monitor-filter-fields label { font-size: .875rem; }
 .supervision-page .monitor-list-filters > button { flex: 0 0 auto; margin: 0; align-self: end; }
 .supervision-page .monitor-row-actions { justify-content: flex-start; }
-.monitor-filter-help { margin: .65rem 0; font-size: .875rem; color: var(--text-secondary); }
-.monitor-filter-help summary { cursor: pointer; }
-.monitor-filter-help p { margin: .5rem 0; }
 .monitor-table-scroll table { table-layout: auto; }
 .monitor-table-scroll :is(th, td) { white-space: normal; text-overflow: clip; overflow: visible; min-width: 6rem; line-height: 1.5; }
 .monitor-table-scroll th { font-size: .8rem; }
@@ -87,6 +88,10 @@
 @media (width <= 560px) {
   .supervision-page .monitor-list-filters label { flex: 1 1 100%; }
   .monitor-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .monitor-custom-period { grid-template-columns: minmax(0, 1fr); }
+  .monitor-filter-footer { align-items: stretch; flex-direction: column; }
+  .monitor-filter-footer .monitor-row-actions { width: 100%; }
+  .monitor-filter-footer button { flex: 1 1 auto; }
 }
 
 .inspection-navigation { margin-bottom: 1rem; }

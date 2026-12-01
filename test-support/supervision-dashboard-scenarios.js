@@ -134,10 +134,8 @@ export function registerDashboardTests(test, expect) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
       await page.screenshot({ path: testInfo.outputPath(`overview-${width}.png`), fullPage: true });
     }
-    await expect(page.locator('[data-monitor="coverage"]')).toContainText('An empty list does not prove');
-    await expect(page.locator('[data-monitor="coverage"]')).toContainText('lower bound');
-    await page.locator('.monitor-coverage summary').click();
-    await expect(page.locator('.monitor-coverage')).toContainText('Current saved records only');
+    await expect(page.locator('[data-monitor="coverage"]')).toHaveText(translations.en['monitor.history_partial']);
+    await expect(page.locator('.monitor-coverage details')).toHaveCount(0);
     expect(state.requests.map(row => row.section)).toEqual(['overview']);
   });
   test('user directory pages and searches on the server, then filters sessions and actor/owner activity', async ({ page }) => {
@@ -172,14 +170,18 @@ export function registerDashboardTests(test, expect) {
     await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(25);
     await rows(page).filter({ hasText: 'Agency Beta' }).getByRole('button').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     expect(state.last('overview').params.agency_id).toBe(AGENCY_B);
-    await page.locator('[name="from"]').fill('2026-11-28T10:00'); await page.locator('[name="to"]').fill('2026-11-29T10:00');
+    await page.locator('[name="period"]').selectOption('custom');
+    await page.locator('[name="from"]').fill('2026-11-28'); await page.locator('[name="to"]').fill('2026-11-29');
     await page.locator('[data-monitor="filters"] button[type="submit"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
-    expect(state.last('overview').params).toMatchObject({ from: '2026-11-28T09:00:00.000Z', to: '2026-11-29T09:00:00.000Z' });
+    expect(state.last('overview').params).toMatchObject({ from: '2026-11-27T23:00:00.000Z', to: '2026-11-29T23:00:00.000Z' });
     await open(page, 'users'); expect(state.last('users').params.from).toBeUndefined(); expect(state.last('users').params.agency_id).toBe(AGENCY_B);
-    await open(page, 'events'); expect(state.last('events').params.from).toBe('2026-11-28T09:00:00.000Z');
+    await expect(page.locator('[data-monitor="period-picker"]')).toBeHidden();
+    await open(page, 'events'); expect(state.last('events').params.from).toBe('2026-11-27T23:00:00.000Z');
     await open(page, 'agencies'); expect(state.last('agencies').params.agency_id).toBeUndefined(); expect(state.last('agencies').params.from).toBeUndefined();
+    await expect(page.locator('[data-monitor="filters"]')).toBeHidden();
+    await open(page, 'events');
     const before = state.requests.length;
-    await page.locator('[name="to"]').fill('2026-11-27T10:00'); await page.locator('[data-monitor="filters"] button[type="submit"]').click();
+    await page.locator('[name="to"]').fill('2026-11-27'); await page.locator('[data-monitor="filters"] button[type="submit"]').click();
     await expect(page.locator('[data-monitor="invalid"]')).toBeVisible(); expect(state.requests.length).toBe(before);
     await page.locator('[data-monitor="reset"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('[data-monitor="agency-label"]')).toHaveText('All agencies');
@@ -194,11 +196,75 @@ export function registerDashboardTests(test, expect) {
     state.statuses.users = 422; await open(page, 'users'); await expect(output(page)).toContainText('I filtri sono stati rifiutati');
     state.statuses.users = 200; await output(page).getByRole('button').click(); await expect(rows(page)).toHaveCount(20);
   });
+  test('calendar presets apply immediately with clear local dates and no time fields', async ({ page }) => {
+    const state = fixtures.get(page);
+    await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') });
+    await state.start();
+    await expect(page.locator('[name="period"]')).toHaveValue('last30');
+    expect(state.last('overview').params.from).toBe('2026-11-01T23:00:00.000Z');
+    await expect(page.locator('input[type="datetime-local"]')).toHaveCount(0);
+    await expect(page.locator('[data-monitor="custom-period"]')).toBeHidden();
+    for (const [preset, from, to] of [
+      ['today', '2026-11-30T23:00:00.000Z', null],
+      ['yesterday', '2026-11-29T23:00:00.000Z', '2026-11-30T23:00:00.000Z'],
+      ['last7', '2026-11-24T23:00:00.000Z', null],
+      ['month', '2026-11-30T23:00:00.000Z', null],
+      ['year', '2025-12-31T23:00:00.000Z', null],
+    ]) {
+      await page.locator('[name="period"]').selectOption(preset);
+      await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+      expect(state.last('overview').params.from).toBe(from);
+      if (to) expect(state.last('overview').params.to).toBe(to);
+      else expect(state.last('overview').params.to).toMatch(/^2026-12-01T12:/);
+    }
+    await expect(page.locator('[data-monitor="apply-period"]')).toHaveText('Refresh');
+  });
+  test('custom calendar dates include the final day, require Apply and keep invalid ranges off the API', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); const before = state.requests.length;
+    await page.locator('[name="period"]').selectOption('custom');
+    await expect(page.locator('[name="from"]')).toHaveAttribute('type', 'date');
+    await expect(page.locator('[data-monitor="apply-period"]')).toHaveText('Apply period');
+    await page.locator('[name="from"]').fill('2026-11-28'); await page.locator('[name="to"]').fill('2026-11-28');
+    expect(state.requests.length).toBe(before);
+    await page.locator('[data-monitor="apply-period"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('overview').params).toMatchObject({ from: '2026-11-27T23:00:00.000Z', to: '2026-11-28T23:00:00.000Z' });
+    const applied = state.requests.length;
+    await page.locator('[name="to"]').fill('2026-11-27'); await page.locator('[data-monitor="apply-period"]').click();
+    await expect(page.locator('[data-monitor="invalid"]')).toBeVisible(); expect(state.requests.length).toBe(applied);
+    await expect(page.locator('[data-metric="active"] strong')).toHaveText('2');
+  });
+  test('all dates removes list bounds and bounded views restore an explicit supported period', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); await open(page, 'sessions');
+    await page.locator('[name="period"]').selectOption('all'); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('sessions').params.from).toBeUndefined(); expect(state.last('sessions').params.to).toBeUndefined();
+    await expect(page.locator('[data-monitor="period-summary"]')).toContainText('All dates');
+    await open(page, 'overview');
+    await expect(page.locator('[name="period"]')).toHaveValue('last30');
+    expect(state.last('overview').params.from).toBeTruthy();
+    await expect(page.locator('[name="period"] option[value="all"]')).toHaveJSProperty('disabled', true);
+    await expect(page.locator('[name="period"] option[value="all"]')).toHaveJSProperty('hidden', true);
+    await open(page, 'users'); await expect(page.locator('[data-monitor="period-picker"]')).toBeHidden();
+    expect(state.last('users').params.from).toBeUndefined();
+  });
+  test('a late preset response cannot replace a newer period', async ({ page }) => {
+    const state = fixtures.get(page);
+    await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') });
+    await state.start(); let release;
+    state.transform = (section, payload) => { if (section === 'overview') payload.login_successes = payload.from === '2026-11-30T23:00:00.000Z' ? 101 : 202; };
+    state.gates.overview = new Promise(resolve => { release = resolve; });
+    await page.locator('[name="period"]').selectOption('today');
+    await expect.poll(() => state.last('overview').params.from).toBe('2026-11-30T23:00:00.000Z');
+    state.gates.overview = null;
+    await page.locator('[name="period"]').selectOption('yesterday');
+    await expect(page.locator('[data-metric="logins"] strong')).toHaveText('202');
+    release(); await expect(page.locator('[data-metric="logins"] strong')).toHaveText('202');
+    await expect(page.locator('[name="period"]')).toHaveValue('yesterday');
+  });
   test('empty retained history remains distinct from proven absence of activity', async ({ page }) => {
     const state = fixtures.get(page); state.overrides.events = [];
     await state.start(); await open(page, 'events');
     await expect(output(page)).toContainText('No matching records in the available data');
-    await expect(page.locator('[data-monitor="coverage"]')).toContainText('An empty list does not prove');
+    await expect(page.locator('[data-monitor="coverage"]')).toHaveText(translations.en['monitor.history_partial']);
     await expect(page.locator('[data-role="pagination-next"]')).toBeDisabled();
   });
   test('malformed successful responses are unavailable and never become zero metrics', async ({ page }) => {
@@ -245,16 +311,18 @@ export function registerDashboardTests(test, expect) {
     expect(stored).not.toContain('private-canary'); expect(stored).not.toContain('55555555');
   });
   for (const lang of ['en', 'it', 'fr', 'de']) test(`language ${lang} preserves filters, drafts and pagination and fits narrow screens`, async ({ page }, testInfo) => {
-    const state = fixtures.get(page); await state.start(); await open(page, 'users');
+    const state = fixtures.get(page); await state.start();
+    await page.locator('[name="period"]').selectOption('custom');
+    await page.locator('[name="from"]').fill('2026-11-28');
+    await open(page, 'users');
     await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(5);
-    await page.locator('[name="from"]').fill('2026-11-28T10:00');
     await page.locator('[data-monitor="list-filters"] [name="q"]').fill('unapplied draft');
     const before = state.requests.length;
     await page.locator('.language-select').selectOption(lang);
     await expect(panel(page).locator('h2')).toHaveText(translations[lang]['monitor.users']);
     expect(await page.locator('.supervision-page').innerText()).not.toContain('monitor.');
     await expect(page.locator('[data-monitor="list-filters"] [name="q"]')).toHaveValue('unapplied draft');
-    await expect(page.locator('[name="from"]')).toHaveValue('2026-11-28T10:00');
+    await expect(page.locator('[name="from"]')).toHaveValue('2026-11-28');
     await expect(rows(page)).toHaveCount(5); expect(state.requests.length).toBe(before);
     await expect(page.locator('[data-role="pagination-next"]')).toHaveText(translations[lang]['pagination.next']);
     for (const width of [1440, 820, 390, 320]) {
@@ -307,15 +375,33 @@ export function registerDashboardTests(test, expect) {
     await open(page, 'sessions'); await expect(rows(page)).toContainText('User unavailable');
     expect(await rows(page).innerText()).not.toContain(userId(1));
   });
-  test('secondary explanations are collapsed while partial history remains signalled', async ({ page }) => {
+  test('technical explanations are absent while partial history keeps a compact label', async ({ page }) => {
     const state=fixtures.get(page);await state.start();
-    await expect(page.locator('.monitor-view-help')).not.toHaveAttribute('open');
-    await expect(page.locator('.monitor-view-help p')).not.toBeVisible();
+    await expect(page.locator('.monitor-view-help, .monitor-filter-help, .supervision-page .intro')).toHaveCount(0);
     await expect(page.locator('.monitor-metric p')).toHaveCount(0);
     await expect(page.locator('.monitor-coverage > p')).toHaveCount(0);
-    await expect(page.locator('.monitor-coverage summary')).toContainText(translations.en['monitor.partial']);
-    await page.locator('.monitor-coverage summary').click();
-    await expect(page.locator('.monitor-coverage .monitor-warning')).toBeVisible();
+    await expect(page.locator('.monitor-coverage')).toHaveText(translations.en['monitor.history_partial']);
+    await expect(page.locator('.monitor-coverage details')).toHaveCount(0);
+    await expect(page.locator('.monitor-metric[title]')).toHaveCount(0);
+    for (const lang of ['en', 'it', 'fr', 'de']) {
+      await page.locator('.language-select').selectOption(lang);
+      await expect(page.locator('.monitor-coverage')).toHaveText(translations[lang]['monitor.history_partial']);
+      const text = await page.locator('.supervision-page').innerText();
+      expect(text).not.toContain(translations[lang]['monitor.overview_hint']);
+      expect(text).not.toContain(translations[lang]['inspect.period_hint']);
+      expect(text).not.toContain(translations[lang]['supervision.intro']);
+    }
+  });
+  test('user context appears only on views actually filtered by that user', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); await open(page, 'users');
+    await rows(page).first().getByRole('button', { name: 'Sessions', exact: true }).click();
+    await expect(page.locator('[data-monitor="user-context"]')).toBeVisible();
+    await expect(page.locator('[data-monitor="user-label"]')).toHaveText('Alice Alpha');
+    await open(page, 'overview'); await expect(page.locator('[data-monitor="user-context"]')).toBeHidden();
+    expect(state.last('overview').params.user_id).toBeUndefined();
+    await open(page, 'users'); await expect(page.locator('[data-monitor="user-context"]')).toBeHidden();
+    await open(page, 'events'); await expect(page.locator('[data-monitor="user-context"]')).toBeVisible();
+    expect(state.last('events').params.actor_user_id).toBe(userId(1));
   });
   test('ordinary accounts do not request supervision data', async ({ page }) => {
     const state = fixtures.get(page); state.role = 'analyst'; await page.goto('./#supervision');

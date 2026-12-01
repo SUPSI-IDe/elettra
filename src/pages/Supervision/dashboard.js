@@ -2,12 +2,13 @@ import { agencyContextLabel } from "../../utils/agency-context.js";
 import { fetchSupervision, SUPERVISION_ACTIONS, validateSupervisionWindow } from "../../api/supervision.js";
 import { getSessionUser, handleUnauthorizedSession } from "../../api/session.js";
 import { readAccessToken } from "../../api/client.js";
-import { I18N_CHANGE_EVENT, t } from "../../i18n/index.js";
+import { I18N_CHANGE_EVENT, t, getCurrentLang } from "../../i18n/index.js";
 import { installPaginationControl } from "../../dom/pagination.js";
 import { RESOURCE_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
+import { supervisionPeriod, localDateInput, displaySupervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates } from "../../utils/supervision-period.js";
 
 import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
 export { renderCoverage } from "./read-view.js";
@@ -26,22 +27,49 @@ export const initializeDashboard = (root, options = {}) => {
   const userLabel = section.querySelector('[data-monitor="user-label"]');
   const userContext = section.querySelector('[data-monitor="user-context"]');
   const clearAgency = section.querySelector('[data-monitor="clear-agency"]');
-  section.querySelector('[data-monitor="timezone"]').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const period = common.elements.namedItem('period');
+  const periodPicker = section.querySelector('[data-monitor="period-picker"]');
+  const customPeriod = section.querySelector('[data-monitor="custom-period"]');
+  const periodSummary = section.querySelector('[data-monitor="period-summary"]');
+  const applyPeriodButton = section.querySelector('[data-monitor="apply-period"]');
   const tabs = [...document.querySelectorAll("#primary-nav [data-monitor-tab]")];
-  const state = { tab: "overview", from: "", to: "", agency: null, user: null, payload: null, error: null, request: null, generation: 0, pager: null, lists: {} };
+  const initialPeriod = supervisionPeriod('last30');
+  const fillDates = window => { common.elements.namedItem('from').value = window.fromDate; common.elements.namedItem('to').value = window.toDate; };
+  fillDates(initialPeriod);
+  const state = { tab: "overview", period: 'last30', from: initialPeriod.from, to: initialPeriod.to, agency: null, user: null, payload: null, error: null, request: null, generation: 0, pager: null, lists: {} };
   let previous = restoreWorkspace();
   if (previous) {
     Object.assign(state, previous.applied);
-    for (const [name, value] of Object.entries(previous.dates ?? {})) common.elements.namedItem(name).value = value;
+    if (!previous.applied.period) state.period = state.from && state.to ? 'custom' : 'last30';
+    period.value = previous.dates?.period || state.period;
+    for (const name of ['from', 'to']) if (previous.dates?.[name] != null) common.elements.namedItem(name).value = previous.dates[name].slice(0, 10);
   }
   if (options.view != null) state.tab = supervisionView(options.view);
   let output, coverage, listForm, pagerHost;
   const listen = (node, event, handler) => node.addEventListener(event, handler, { signal: lifetime.signal });
   const listState = () => state.lists[state.tab] ??= { skip: 0, limit: 20, q: "", category: "", action: "", status: "", identity_scope: "actor", kind: "", agency_context_source: "", resource_kind: "bus-models" };
+  const periodControls = () => {
+    const dated = supervisionUsesDates(state.tab), custom = dated && period.value === 'custom';
+    common.hidden = state.tab === 'agencies';
+    if (!dated) invalid.hidden = true;
+    periodPicker.hidden = !dated; period.disabled = !dated;
+    customPeriod.hidden = !custom;
+    const all = period.querySelector('[value="all"]');
+    all.disabled = all.hidden = !supervisionAllowsAllDates(state.tab);
+    for (const name of ['from', 'to']) {
+      const input = common.elements.namedItem(name);
+      input.disabled = !custom; input.max = localDateInput(new Date());
+    }
+    common.elements.namedItem('to').min = common.elements.namedItem('from').value;
+    applyPeriodButton.textContent = key(custom ? 'apply_period' : 'refresh');
+    periodSummary.hidden = !dated;
+    periodSummary.textContent = `${key('period_applied')}: ${state.from && state.to ? displaySupervisionPeriod(state.from, state.to, getCurrentLang()) : key('period_all')}`;
+  };
   const contextLabels = () => {
+    periodControls();
     agencyLabel.textContent = state.agency?.name || key("all_agencies");
     clearAgency.hidden = !state.agency;
-    userContext.hidden = !state.user;
+    userContext.hidden = !state.user || !['sessions', 'events', 'runs', 'analyses', 'resources'].includes(state.tab);
     userLabel.textContent = state.user?.name || "";
     userLabel.title = state.user?.id || "";
     for (const tab of tabs) {
@@ -53,8 +81,8 @@ export const initializeDashboard = (root, options = {}) => {
   const resetPages = () => Object.values(state.lists).forEach(list => { list.skip = 0; });
   const selectUser = (id, name, tab) => { state.user = { id, name: name || id }; resetPages(); open(tab); };
   const saveWorkspace = () => {
-    rememberWorkspace({ applied: { tab: state.tab, from: state.from, to: state.to, agency: state.agency, user: state.user, lists: state.lists },
-      dates: Object.fromEntries(["from", "to"].map(name => [name, common.elements.namedItem(name).value])),
+    rememberWorkspace({ applied: { tab: state.tab, period: state.period, from: state.from, to: state.to, agency: state.agency, user: state.user, lists: state.lists },
+      dates: Object.fromEntries(["period", "from", "to"].map(name => [name, common.elements.namedItem(name).value])),
       draft: listForm ? Object.fromEntries(new FormData(listForm)) : null });
   };
   const inspect = target => { saveWorkspace(); triggerPartialLoad("supervision-detail", { ...target, inspectionNavigation: true }); };
@@ -85,18 +113,17 @@ export const initializeDashboard = (root, options = {}) => {
   };
   const renderOverview = payload => {
     const cards = element("div", null, "monitor-metrics");
-    for (const [label, value, hint] of [
-      ["active", payload.active_users_last_15_minutes, "active_hint"], ["logins", payload.login_successes, "logins_hint"],
-      ["submissions", payload.simulation_submissions, "submissions_hint"], ["security", payload.security_rejections, "sampled"],
-      ["predictions", payload.prediction_runs.total, "physical_hint"], ["optimizations", payload.optimization_runs.total, "physical_hint"],
+    for (const [label, value] of [
+      ["active", payload.active_users_last_15_minutes], ["logins", payload.login_successes],
+      ["submissions", payload.simulation_submissions], ["security", payload.security_rejections],
+      ["predictions", payload.prediction_runs.total], ["optimizations", payload.optimization_runs.total],
     ]) {
       const card = element("section", null, "monitor-metric");
       card.dataset.metric = label;
-      card.title = key(hint);
       card.append(element("h3", key(label)), element("strong", `${label === "security" ? "≥ " : ""}${number(value)}`));
       cards.append(card);
     }
-    output.append(element("p", `${key("selected_window")}: ${displayTime(payload.from)} → ${displayTime(payload.to)}`), cards);
+    output.append(cards);
     const statusRows = ["pending", "running", "completed", "failed", "other"].map(status => [vocabulary(status), number(payload.prediction_runs[status]), number(payload.optimization_runs[status])]);
     output.append(table(key("run_statuses"), ["status", "predictions", "optimizations"], statusRows));
     output.append(table(key("distribution"), ["agency", "current_users", "active", "logins", "submissions", "predictions", "optimizations"],
@@ -186,13 +213,14 @@ export const initializeDashboard = (root, options = {}) => {
     if (!current()) return;
     state.request?.abort(); ++state.generation;
     state.pager?.destroy(); state.pager = null; state.payload = null;
-    state.tab = tab; listForm = null; panel.replaceChildren(); contextLabels();
+    state.tab = tab;
+    if (supervisionUsesDates(tab) && !supervisionAllowsAllDates(tab) && state.period === 'all') {
+      const window = supervisionPeriod('last30');
+      Object.assign(state, { period: 'last30', from: window.from, to: window.to }); period.value = 'last30'; fillDates(window);
+    }
+    listForm = null; panel.replaceChildren(); contextLabels();
     document.dispatchEvent(new CustomEvent("supervision:view-changed", { detail: { view: tab } }));
     panel.append(element("h2", key(tab)));
-    const help = element("details", null, "monitor-view-help");
-    const helpTitle = element("summary", key("view_help")); helpTitle.dataset.monitor = "view-help-title";
-    help.append(helpTitle, element("p", key(`${tab}_hint`), "monitor-explanation"));
-    panel.append(help);
     if (tab !== "overview") {
       listForm = element("form", null, "monitor-list-filters");
       listForm.dataset.monitor = "list-filters";
@@ -227,18 +255,27 @@ export const initializeDashboard = (root, options = {}) => {
     }
     panel.append(coverage); void load();
   };
-  listen(common, "submit", event => {
-    event.preventDefault();
+  const applyPeriod = () => {
     try {
-      const start = common.elements.namedItem("from").value, end = common.elements.namedItem("to").value;
-      if (Boolean(start) !== Boolean(end)) throw new Error("Both dates required.");
-      const window = { from: start ? new Date(start).toISOString() : "", to: end ? new Date(end).toISOString() : "" };
-      validateSupervisionWindow(window);
-      Object.assign(state, window); resetPages(); invalid.hidden = true; void load();
-    } catch { invalid.hidden = false; }
+      if (supervisionUsesDates(state.tab)) {
+        if (period.value === 'all' && !supervisionAllowsAllDates(state.tab)) throw new Error('Unsupported period.');
+        const window = supervisionPeriod(period.value, { from: common.elements.namedItem('from').value, to: common.elements.namedItem('to').value });
+        validateSupervisionWindow({ from: window.from, to: window.to });
+        Object.assign(state, { period: period.value, from: window.from, to: window.to }); fillDates(window);
+      }
+      resetPages(); invalid.hidden = true; periodControls(); void load();
+    } catch { invalid.hidden = false; invalid.focus(); }
+  };
+  listen(common, 'submit', event => { event.preventDefault(); applyPeriod(); });
+  listen(period, 'change', () => {
+    if (period.value === 'custom' && (!common.elements.namedItem('from').value || !common.elements.namedItem('to').value)) fillDates(supervisionPeriod('last30'));
+    invalid.hidden = true; periodControls();
+    if (period.value !== 'custom') applyPeriod();
   });
+  for (const name of ['from', 'to']) listen(common.elements.namedItem(name), 'input', () => { invalid.hidden = true; periodControls(); });
   listen(section.querySelector('[data-monitor="reset"]'), "click", () => {
-    common.reset(); Object.assign(state, { from: "", to: "", agency: null, user: null, lists: {} });
+    common.reset(); const window = supervisionPeriod('last30'); fillDates(window);
+    Object.assign(state, { period: 'last30', from: window.from, to: window.to, agency: null, user: null, lists: {} });
     invalid.hidden = true; open(state.tab);
   });
   listen(section.querySelector('[data-monitor="choose-agency"]'), "click", () => open("agencies"));
@@ -251,8 +288,6 @@ export const initializeDashboard = (root, options = {}) => {
     const draft = listForm ? Object.fromEntries(new FormData(listForm)) : null;
     contextLabels();
     panel.querySelector("h2").textContent = key(state.tab);
-    panel.querySelector('[data-monitor="view-help-title"]').textContent = key("view_help");
-    panel.querySelector(".monitor-explanation").textContent = key(`${state.tab}_hint`);
     if (listForm && state.tab !== "overview") {
       for (const label of listForm.querySelectorAll("label")) {
         const input = label.querySelector("input,select"); label.firstChild.textContent = key(input.name);

@@ -59,17 +59,6 @@ export const table = (caption, headings, rows) => {
 
 export const renderCoverage = meta => {
   const wrap = element("div", null, "monitor-coverage");
-  const details = element("details");
-  details.append(element("summary", `${key("coverage")}${meta.coverage_complete_for_requested_window ? "" : ` · ${key("partial")}`}`));
-  if (!meta.coverage_complete_for_requested_window) details.append(element("p", key("incomplete"), "monitor-warning"));
-  if (meta.security_counts_are_sampled && meta.coverage.security_rejections) details.append(element("p", key("sampled")));
-  details.append(element("p", `${key("generated")}: ${displayTime(meta.generated_at)} · ${key("activation")}: ${displayTime(meta.audit_enabled_at)}`));
-  details.append(element("p", `${key("timezone")}: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`));
-  details.append(element("p", key("labels_hint")));
-  details.append(element("p", key("attribution")));
-  details.append(table(key("coverage"), ["source", "available_from", "available_until", "coverage_state"],
-    Object.entries(meta.coverage).map(([source, row]) => [vocabulary(source), displayTime(row.available_from), displayTime(row.available_until),
-      [key(row.current_records_only ? "current_records" : row.complete ? "complete" : "partial"), row.sampled ? key("sampled_short") : ""].filter(Boolean).join(" · ")])));
-  wrap.append(details);
+  if (!meta.coverage_complete_for_requested_window) wrap.append(element("span", key("history_partial"), "monitor-history-status"));
   return wrap;
 };

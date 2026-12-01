@@ -126,22 +126,26 @@ export function registerInspectionTests(test, expect) {
   await rows(page).first().getByRole('button', { name: 'Simulations', exact: true }).click(); await expect(rows(page)).toHaveCount(20);
   expect(state.requests.at(-1).params.user_id).toBe(userId(1));
   await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(5);
-  await page.locator('[name="from"]').fill('2026-11-01T12:30');
+  const appliedFrom = state.requests.at(-1).params.from;
+  await page.locator('[name="period"]').selectOption('custom');
+  await page.locator('[name="from"]').fill('2026-11-01');
   await rows(page).first().getByRole('button', { name: 'Details', exact: true }).click(); await loaded(page);
   await expect(page).toHaveURL(new RegExp(`kind=optimization&id=${workId(21)}`)); await expect(content(page)).toContainText('123.456789');
   state.transform = (path, data) => { if (path === 'runs') data.items.forEach(row => { row.name = 'Fresh saved record'; }); };
   await page.goBack(); await expect(rows(page)).toHaveCount(5); await expect(rows(page).first()).toContainText('Fresh saved record');
-  await expect(page.locator('[name="from"]')).toHaveValue('2026-11-01T12:30'); expect(state.requests.at(-1).params.skip).toBe('20'); expect(state.requests.at(-1).params.from).toBeUndefined();
+  await expect(page.locator('[name="from"]')).toHaveValue('2026-11-01'); expect(state.requests.at(-1).params.skip).toBe('20'); expect(state.requests.at(-1).params.from).toBe(appliedFrom);
  });
  test('work filters intersect and inapplicable filters do not reach other list kinds', async ({ page }) => {
   const state = states.get(page); await state.start(); await tab(page, 'runs');
-  await page.locator('[name="from"]').fill('2026-11-01T10:00'); await page.locator('[name="to"]').fill('2026-11-30T14:00');
+  await page.locator('[name="period"]').selectOption('custom');
+  await page.locator('[name="from"]').fill('2026-11-01'); await page.locator('[name="to"]').fill('2026-11-30');
   await page.locator('[data-monitor="filters"] button[type="submit"]').click(); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false');
   await page.locator('[name="kind"]').selectOption('prediction'); await page.locator('[name="status"]').selectOption('completed');
   await page.locator('[name="agency_context_source"]').selectOption('unknown'); await page.locator('[data-monitor="list-filters"] button').click(); await expect(rows(page)).toHaveCount(4);
-  expect(state.requests.at(-1).params).toMatchObject({ kind: 'prediction', status: 'completed', agency_context_source: 'unknown', from: '2026-11-01T09:00:00.000Z', to: '2026-11-30T13:00:00.000Z' });
+  expect(state.requests.at(-1).params).toMatchObject({ kind: 'prediction', status: 'completed', agency_context_source: 'unknown', from: '2026-10-31T23:00:00.000Z', to: '2026-11-30T23:00:00.000Z' });
   await tab(page, 'analyses'); expect(state.requests.at(-1).params.kind).toBeUndefined(); expect(state.requests.at(-1).params.status).toBeUndefined();
   await tab(page, 'resources'); expect(state.requests.at(-1).params.from).toBeUndefined(); expect(state.requests.at(-1).params.to).toBeUndefined();
+  await expect(page.locator('[data-monitor="period-picker"]')).toBeHidden();
  });
  test('credential changes discard workspace filters before a later supervisor session', async ({ page }) => {
   const state = states.get(page); await state.start(); await tab(page, 'runs');

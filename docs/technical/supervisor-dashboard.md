@@ -28,11 +28,24 @@ simulation/resource details and user/event detail inspection are provided by
 
 ## Filter semantics
 
-Dates are entered in the browser time zone and sent as explicit UTC instants.
-The end is excluded; both dates must be present, increasing and at most 366 days
-apart. With no date filters the server defaults overview/activity to 30 days;
-sessions include all retained records. The applied overview window comes from
-the server response. Current users and agencies are not filtered by these dates.
+The initial period is the last 30 calendar days. Today, yesterday, the last
+7/30 days, this month and this year apply immediately from the period selector.
+Custom ranges use date-only fields and an explicit Apply period action. The
+active range remains visible while a custom draft is being edited. Refresh
+updates relative periods; Reset clears agency/user/list filters too.
+
+Both custom endpoint dates are inclusive in the browser's local calendar. The
+frontend converts them to the existing explicit UTC `[from, to)` API contract,
+including the complete final past day and stopping at now for today. Calendar
+arithmetic respects 23/25-hour daylight-saving days. Invalid, reversed, future
+and over-366-day ranges are rejected without a request.
+
+Date controls are hidden for current users, agencies and supporting resources;
+their API requests still omit dates. All dates is available for sessions, saved
+simulations and annual analyses. Moving from that selection to overview/activity
+restores an explicit last-30-day range, matching those endpoints' bounded
+contract. The agency chooser hides the common filter bar and searches all
+agencies through its own list controls.
 
 Agency filters use current affiliation for users/presence, login-time agency for
 sessions/login counts and resource agency for events/saved work. Unknown or
@@ -44,7 +57,7 @@ Selecting a user from the directory filters sessions by `user_id` and activity
 by `actor_user_id`. The activity selector can explicitly switch to owner/target
 (`user_id`); those meanings are never silently interchanged. Saved-work lists
 also use the selected user as owner. The overview remains
-agency-wide, with that distinction stated beside the selected-user context.
+agency-wide. User context is shown only on views that apply that user filter.
 
 Search, category, action, session status and 20/50/100-row pagination run on the
 server. Filter/page-size changes restart at the first page. Pages are live views
@@ -53,10 +66,11 @@ unsubmitted drafts and pagination without sending another request.
 
 ## Coverage, privacy and failures
 
-Every view shows server snapshot time and audit activation. Per-source coverage
-exposes available intervals, current-record-only scope, completeness and
-sampling. Incomplete history is explained even for an empty list. Security
-counts use a lower-bound sign and a sampling explanation.
+The UI omits account descriptions, expandable view/period instructions, snapshot
+diagnostics and long coverage/attribution explanations. Partial history keeps a
+compact translated label, including on empty views. Security counts retain the
+lower-bound sign. Coverage metadata is still validated and used to detect
+unsupported responses; removing explanatory UI does not change API semantics.
 
 Requests use `cache: no-store`, the current Bearer credential and a 15-second
 timeout. Filter changes, tab changes and cleanup cancel pending requests;
@@ -102,17 +116,17 @@ links in another tab. Agency/user selections and response payloads remain scoped
 to the in-memory authenticated workspace. The menu never exposes ordinary
 execution pages to a supervisor or supervision sections to ordinary accounts.
 
-Consultation filters keep Apply/Reset beside their fields. Period/time-zone help
-is expandable. Activity groups category under action, actor agency under actor,
+Consultation filters provide period presets and date-only custom ranges.
+Activity groups category under action, actor agency under actor,
 and resource type under the readable resource name. Outcomes have text badges.
 Automatic processes are labelled explicitly; their owner is never substituted
 for the actor. Unavailable/deleted users have a translated fallback rather than
 an unexplained UUID. Current profile/resource names are presentation labels;
 login roles and historical agency snapshots retain their stored meaning.
 
-Secondary explanations and coverage details are collapsed by default. The
-coverage summary still signals partial history; metric hints use tooltips and
-sampled security counts retain the lower-bound sign. Event inspection uses
+Technical explanatory blocks and metric-description tooltips are removed.
+Partial history has a compact label and sampled security counts retain the
+lower-bound sign. Event inspection uses
 server-verified reference availability. Unavailable targets have a clear notice
 and no action button, while their historical event and surviving references
 remain consultable. Legacy deletion events also suppress their deleted primary
@@ -124,3 +138,19 @@ popup and spinner as simulation results, with the shared translated loading
 messages. Filters and navigation remain usable during requests. Completion,
 errors, superseding requests and navigation remove the pending popup with the
 rest of the view; changing language does not issue another request.
+
+## Calendar-filter follow-up (2026-12-01)
+
+The period controls and copy cleanup require frontend changes only. The backend
+UTC/date-filter contract, authorization, saved work and database schema are
+unchanged. Period conversion regressions are in
+`tests/supervision-period.test.mjs`, including inclusive end dates, single-day
+ranges, both DST transitions, future/invalid dates and the server's interval cap.
+
+Dedicated validation passed 43 unit/API-contract checks, the focused dashboard
+and inspection selections on desktop/mobile, and 52 compiled dashboard/detail
+checks. Three further compiled checks passed after the final user-context
+visibility adjustment. Existing tests now exercise date-only drafts, preset
+requests, all-date list scope, restoration from details and removal of verbose
+copy in all four languages. Fixtures reject unexpected API requests. Complete
+repository suites remain reserved for the later main-branch release check.
