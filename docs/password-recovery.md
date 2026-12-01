@@ -38,6 +38,15 @@ identity comes from the proof, independently of another signed-in account, and
 is not persisted in browser storage. Unavailable context can be retried; an
 invalid proof cannot expose an account or enable submission.
 
+During confirmation, password inputs remain enabled and become readonly while
+the submit button is disabled. After a successful response, the populated form
+is removed and history is replaced without secrets, rather than clearing its
+values first. Failed requests keep an editable form. This follows password-form
+semantics recognized by browser password managers; popup display remains a
+browser/profile preference and cannot be asserted by headless browser tests.
+The recovery proof is still cleared on completion or departure. These changes
+require the paired context endpoint but no SQL migration or new service grants.
+
 Run the permanent frontend gates within eight allowed logical CPUs:
 
 ```bash

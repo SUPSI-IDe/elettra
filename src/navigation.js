@@ -509,7 +509,7 @@ export const initializeNavigation = (root = document) => {
   document.addEventListener(I18N_CHANGE_EVENT, () => {
     // These forms translate their dynamic state in place. Reloading their
     // partial would discard edited fields or an in-flight authentication request.
-    if (root.querySelector('.supervision-page, .supervision-detail-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"], form[data-form="forgot-password"], form[data-form="reset-password"]')) return;
+    if (root.querySelector('.supervision-page, .supervision-detail-page, .recovery-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
     if (!currentRoute.slug) {
       return;
     }

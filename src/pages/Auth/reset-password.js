@@ -21,7 +21,8 @@ export const initializeResetPassword = container => {
     const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     form.hidden = !token || !identityReady || completed;
     form.setAttribute("aria-busy", String(pending));
-    form.querySelectorAll("input,button").forEach(node => { node.disabled = pending || seconds > 0; });
+    form.querySelectorAll('input[autocomplete="new-password"]').forEach(node => { node.readOnly = pending || seconds > 0; });
+    form.querySelectorAll("button").forEach(node => { node.disabled = pending || seconds > 0; });
     retry.hidden = !token || identityReady || pending || completed;
     retry.disabled = seconds > 0;
     feedback.hidden = !message;
@@ -57,14 +58,20 @@ export const initializeResetPassword = container => {
     else message = null;
     if (message) { paint(); feedback.focus(); return; }
     const capturedCredential = readAccessToken();
-    pending = true; paint();
+    pending = true; until = 0; paint();
     try {
       await confirmRecovery({ token, new_password: password, confirm_password: confirmation, language: getCurrentLang() }, controller.signal);
       // The server committed even if the user has since navigated away. Clear
       // only the matching proof; never erase a newly opened email's proof.
       clearRecoveryToken(token); token = null;
       if (!active) return;
-      completed = true; message = "recovery.completed"; form.reset();
+      completed = true; message = "recovery.completed";
+      // Password managers need the submitted account/password and a successful
+      // form disappearance. Remove the form before clearing its values; never
+      // copy credentials into URL/history/browser storage or another account.
+      form.remove();
+      history.replaceState(null, "", location.pathname + location.search + location.hash);
+      paint();
       // The existing global 401 handler clears only a still-current credential.
       // A different account returns 200; a newer login wins any in-flight race.
       if (capturedCredential && readAccessToken() === capturedCredential) {

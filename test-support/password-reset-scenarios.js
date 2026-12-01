@@ -51,6 +51,47 @@ export function registerPasswordResetTests(test, expect) {
     expect(x.contexts).toEqual([{ body: { token: proof }, authorization: undefined }]);
     expect(await x.storage()).not.toContain('recovered@example.com');
   });
+  test("successful AJAX submission removes the populated form without resetting credentials first", async ({ page }) => {
+    const x = fixtures.get(page); await x.open();
+    await page.evaluate(() => {
+      const form = document.querySelector('[data-form="reset-password"]');
+      window.resetCount = 0;
+      form.addEventListener('reset', () => { window.resetCount += 1; });
+      new MutationObserver(records => {
+        if (records.some(record => [...record.removedNodes].includes(form))) {
+          window.removedCredentialForm = { username: form.elements.username.value, password: form.elements.new_password.value };
+        }
+      }).observe(form.parentNode, { childList: true });
+    });
+    await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en['recovery.completed']);
+    await expect(page.locator('[data-form="reset-password"]')).toHaveCount(0);
+    expect(await page.evaluate(() => window.resetCount)).toBe(0);
+    expect(await page.evaluate(() => window.removedCredentialForm)).toEqual({ username: 'recovered@example.com', password });
+  });
+  test("language changes after success preserve the completion screen without recreating a reset form", async ({ page }) => {
+    const x = fixtures.get(page); await x.open(); await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en['recovery.completed']);
+    await page.locator('.language-select').selectOption('it');
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.it['recovery.completed']);
+    await expect(page.locator('[data-form="reset-password"]')).toHaveCount(0);
+    expect(x.contexts).toHaveLength(1); expect(x.posts).toHaveLength(1);
+  });
+  test("pending and failed confirmation retain enabled credential fields and the verified identity", async ({ page }) => {
+    const x = fixtures.get(page); let release; x.wait = new Promise(resolve => { release = resolve; });
+    x.response = { status: 503, json: { detail: { code: 'password_reset_unavailable' } } };
+    await x.open(); await x.send();
+    await expect(page.locator('.monitor-loading-popup')).toBeVisible();
+    await expect(page.locator('#reset-password')).toBeEnabled();
+    await expect(page.locator('#reset-password')).toHaveJSProperty('readOnly', true);
+    await expect(page.locator('#reset-username')).toBeEnabled();
+    release();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en['recovery.unavailable']);
+    await expect(page.locator('#reset-password')).toHaveValue(password);
+    await expect(page.locator('#reset-password')).toHaveJSProperty('readOnly', false);
+    await expect(page.locator('#reset-username')).toHaveValue('recovered@example.com');
+    await expect(page.locator('[data-form="reset-password"]')).toBeVisible();
+  });
   for (const status of [400, 429, 503]) test(`identity lookup HTTP ${status} cannot expose an unverified account or submit a reset`, async ({ page }) => {
     const x = fixtures.get(page);
     x.contextResponse = { status, headers: { 'Retry-After': '1' }, json: { detail: { code: status === 400 ? 'password_reset_invalid' : 'password_reset_unavailable' } } };
@@ -125,6 +166,20 @@ export function registerPasswordResetTests(test, expect) {
     await expect.poll(() => x.meReads).toBeGreaterThan(0);
     await x.fill(); release();
     await expect(page.locator('#reset-password')).toHaveValue(password); expect(x.posts).toEqual([]);
+  });
+  test("successful confirmation after a quota retry survives later timer ticks", async ({ page }) => {
+    const x = fixtures.get(page);
+    await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') });
+    await x.open(); await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    x.response = { status: 429, headers: { 'Retry-After': '1' }, json: { detail: { code: 'password_reset_unavailable' } } };
+    await x.send(); await expect(page.locator('[data-role="reset-feedback"]')).toContainText('1');
+    await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1100));
+    await page.locator('.language-select').selectOption('it');
+    x.response = { status: 200, json: { status: 'completed' } };
+    await x.send();
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.it['recovery.completed']);
+    await page.clock.runFor(1100);
+    await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.it['recovery.completed']);
   });
   test("supervisor's unrelated account survives recovery and revoked own session is cleared", async ({ page }) => {
     const x = fixtures.get(page); x.role = "supervisor";
