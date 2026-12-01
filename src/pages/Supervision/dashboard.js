@@ -7,11 +7,12 @@ import { installPaginationControl } from "../../dom/pagination.js";
 import { RESOURCE_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
+import { supervisionView } from "../../utils/supervision-views.js";
 
-import { key, element, displayTime, number, vocabulary, button, table, renderCoverage } from "./read-view.js";
+import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
 export { renderCoverage } from "./read-view.js";
 
-export const initializeDashboard = root => {
+export const initializeDashboard = (root, options = {}) => {
   const section = root.querySelector(".supervision-page"), workspace = section?.querySelector(".monitor-workspace");
   if (!workspace || getSessionUser()?.role !== "supervisor") return () => {};
   const identity = getSessionUser(), credential = readAccessToken(), lifetime = new AbortController();
@@ -26,13 +27,14 @@ export const initializeDashboard = root => {
   const userContext = section.querySelector('[data-monitor="user-context"]');
   const clearAgency = section.querySelector('[data-monitor="clear-agency"]');
   section.querySelector('[data-monitor="timezone"]').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const tabs = [...section.querySelectorAll("[data-monitor-tab]")];
+  const tabs = [...document.querySelectorAll("#primary-nav [data-monitor-tab]")];
   const state = { tab: "overview", from: "", to: "", agency: null, user: null, payload: null, error: null, request: null, generation: 0, pager: null, lists: {} };
   let previous = restoreWorkspace();
   if (previous) {
     Object.assign(state, previous.applied);
     for (const [name, value] of Object.entries(previous.dates ?? {})) common.elements.namedItem(name).value = value;
   }
+  if (options.view != null) state.tab = supervisionView(options.view);
   let output, coverage, listForm, pagerHost;
   const listen = (node, event, handler) => node.addEventListener(event, handler, { signal: lifetime.signal });
   const listState = () => state.lists[state.tab] ??= { skip: 0, limit: 20, q: "", category: "", action: "", status: "", identity_scope: "actor", kind: "", agency_context_source: "", resource_kind: "bus-models" };
@@ -40,8 +42,13 @@ export const initializeDashboard = root => {
     agencyLabel.textContent = state.agency?.name || key("all_agencies");
     clearAgency.hidden = !state.agency;
     userContext.hidden = !state.user;
-    userLabel.textContent = state.user ? `${state.user.name} · ${state.user.id}` : "";
-    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.monitorTab === state.tab));
+    userLabel.textContent = state.user?.name || "";
+    userLabel.title = state.user?.id || "";
+    for (const tab of tabs) {
+      const selected = tab.dataset.monitorTab === state.tab;
+      tab.classList.toggle("is-active", selected);
+      if (selected) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
+    }
   };
   const resetPages = () => Object.values(state.lists).forEach(list => { list.skip = 0; });
   const selectUser = (id, name, tab) => { state.user = { id, name: name || id }; resetPages(); open(tab); };
@@ -85,13 +92,13 @@ export const initializeDashboard = root => {
     ]) {
       const card = element("section", null, "monitor-metric");
       card.dataset.metric = label;
-      card.append(element("h3", key(label)), element("strong", `${label === "security" ? "≥ " : ""}${number(value)}`), element("p", key(hint)));
+      card.title = key(hint);
+      card.append(element("h3", key(label)), element("strong", `${label === "security" ? "≥ " : ""}${number(value)}`));
       cards.append(card);
     }
     output.append(element("p", `${key("selected_window")}: ${displayTime(payload.from)} → ${displayTime(payload.to)}`), cards);
     const statusRows = ["pending", "running", "completed", "failed", "other"].map(status => [vocabulary(status), number(payload.prediction_runs[status]), number(payload.optimization_runs[status])]);
     output.append(table(key("run_statuses"), ["status", "predictions", "optimizations"], statusRows));
-    output.append(element("p", key("attribution"), "monitor-explanation"));
     output.append(table(key("distribution"), ["agency", "current_users", "active", "logins", "submissions", "predictions", "optimizations"],
       payload.agency_distribution.map(row => [agencyContextLabel(row.agency_scope, row.agency_name, t), number(row.current_users), number(row.active_users_last_15_minutes),
         number(row.login_successes), number(row.simulation_submissions), number(row.prediction_runs), number(row.optimization_runs)])));
@@ -109,16 +116,18 @@ export const initializeDashboard = root => {
       agency.name, agency.timezone, number(agency.current_user_count), button(key("use_agency"), () => { state.agency = agency; resetPages(); open("overview"); }),
     ])));
     else if (state.tab === "sessions") output.append(table(key("sessions"), ["identity", "agency_login", "role_login", "login_time", "last_seen", "expires", "ended", "status", "reason"],
-      payload.items.map(row => [button(row.user_id, () => selectUser(row.user_id, row.user_id, "events")), agencyContextLabel(row.agency_scope_at_login, row.agency_name_at_login, t), row.role_at_login ? t(`session.role.${row.role_at_login}`) : key("not_recorded"), displayTime(row.created_at),
-        displayTime(row.last_seen_at), displayTime(row.expires_at), row.ended_at ? displayTime(row.ended_at) : key("not_ended"), vocabulary(row.status), vocabulary(row.end_reason)])));
+      payload.items.map(row => [stacked(button(identityName(row.user_full_name, row.user_email), () => selectUser(row.user_id, identityName(row.user_full_name, row.user_email), "events")), row.user_full_name && row.user_email, row.user_id), agencyContextLabel(row.agency_scope_at_login, row.agency_name_at_login, t), row.role_at_login ? t(`session.role.${row.role_at_login}`) : key("not_recorded"), displayTime(row.created_at),
+        displayTime(row.last_seen_at), displayTime(row.expires_at), row.ended_at ? displayTime(row.ended_at) : key("not_ended"), statusBadge(row.status), vocabulary(row.end_reason)])));
     else if (["runs", "analyses", "resources"].includes(state.tab)) output.append(table(key(state.tab), ["name", "kind", "owner", "agency_work", "agency_context_source", "created", "status", "duration", "result_state", "consult"], payload.items.map(row => [
-      row.name || row.id, vocabulary(row.kind), row.owner_user_id || key("unknown"), row.agency_name || key("unknown_agency"), vocabulary(row.agency_context_source),
-      displayTime(row.created_at), vocabulary(row.status), row.duration_seconds == null ? key("not_recorded") : `${row.duration_seconds} s`,
+      stacked(row.name || vocabulary(row.kind), row.name ? null : displayTime(row.created_at), row.id), vocabulary(row.kind), person(row.owner_user_id, row.owner_full_name, row.owner_email), row.agency_name || key("unknown_agency"), vocabulary(row.agency_context_source),
+      displayTime(row.created_at), statusBadge(row.status), row.duration_seconds == null ? key("not_recorded") : `${row.duration_seconds} s`,
       key(state.tab === "resources" ? "not_applicable" : row.result_available ? "saved_result" : "no_saved_result"), button(key("detail"), () => inspect({ kind: row.kind, id: row.id })),
     ])));
-    else output.append(table(key("events"), ["occurred", "action", "category", "actor", "owner", "agency_actor", "agency_work", "resource", "outcome", "consult"], payload.items.map(row => [
-      displayTime(row.occurred_at), vocabulary(row.action), vocabulary(row.category), row.actor_user_id || key("anonymous"), row.owner_user_id || "—",
-      agencyContextLabel(row.actor_agency_scope, row.actor_agency_name, t), row.resource_agency_name || key("unknown_agency"), [row.resource_type, row.resource_id].filter(Boolean).join(" · ") || "—", vocabulary(row.outcome),
+    else output.append(table(key("events"), ["occurred", "action", "actor", "owner", "agency_work", "resource", "outcome", "consult"], payload.items.map(row => [
+      displayTime(row.occurred_at), stacked(vocabulary(row.action), vocabulary(row.category)),
+      stacked(person(row.actor_user_id, row.actor_full_name, row.actor_email, key(row.actor_kind === "system" ? "system_actor" : "anonymous")), agencyContextLabel(row.actor_agency_scope, row.actor_agency_name, t)),
+      person(row.owner_user_id, row.owner_full_name, row.owner_email, "—"), row.resource_agency_name || key("unknown_agency"),
+      stacked(resourceLabel(row), row.resource_name ? vocabulary(row.resource_type) : null, row.resource_id), statusBadge(row.outcome),
       button(key("detail"), () => inspect({ kind: "events", id: row.id })),
     ])));
     state.pager?.update(payload);
@@ -146,7 +155,7 @@ export const initializeDashboard = root => {
     state.request = request; state.payload = null; state.error = null;
     const valid = () => current() && generation === state.generation;
     panel.setAttribute("aria-busy", "true");
-    output.replaceChildren(element("p", key("loading"), "monitor-loading")); coverage.replaceChildren();
+    output.replaceChildren(loadingPopup()); coverage.replaceChildren();
     state.pager?.setVisible(false);
     try {
       const path = state.tab === "resources" ? `resources/${listState().resource_kind}` : state.tab;
@@ -178,8 +187,12 @@ export const initializeDashboard = root => {
     state.request?.abort(); ++state.generation;
     state.pager?.destroy(); state.pager = null; state.payload = null;
     state.tab = tab; listForm = null; panel.replaceChildren(); contextLabels();
+    document.dispatchEvent(new CustomEvent("supervision:view-changed", { detail: { view: tab } }));
     panel.append(element("h2", key(tab)));
-    panel.append(element("p", key(`${tab}_hint`), "monitor-explanation"));
+    const help = element("details", null, "monitor-view-help");
+    const helpTitle = element("summary", key("view_help")); helpTitle.dataset.monitor = "view-help-title";
+    help.append(helpTitle, element("p", key(`${tab}_hint`), "monitor-explanation"));
+    panel.append(help);
     if (tab !== "overview") {
       listForm = element("form", null, "monitor-list-filters");
       listForm.dataset.monitor = "list-filters";
@@ -214,7 +227,6 @@ export const initializeDashboard = root => {
     }
     panel.append(coverage); void load();
   };
-  for (const tab of tabs) listen(tab, "click", () => open(tab.dataset.monitorTab));
   listen(common, "submit", event => {
     event.preventDefault();
     try {
@@ -239,6 +251,7 @@ export const initializeDashboard = root => {
     const draft = listForm ? Object.fromEntries(new FormData(listForm)) : null;
     contextLabels();
     panel.querySelector("h2").textContent = key(state.tab);
+    panel.querySelector('[data-monitor="view-help-title"]').textContent = key("view_help");
     panel.querySelector(".monitor-explanation").textContent = key(`${state.tab}_hint`);
     if (listForm && state.tab !== "overview") {
       for (const label of listForm.querySelectorAll("label")) {
@@ -251,7 +264,7 @@ export const initializeDashboard = root => {
     if (state.pager) installPager();
     if (state.payload) renderPayload();
     else if (state.error) fail(state.error);
-    else if (panel.getAttribute("aria-busy") === "true") output.replaceChildren(element("p", key("loading")));
+    else if (panel.getAttribute("aria-busy") === "true") output.replaceChildren(loadingPopup());
   });
   open(state.tab);
   previous = null;

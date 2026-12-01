@@ -1,5 +1,6 @@
 import { monitoringTranslations } from './monitoring.js';
 const rows = {
+ 'inspect.resource_unavailable': ['Resource deleted or unavailable', 'Risorsa eliminata o non disponibile', 'Ressource supprimée ou indisponible', 'Ressource gelöscht oder nicht verfügbar'],
  'monitor.runs': ['Simulations', 'Simulazioni', 'Simulations', 'Simulationen'],
  'monitor.analyses': ['Yearly analyses', 'Analisi annuali', 'Analyses annuelles', 'Jahresanalysen'],
  'monitor.resources': ['Supporting resources', 'Risorse di supporto', 'Ressources associées', 'Zugehörige Ressourcen'],

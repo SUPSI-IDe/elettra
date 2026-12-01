@@ -1,3 +1,4 @@
+import { clickSupervisionSection, watchSupervisionNetwork } from './supervision-navigation.js';
 import { supervisionResponse, supervisionUsers, supervisionEvents, supervisionSessions, AGENCY_A, AGENCY_B, userId } from './supervision-fixture.js';
 import { translations } from '../src/i18n/translations.js';
 export function registerDashboardTests(test, expect) {
@@ -7,14 +8,14 @@ export function registerDashboardTests(test, expect) {
   const output = page => page.locator('[data-monitor="output"]');
   const rows = page => output(page).locator('tbody tr');
   const open = async (page, tab) => {
-    await page.locator(`[data-monitor-tab="${tab}"]`).click();
+    await clickSupervisionSection(page, tab);
     await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
   };
   test.beforeEach(async ({ page, context }) => {
     const state = { requests: [], unexpected: [], errors: [], role: 'supervisor', statuses: {}, overrides: {}, gates: {} };
     fixtures.set(page, state);
     context.on('page', tab => tab.on('pageerror', error => state.errors.push(error.message)));
-    page.on('pageerror', error => state.errors.push(error.message));
+    page.on('pageerror', error => state.errors.push(error.message)); watchSupervisionNetwork(page, state.errors);
     await context.addInitScript(() => {
       localStorage.setItem('access_token', 'dashboard-test');
       localStorage.setItem('elettra_lang', 'en');
@@ -48,6 +49,60 @@ export function registerDashboardTests(test, expect) {
     const state = fixtures.get(page);
     expect(state.unexpected).toEqual([]); expect(state.errors).toEqual([]);
     expect(state.requests.every(row => row.authorization === 'Bearer dashboard-test')).toBe(true);
+  });
+  test('loading uses the standard translated popup for initial reads, filters and pagination', async ({ page }, testInfo) => {
+    const state = fixtures.get(page), popup = page.locator('.monitor-loading-popup');
+    let release;
+    state.gates.overview = new Promise(resolve => { release = resolve; });
+    await page.goto('./#supervision');
+    await expect(popup).toBeVisible();
+    await expect(popup).toHaveAttribute('role', 'status');
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'true');
+    for (const lang of ['it', 'fr', 'de', 'en']) {
+      await page.locator('.language-select').selectOption(lang);
+      await expect(popup.locator('h3')).toHaveText(translations[lang]['common.loading_data']);
+      await expect(popup.locator('p')).toHaveText(translations[lang]['common.loading_in_progress']);
+      await expect(output(page).locator(':scope > p')).toHaveCount(0);
+    }
+    expect(state.requests).toHaveLength(1);
+    const bounds = await popup.boundingBox(), viewport = page.viewportSize();
+    expect(bounds.y).toBeGreaterThanOrEqual(0); expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+    await expect(popup.locator('.monitor-loading-popup__spinner')).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('supervision-loading.png'), fullPage: true });
+    release();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    await expect(popup).toHaveCount(0);
+    await open(page, 'users');
+    state.gates.users = new Promise(resolve => { release = resolve; });
+    await page.locator('[data-monitor="list-filters"] button').click();
+    await expect(popup).toBeVisible(); await expect(rows(page)).toHaveCount(0);
+    release(); await expect(rows(page)).toHaveCount(20); await expect(popup).toHaveCount(0);
+    state.gates.users = new Promise(resolve => { release = resolve; });
+    await page.locator('[data-role="pagination-next"]').click();
+    await expect(popup).toBeVisible(); release();
+    await expect(rows(page)).toHaveCount(5); await expect(popup).toHaveCount(0);
+  });
+  test('dashboard loading popup closes on a delayed error and reappears only for the retry', async ({ page }) => {
+    const state = fixtures.get(page), popup = page.locator('.monitor-loading-popup');
+    await state.start(); await open(page, 'users');
+    let release;
+    state.statuses.users = 503;
+    state.gates.users = new Promise(resolve => { release = resolve; });
+    await page.locator('[data-monitor="list-filters"] button').click();
+    await expect(popup).toBeVisible(); await expect(popup).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(0);
+    await page.keyboard.press('Escape'); await expect(popup).toBeVisible();
+    release();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    await expect(output(page).getByRole('alert')).toBeVisible(); await expect(popup).toHaveCount(0);
+    state.statuses.users = 200;
+    state.gates.users = new Promise(resolve => { release = resolve; });
+    await output(page).getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(popup).toBeVisible(); await expect(popup).toHaveCount(1);
+    await expect(output(page).getByRole('alert')).toHaveCount(0);
+    release();
+    await expect(rows(page)).toHaveCount(20); await expect(popup).toHaveCount(0);
+    expect(state.requests.filter(row => row.section === 'users')).toHaveLength(3);
   });
   test('global users, immutable login scope and unknown work have distinct translated labels', async ({ page }) => {
     const state=fixtures.get(page), globalUser={...supervisionUsers()[0],agency_id:null,agency_name:null,agency_scope:'global'};
@@ -156,7 +211,7 @@ export function registerDashboardTests(test, expect) {
   });
   for (const status of [401, 403]) test(`HTTP ${status} removes private consultation data with the correct session behavior`, async ({ page }) => {
     const state = fixtures.get(page); await state.start(); await open(page, 'users'); await expect(rows(page)).toHaveCount(20);
-    state.statuses.events = status; await page.locator('[data-monitor-tab="events"]').click();
+    state.statuses.events = status; await clickSupervisionSection(page, 'events');
     if (status === 401) { await expect(page.locator('.login-page')).toBeVisible(); expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBeNull(); }
     else { await expect(page.locator('[data-monitor="denied"]')).toBeVisible(); await expect(page.locator('.monitor-workspace')).toBeEmpty(); expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('dashboard-test');
       await page.locator('.language-select').selectOption('fr'); await expect(page.locator('[data-monitor="denied"]')).toContainText(translations.fr['monitor.forbidden']); }
@@ -165,14 +220,17 @@ export function registerDashboardTests(test, expect) {
   test('a late response cannot replace a newer filter result or a different page', async ({ page }) => {
     const state = fixtures.get(page); await state.start();
     let release; state.gates.users = new Promise(resolve => { release = resolve; });
-    await page.locator('[data-monitor-tab="users"]').click(); await expect.poll(() => state.requests.filter(row => row.section === 'users').length).toBe(1);
+    await clickSupervisionSection(page, 'users'); await expect.poll(() => state.requests.filter(row => row.section === 'users').length).toBe(1);
+    await expect(page.locator('.monitor-loading-popup')).toBeVisible();
     state.gates.users = null;
     await page.locator('[data-monitor="list-filters"] [name="q"]').fill('Alice'); await page.locator('[data-monitor="list-filters"] button').click(); await expect(rows(page)).toHaveCount(1);
     release(); await expect(rows(page)).toHaveCount(1);
+    await expect(page.locator('.monitor-loading-popup')).toHaveCount(0);
     let finish; state.gates.events = new Promise(resolve => { finish = resolve; });
-    await page.locator('[data-monitor-tab="events"]').click(); await expect.poll(() => state.requests.some(row => row.section === 'events')).toBe(true);
+    await clickSupervisionSection(page, 'events'); await expect.poll(() => state.requests.some(row => row.section === 'events')).toBe(true);
     await page.locator('.footer-about-link').click(); await expect(page).toHaveURL(/#about$/); finish();
     await expect(page.locator('.supervision-page')).toHaveCount(0);
+    await expect(page.locator('.monitor-loading-popup')).toHaveCount(0);
   });
   test('identities and deleted-resource references remain inert text and inspection data is not persisted', async ({ page }) => {
     const state = fixtures.get(page);
@@ -204,6 +262,60 @@ export function registerDashboardTests(test, expect) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }
     await page.screenshot({ path: testInfo.outputPath(`monitor-${lang}.png`), fullPage: true });
+  });
+  test('sidebar sections have one active link, survive refresh and support browser history', async ({ page }) => {
+    const state = fixtures.get(page); await state.start();
+    await open(page, 'users');
+    await expect(page).toHaveURL(/#supervision\?view=users$/);
+    await expect(page.locator('#primary-nav [aria-current="page"]')).toHaveCount(1);
+    await expect(page.locator('[data-monitor-tab="users"]')).toHaveAttribute('aria-current', 'page');
+    if (await page.locator('.nav-toggle').isVisible()) await expect(page.locator('#primary-nav')).not.toBeVisible();
+    await page.reload(); await expect(rows(page)).toHaveCount(20);
+    await expect(panel(page).locator('h2')).toHaveText('Users');
+    await open(page, 'events'); await page.goBack();
+    await expect(panel(page).locator('h2')).toHaveText('Users');
+    await expect(rows(page)).toHaveCount(20);
+    await page.goForward(); await expect(panel(page).locator('h2')).toHaveText('Activity');
+    await expect(rows(page)).toHaveCount(20);
+  });
+  test('readable identities and resources replace UUIDs without losing technical references', async ({ page }, testInfo) => {
+    const state = fixtures.get(page); await state.start(); await open(page, 'events');
+    const row = rows(page).nth(1);
+    await expect(row).toContainText('Alice Alpha'); await expect(row).toContainText('user1@example.invalid');
+    await expect(row).toContainText('User 2'); await expect(row).toContainText('Depot overnight charging');
+    expect(await row.innerText()).not.toContain(userId(1));
+    await expect(row.locator(`[title="${userId(1)}"]`)).toHaveCount(1);
+    await page.locator('.layout-article').evaluate(article => {
+      const table = article.querySelector('[data-monitor="output"]');
+      article.scrollTop += table.getBoundingClientRect().top - article.getBoundingClientRect().top - 16;
+    });
+    await page.screenshot({ path: testInfo.outputPath('activity-readable.png'), fullPage: true });
+    await open(page, 'sessions'); await expect(rows(page).first()).toContainText('Alice Alpha');
+    const form = page.locator('[data-monitor="list-filters"]');
+    const bounds = await form.boundingBox(), apply = await form.getByRole('button').boundingBox();
+    expect(apply.x - bounds.x).toBeLessThan(350);
+  });
+  test('automatic and deleted identities have honest labels while names remain inert text', async ({ page }) => {
+    const state = fixtures.get(page);
+    state.overrides.events = [{ ...supervisionEvents()[1], actor_kind: 'system', actor_user_id: null, actor_full_name: null, actor_email: null,
+      resource_name: '<img src=x onerror="window.monitorXss=true">' }];
+    state.overrides.sessions = [{ ...supervisionSessions()[0], user_full_name: null, user_email: null }];
+    await state.start(); await open(page, 'events');
+    await expect(rows(page)).toContainText('Automatic process'); await expect(rows(page)).toContainText('User 2');
+    await expect(rows(page)).toContainText('<img'); await expect(rows(page).locator('img,script')).toHaveCount(0);
+    expect(await page.evaluate(() => window.monitorXss)).toBeUndefined();
+    await open(page, 'sessions'); await expect(rows(page)).toContainText('User unavailable');
+    expect(await rows(page).innerText()).not.toContain(userId(1));
+  });
+  test('secondary explanations are collapsed while partial history remains signalled', async ({ page }) => {
+    const state=fixtures.get(page);await state.start();
+    await expect(page.locator('.monitor-view-help')).not.toHaveAttribute('open');
+    await expect(page.locator('.monitor-view-help p')).not.toBeVisible();
+    await expect(page.locator('.monitor-metric p')).toHaveCount(0);
+    await expect(page.locator('.monitor-coverage > p')).toHaveCount(0);
+    await expect(page.locator('.monitor-coverage summary')).toContainText(translations.en['monitor.partial']);
+    await page.locator('.monitor-coverage summary').click();
+    await expect(page.locator('.monitor-coverage .monitor-warning')).toBeVisible();
   });
   test('ordinary accounts do not request supervision data', async ({ page }) => {
     const state = fixtures.get(page); state.role = 'analyst'; await page.goto('./#supervision');

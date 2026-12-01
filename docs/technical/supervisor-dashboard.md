@@ -19,7 +19,8 @@ simulation/resource details and user/event detail inspection are provided by
 - Sessions show login-time agency, login/expiry/last-seen times, current validity
   and recorded revocation. Valid session counts are not online-user counts.
 - Activity distinguishes actor from owner/target, and actor agency from resource
-  agency. UUID references remain visible even when a resource has disappeared.
+  agency. Current names/email replace UUIDs in the lists; technical identifiers
+  remain in tooltips and inspection details, including deleted resources.
   Identities absent from the user directory are not reconstructed from events.
 - Agencies provide server-side search and pagination for selecting a filter,
   including agencies beyond the first 100 records. Selection does not require
@@ -91,3 +92,35 @@ part of the later integration step; these results do not claim deployment valida
 The [global supervisor follow-up](global-supervisor.md) adds explicit global and
 unknown context labels, immutable login-role display and the preserved-agency
 source/filter without changing agency inspection filter semantics.
+
+## Navigation and display labels
+
+The supervisor's eight sections use the primary sidebar (the same links appear
+in the mobile menu). Only the current section is highlighted. A section-only
+`#supervision?view=events` bookmark supports refresh, Back/Forward and opening
+links in another tab. Agency/user selections and response payloads remain scoped
+to the in-memory authenticated workspace. The menu never exposes ordinary
+execution pages to a supervisor or supervision sections to ordinary accounts.
+
+Consultation filters keep Apply/Reset beside their fields. Period/time-zone help
+is expandable. Activity groups category under action, actor agency under actor,
+and resource type under the readable resource name. Outcomes have text badges.
+Automatic processes are labelled explicitly; their owner is never substituted
+for the actor. Unavailable/deleted users have a translated fallback rather than
+an unexplained UUID. Current profile/resource names are presentation labels;
+login roles and historical agency snapshots retain their stored meaning.
+
+Secondary explanations and coverage details are collapsed by default. The
+coverage summary still signals partial history; metric hints use tooltips and
+sampled security counts retain the lower-bound sign. Event inspection uses
+server-verified reference availability. Unavailable targets have a clear notice
+and no action button, while their historical event and surviving references
+remain consultable. Legacy deletion events also suppress their deleted primary
+target. Direct/stale work links that return 404 show an unavailable-resource
+message without implying that simulation data was removed by audit retention.
+
+All supervisor sections and saved-detail views use the same centered loading
+popup and spinner as simulation results, with the shared translated loading
+messages. Filters and navigation remain usable during requests. Completion,
+errors, superseding requests and navigation remove the pending popup with the
+rest of the view; changing language does not issue another request.

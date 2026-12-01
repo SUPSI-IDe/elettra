@@ -26,7 +26,11 @@ export const savedList = (section, params) => {
 export const savedDetail = (kind, id = workId(1)) => {
   if (kind === 'users') return { ...supervisionUsers()[0], id, schema_version: 1, read_only: true, links: { events: 'https://external.invalid/forbidden' }, meta: supervisionMeta() };
   if (kind === 'events') return { ...supervisionEvents()[1], id, resource_type: 'optimization_run', resource_id: workId(1), schema_version: 1, read_only: true,
-    metadata: { run_count: 1, runs: [{ type: 'prediction_run', id: workId(2) }] }, meta: supervisionMeta() };
+    references: [
+      {kind:'optimization', id:workId(1), available:true, detail_url:`/api/v1/supervision/runs/optimization/${workId(1)}`},
+      {kind:'prediction', id:workId(2), available:true, detail_url:`/api/v1/supervision/runs/prediction/${workId(2)}`},
+      ...[userId(1),userId(2)].map(id=>({kind:'users',id,available:true,detail_url:`/api/v1/supervision/users/${id}`})),
+    ], metadata: { run_count: 1, runs: [{ type: 'prediction_run', id: workId(2) }] }, meta: supervisionMeta() };
   const isWork = ['prediction', 'optimization', 'analysis'].includes(kind);
   return { ...savedSummary(kind), id, schema_version: 1, read_only: true,
     inputs: { name: 'Saved scenario', temperature_celsius: -12.5, occupancy_percent: 80, discount_rate: 0.03, zero_saved: 0, missing_saved: null,

@@ -1,3 +1,4 @@
+import { clickSupervisionSection, watchSupervisionNetwork } from './supervision-navigation.js';
 import { supervisionResponse, userId } from './supervision-fixture.js';
 import { savedList, savedDetail, workId } from './inspection-fixture.js';
 import { translations } from '../src/i18n/translations.js';
@@ -7,11 +8,11 @@ const pattern = new RegExp(`^(?:runs/(prediction|optimization)|resources/(${reso
 export function registerInspectionTests(test, expect) {
  test.use({ timezoneId: 'Europe/Rome' });
  const states = new WeakMap(), content = page => page.locator('[data-inspect="content"]'), rows = page => page.locator('[data-monitor="output"] tbody tr');
- const tab = async (page, name) => { await page.locator(`[data-monitor-tab="${name}"]`).click(); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false'); };
+ const tab = async (page, name) => { await clickSupervisionSection(page, name); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false'); };
  const loaded = async page => { await expect(content(page)).toHaveAttribute('aria-busy', 'false'); };
  test.beforeEach(async ({ page, context }) => {
   const state = { role: 'supervisor', token: 'inspection-test', requests: [], unexpected: [], errors: [], status: {}, gates: {}, transform: null };
-  states.set(page, state); page.on('pageerror', error => state.errors.push(error.message));
+  states.set(page, state); page.on('pageerror', error => state.errors.push(error.message)); watchSupervisionNetwork(page, state.errors);
   await context.addInitScript(() => {
    if (!localStorage.getItem('inspection-seeded')) { localStorage.setItem('access_token', 'inspection-test'); localStorage.setItem('inspection-seeded', 'true'); localStorage.setItem('elettra_lang', 'en'); }
    localStorage.setItem('elettra.usageNotice.dismissed.v1', 'true');
@@ -45,6 +46,56 @@ export function registerInspectionTests(test, expect) {
   const state = states.get(page); expect(state.unexpected).toEqual([]); expect(state.errors).toEqual([]);
   expect(state.requests.every(row => row.authorization === row.expectedAuthorization)).toBe(true);
   expect(state.requests.every(row => row.origin === new URL(page.url()).origin)).toBe(true);
+ });
+ test('all supervisor sections and saved details share the translated loading popup', async ({ page }, testInfo) => {
+  const state = states.get(page), popup = page.locator('.monitor-loading-popup');
+  await state.start();
+  for (const section of ['users', 'sessions', 'events', 'runs', 'analyses', 'resources', 'agencies', 'overview']) {
+   const path = section === 'resources' ? 'resources/bus-models' : section;
+   let release; state.gates[path] = new Promise(resolve => { release = resolve; });
+   await clickSupervisionSection(page, section);
+   await expect(popup).toBeVisible(); await expect(popup.locator('h3')).toHaveText(translations.en['common.loading_data']);
+   await expect(page.locator('[data-monitor="output"] > p')).toHaveCount(0);
+   release(); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false');
+   await expect(popup).toHaveCount(0);
+  }
+  let release; const path = `runs/optimization/${workId(1)}`;
+  state.gates[path] = new Promise(resolve => { release = resolve; });
+  await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`);
+  await expect(popup).toBeVisible(); await expect(content(page)).toHaveAttribute('aria-busy', 'true');
+  const reads = state.requests.length;
+  for (const lang of ['it', 'fr', 'de', 'en']) {
+   await page.locator('.language-select').selectOption(lang);
+   await expect(popup.locator('h3')).toHaveText(translations[lang]['common.loading_data']);
+   await expect(popup.locator('p')).toHaveText(translations[lang]['common.loading_in_progress']);
+  }
+  expect(state.requests).toHaveLength(reads);
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  const bounds = await popup.boundingBox(); expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await page.screenshot({ path: testInfo.outputPath('inspection-loading-mobile.png'), fullPage: true });
+  release(); await loaded(page); await expect(content(page)).toContainText('123.456789'); await expect(popup).toHaveCount(0);
+ });
+ test('detail loading popup handles delayed errors and retries with reduced motion', async ({ page }) => {
+  const state = states.get(page), popup = page.locator('.monitor-loading-popup'), path = `runs/optimization/${workId(1)}`;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let release; state.status[path] = 503;
+  state.gates[path] = new Promise(resolve => { release = resolve; });
+  await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`);
+  await expect(popup).toBeVisible(); await expect(popup).toHaveCount(1);
+  await expect(popup.locator('.monitor-loading-popup__spinner')).toHaveCSS('animation-name', 'none');
+  await expect(popup.locator('p')).toHaveText(translations.en['common.loading_in_progress']);
+  release(); await loaded(page);
+  await expect(content(page).getByRole('alert')).toBeVisible(); await expect(popup).toHaveCount(0);
+  state.status[path] = 200;
+  state.gates[path] = new Promise(resolve => { release = resolve; });
+  await content(page).getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(popup).toBeVisible(); await expect(popup).toHaveCount(1);
+  await expect(content(page).getByRole('alert')).toHaveCount(0);
+  await expect(popup.locator('.monitor-loading-popup__spinner')).toHaveCSS('animation-name', 'none');
+  release(); await loaded(page);
+  await expect(content(page)).toContainText('123.456789'); await expect(popup).toHaveCount(0);
+  expect(state.requests).toHaveLength(2);
  });
  test('preserved agency provenance is translated, filterable and read without modifying saved work', async ({ page }) => {
   const state=states.get(page), provenance={owner_user_id:userId(1),agency_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',agency_name:'Historical Alpha',operation_id:workId(98),captured_at:'2026-11-28T12:00:00Z',basis:'owner_affiliation_before_global_scope'};
@@ -99,7 +150,7 @@ export function registerInspectionTests(test, expect) {
   const replace = token => { const old = localStorage.getItem('access_token'); localStorage.setItem('access_token', token); window.dispatchEvent(new StorageEvent('storage', { key: 'access_token', oldValue: old, newValue: token, storageArea: localStorage })); };
   await page.evaluate(replace, state.token); await expect(page.locator('.home-page')).toBeVisible();
   state.role = 'supervisor'; state.token = 'new-supervisor-test'; await page.evaluate(replace, state.token);
-  await expect(page.locator('[data-metric="active"]')).toBeVisible(); await expect(page.locator('[data-monitor-tab="overview"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-metric="active"]')).toBeVisible(); await expect(page.locator('[data-monitor-tab="overview"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.supervision-detail-page')).toHaveCount(0);
  });
  test('bookmarks refresh and same-page references read exactly once per navigation', async ({ page }) => {
@@ -150,17 +201,41 @@ export function registerInspectionTests(test, expect) {
   await content(page).getByRole('button', { name: 'Activity as actor', exact: true }).click(); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false');
   expect(state.requests.at(-1).params.actor_user_id).toBe(userId(1)); expect(state.requests.at(-1).params.user_id).toBeUndefined();
   await rows(page).first().getByRole('button', { name: 'Details', exact: true }).click(); await loaded(page); await expect(content(page)).toContainText('Recorded event metadata');
-  await content(page).getByRole('button', { name: `Details · Prediction · ${workId(2)}`, exact: true }).click(); await loaded(page); await expect(page).toHaveURL(/kind=prediction/);
+  await content(page).getByRole('button', { name: 'Details · Prediction', exact: true }).click(); await loaded(page); await expect(page).toHaveURL(/kind=prediction/);
   await state.detail('users', userId(1)); await content(page).getByRole('button', { name: 'Activity as owner / target', exact: true }).click();
   await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false'); expect(state.requests.at(-1).params.user_id).toBe(userId(1));
  });
+ test('deleted event targets stay in history without offering a broken detail link', async ({ page }) => {
+  const state=states.get(page);
+  state.transform=(path,data)=>{if(path.startsWith('events/')) {data.action='work.deleted';data.outcome='succeeded';data.resource_name=null;
+    data.references=data.references.map(ref=>ref.kind==='optimization'?{...ref,available:false,detail_url:null}:ref);}};
+  await state.detail('events',workId(90));
+  const refs=page.locator('.inspection-event-references');
+  for(const lang of ['en','it','fr','de']) {
+    await page.locator('.language-select').selectOption(lang);
+    await expect(refs).toContainText(translations[lang]['inspect.resource_unavailable']);
+    await expect(refs.locator(`[title="${workId(1)}"] button`)).toHaveCount(0);
+  }
+  expect(state.requests).toHaveLength(1);
+  await expect(refs.locator(`[title="${userId(1)}"] button`)).toBeVisible();
+  await refs.locator(`[title="${userId(1)}"] button`).click();await loaded(page);
+  expect(state.requests.at(-1).path).toBe(`users/${userId(1)}`);
+ });
+ test('legacy deletion events and malformed reference URLs cannot offer the deleted target', async ({ page }) => {
+  const state=states.get(page);state.transform=(path,data)=>{if(path.startsWith('events/')){data.action='work.deleted';data.outcome='succeeded';delete data.references;}};
+  await state.detail('events',workId(90));
+  await expect(page.locator('.inspection-event-references .inspection-missing-reference')).toContainText('Resource deleted or unavailable');
+  await expect(page.locator(`.inspection-event-references [title="${workId(1)}"] button`)).toHaveCount(0);
+  expect(state.requests).toHaveLength(1);
+ });
  for (const status of [404, 503, 403, 401]) test(`HTTP ${status} withholds data with the correct session/retry behavior`, async ({ page }) => {
   const state = states.get(page), path = `runs/optimization/${workId(1)}`; state.status[path] = status; await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`);
-  if (status === 401) { await expect(page.locator('.login-page')).toBeVisible(); expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBeNull(); return; }
+  if (status === 401) { await expect(page.locator('.login-page')).toBeVisible(); await expect(page.locator('.monitor-loading-popup')).toHaveCount(0); expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBeNull(); return; }
   await loaded(page); await expect(content(page).getByRole('alert')).toBeVisible(); expect(await content(page).innerText()).not.toContain('PRIVATE-ERROR-CANARY');
+  await expect(page.locator('.monitor-loading-popup')).toHaveCount(0);
   if (status === 503) { state.status[path] = 200; await content(page).getByRole('button', { name: 'Retry', exact: true }).click(); await expect(content(page)).toContainText('123.456789'); }
   if (status === 403) expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('inspection-test');
-  if (status === 404) await expect(content(page).getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  if (status === 404) { await expect(content(page).getByRole('button', { name: 'Retry' })).toHaveCount(0); await expect(content(page)).toContainText('Resource deleted or unavailable'); }
  });
  test('invalid links and ordinary accounts do not request inspection details', async ({ page }) => {
   const state = states.get(page); await page.goto('./#supervision-detail?kind=unknown&id=bad'); await loaded(page);
@@ -171,7 +246,9 @@ export function registerInspectionTests(test, expect) {
  test('leaving a pending detail cancels it without caches or late private rendering', async ({ page }) => {
   const state = states.get(page); let release; const path = `runs/optimization/${workId(1)}`; state.gates[path] = new Promise(resolve => { release = resolve; });
   await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`); await expect.poll(() => state.requests.length).toBe(1);
+  await expect(page.locator('.monitor-loading-popup')).toBeVisible();
   await page.locator('.footer-about-link').click(); await expect(page).toHaveURL(/#about$/); release(); await expect(page.locator('.supervision-detail-page')).toHaveCount(0);
+  await expect(page.locator('.monitor-loading-popup')).toHaveCount(0);
   const cached = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, history: history.state }));
   expect(cached).not.toContain('Saved scenario'); expect(cached).not.toContain('123.456789');
  });

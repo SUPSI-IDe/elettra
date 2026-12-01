@@ -726,6 +726,14 @@ nav .nav-links li {
   margin: 0;
 }
 
+nav .supervision-nav > h2 {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-sidebar-text);
+  font-size: var(--font-size-xl);
+}
+nav .supervision-nav > ul { list-style: none; margin: 0; padding: 0; }
+
 nav .nav-links .nav-section-title {
   padding: var(--space-md) var(--space-md) var(--space-2xs);
   color: var(--color-sidebar-text);

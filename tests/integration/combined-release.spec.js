@@ -1,3 +1,4 @@
+import { clickSupervisionSection } from '../../test-support/supervision-navigation.js';
 import { test, expect } from '@playwright/test';
 import { assertOwnedStack, loadManifest, sql } from '../../test-support/live-integration.js';
 import { captchaTestToken, mockTurnstile } from '../../test-support/turnstile-fixture.js';
@@ -18,7 +19,7 @@ async function browserSession(context, token) {
   await context.addInitScript(token => localStorage.setItem('access_token', token), token);
 }
 async function tab(page, name) {
-  await page.locator(`[data-monitor-tab="${name}"]`).click();
+  await clickSupervisionSection(page, name);
   await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
 }
 function detailCount() { return +sql(data, "SELECT count(*) FROM audit_events WHERE action='supervision.detail_viewed'"); }

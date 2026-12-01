@@ -28,7 +28,19 @@
         <li data-workspace="ordinary"><a data-partial="simulation-runs" data-i18n="nav.my_simulations">Feasibility evaluation</a></li>
         <li data-workspace="ordinary"><a data-partial="yearly-analysis-runs" data-i18n="nav.yearly_analyses">Yearly analyses</a></li>
         <li data-workspace="ordinary"><a data-partial="analysis-comparison" data-i18n="nav.analysis_comparison">Analysis comparison</a></li>
-        <li data-workspace="supervision" hidden><a href="#supervision" data-partial="supervision" data-i18n="supervision.title">Supervision</a></li>
+        <li data-workspace="supervision" hidden class="supervision-nav">
+          <h2 data-i18n="supervision.title">Supervision</h2>
+          <ul>
+            <li><a href="#supervision" data-partial="supervision" data-monitor-tab="overview" data-i18n="monitor.overview">Overview</a></li>
+            <li><a href="#supervision?view=users" data-partial="supervision" data-monitor-tab="users" data-i18n="monitor.users">Users</a></li>
+            <li><a href="#supervision?view=sessions" data-partial="supervision" data-monitor-tab="sessions" data-i18n="monitor.sessions">Sessions</a></li>
+            <li><a href="#supervision?view=events" data-partial="supervision" data-monitor-tab="events" data-i18n="monitor.events">Activity</a></li>
+            <li><a href="#supervision?view=agencies" data-partial="supervision" data-monitor-tab="agencies" data-i18n="monitor.agencies">Agencies</a></li>
+            <li><a href="#supervision?view=runs" data-partial="supervision" data-monitor-tab="runs" data-i18n="monitor.runs">Simulations</a></li>
+            <li><a href="#supervision?view=analyses" data-partial="supervision" data-monitor-tab="analyses" data-i18n="monitor.analyses">Yearly analyses</a></li>
+            <li><a href="#supervision?view=resources" data-partial="supervision" data-monitor-tab="resources" data-i18n="monitor.resources">Supporting resources</a></li>
+          </ul>
+        </li>
       </ul>
       <div class="nav-guide">
         <a

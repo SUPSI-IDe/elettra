@@ -78,7 +78,8 @@ export const fetchSupervision = (section, filters = {}, options = {}) =>
 export const fetchSupervisionDetail = (target, options = {}) => request(inspectionPath(target), "", payload => {
   if (payload?.schema_version !== 1 || payload.read_only !== true || typeof payload.id !== "string" || payload.id.toLowerCase() !== target.id.toLowerCase() || !validSupervisionMeta(payload.meta)) return false;
   if (target.kind === "users") return typeof payload.email === "string" && typeof payload.full_name === "string";
-  if (target.kind === "events") return typeof payload.action === "string" && instant(payload.occurred_at) && payload.metadata && typeof payload.metadata === "object";
+  if (target.kind === "events") return typeof payload.action === "string" && instant(payload.occurred_at) && payload.metadata && typeof payload.metadata === "object" &&
+    (payload.references === undefined || Array.isArray(payload.references));
   return WORK_KINDS.includes(target.kind) && payload.kind === target.kind && payload.inputs && typeof payload.inputs === "object" && !Array.isArray(payload.inputs) &&
     ["available", "not_computed", "unavailable", "not_applicable"].includes(payload.availability) && Array.isArray(payload.references) &&
     (payload.results === null || typeof payload.results === "object" && !Array.isArray(payload.results)) &&

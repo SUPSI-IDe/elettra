@@ -1,19 +1,11 @@
 import "./supervision-entry.css";
-import { getSessionUser, loadSessionUserInfo, logoutSession } from "../../api/session.js";
+import { loadSessionUserInfo, logoutSession } from "../../api/session.js";
 import { defaultWorkspace } from "../../utils/route-access.js";
 import { triggerPartialLoad } from "../../events.js";
 import { t } from "../../i18n/index.js";
 import { initializeDashboard } from "./dashboard.js";
 
-export const initializeSupervisionEntry = root => {
-  const name = root.querySelector('[data-role="supervisor-name"]');
-  if (name) name.textContent = getSessionUser()?.full_name || getSessionUser()?.email || "";
-  const button = root.querySelector('[data-action="supervisor-settings"]');
-  const open = () => triggerPartialLoad("settings");
-  button?.addEventListener("click", open);
-  const cleanup = initializeDashboard(root);
-  return () => { cleanup(); button?.removeEventListener("click", open); };
-};
+export const initializeSupervisionEntry = (root, options = {}) => initializeDashboard(root, options);
 
 export const initializeSessionUnavailable = root => {
   const retry = root.querySelector('[data-action="retry-session"]');

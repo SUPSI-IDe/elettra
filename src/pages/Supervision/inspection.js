@@ -7,7 +7,7 @@ import { triggerPartialLoad } from '../../events.js';
 import { I18N_CHANGE_EVENT, t } from '../../i18n/index.js';
 import { inspectionPath, inspectionReference, inspectionEventTarget } from '../../utils/inspection-target.js';
 import { clearWorkspace, rememberWorkspace, restoreWorkspace } from './workspace-state.js';
-import { element, button, displayTime, vocabulary, renderCoverage } from './read-view.js';
+import { element, loadingPopup, button, displayTime, vocabulary, renderCoverage, identityName, resourceLabel } from './read-view.js';
 import { savedValue } from './saved-value.js';
 
 const tr = name => t(`inspect.${name}`);
@@ -43,7 +43,6 @@ export const initializeInspection = (root, options = {}) => {
     output.replaceChildren();
     output.append(element('h2', payload.name || payload.full_name || vocabulary(payload.action || target.kind)));
     output.append(element('p', `${tr('id')}: ${payload.id}`, 'inspection-identifier'));
-    output.append(element('p', t('inspect.timezone', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }), 'monitor-explanation'));
     if (target.kind === 'users') {
       output.append(describe([['user', payload.full_name], ['email', payload.email], ['role', t(`session.role.${payload.role}`)], ['agency', agencyContextLabel(payload.agency_scope, payload.agency_name, t)],
         ['created', displayTime(payload.created_at)], ['last_login', displayTime(payload.last_successful_login_at)], ['last_seen', displayTime(payload.last_seen_at)], ['sessions', payload.valid_session_count]]));
@@ -53,19 +52,31 @@ export const initializeInspection = (root, options = {}) => {
       output.append(controls);
     } else if (target.kind === 'events') {
       output.append(describe([['action', vocabulary(payload.action)], ['occurred', displayTime(payload.occurred_at)], ['recorded', displayTime(payload.recorded_at)],
-        ['actor', payload.actor_user_id || tr('anonymous')], ['actor_agency', agencyContextLabel(payload.actor_agency_scope, payload.actor_agency_name, t)], ['owner', payload.owner_user_id], ['agency', payload.resource_agency_name],
-        ['resource', [payload.resource_type, payload.resource_id].filter(Boolean).join(' · ')], ['outcome', vocabulary(payload.outcome)], ['reason', payload.reason_code], ['operation', payload.operation_id]]));
-      const candidates = [inspectionEventTarget(payload.resource_type, payload.resource_id),
+        ['actor', payload.actor_user_id ? `${identityName(payload.actor_full_name, payload.actor_email)} · ${payload.actor_user_id}` : vocabulary(payload.actor_kind === 'system' ? 'system_actor' : 'anonymous')], ['actor_agency', agencyContextLabel(payload.actor_agency_scope, payload.actor_agency_name, t)], ['owner', payload.owner_user_id ? `${identityName(payload.owner_full_name, payload.owner_email)} · ${payload.owner_user_id}` : null], ['agency', payload.resource_agency_name],
+        ['resource', `${resourceLabel(payload)}${payload.resource_id ? ` · ${payload.resource_id}` : ''}`], ['outcome', vocabulary(payload.outcome)], ['reason', payload.reason_code], ['operation', payload.operation_id]]));
+      const primary = inspectionEventTarget(payload.resource_type, payload.resource_id);
+      const candidates = [primary,
         ...[payload.actor_user_id, payload.owner_user_id].map(id => inspectionEventTarget('user', id)),
-        ...(Array.isArray(payload.metadata?.runs) ? payload.metadata.runs.map(row => inspectionEventTarget(row.type, row.id)) : [])].filter(Boolean);
-      const seen = new Set(), refs = element('div', null, 'monitor-row-actions');
-      for (const ref of candidates) {
-        const identity = inspectionPath(ref); if (seen.has(identity)) continue; seen.add(identity);
-        refs.append(button(`${tr('open')} · ${vocabulary(ref.kind)} · ${ref.id}`, () => openReference(ref)));
+        ...(Array.isArray(payload.metadata?.runs) ? payload.metadata.runs.filter(row => row && typeof row === 'object').map(row => inspectionEventTarget(row.type, row.id)) : [])].filter(Boolean);
+      const verified = Array.isArray(payload.references) ? payload.references : null;
+      const entries = verified ?? candidates.map(ref => ({ ...ref, available: !(payload.action === 'work.deleted' && payload.outcome === 'succeeded' && primary?.kind === ref.kind && primary?.id === ref.id) }));
+      const seen = new Set(), refs = element('div', null, 'inspection-event-references');
+      for (const ref of entries.filter(ref => ref && typeof ref === 'object')) {
+        let identity;
+        try { identity = inspectionPath(ref); } catch { continue; }
+        if (seen.has(identity)) continue; seen.add(identity);
+        const resolved = verified ? inspectionReference(ref) : ref.available ? ref : null;
+        const label = ref.kind === 'users' && ref.id === payload.actor_user_id ? identityName(payload.actor_full_name, payload.actor_email) :
+          ref.kind === 'users' && ref.id === payload.owner_user_id ? identityName(payload.owner_full_name, payload.owner_email) :
+          primary?.kind === ref.kind && primary?.id === ref.id ? payload.resource_name || vocabulary(ref.kind) : vocabulary(ref.kind);
+        const row = element('div', null, 'monitor-row-actions'); row.title = ref.id;
+        if (resolved) row.append(button(`${tr('open')} · ${label}`, () => openReference(resolved)));
+        else row.append(element('span', `${label} · ${tr(ref.available ? 'reference_only' : 'resource_unavailable')}`, 'inspection-missing-reference'));
+        refs.append(row);
       }
       output.append(refs, dataSection('metadata', payload.metadata));
     } else {
-      output.append(describe([['kind', vocabulary(payload.kind)], ['owner', payload.owner_user_id], ['agency', payload.agency_name], ['context', vocabulary(payload.agency_context_source)],
+      output.append(describe([['kind', vocabulary(payload.kind)], ['owner', payload.owner_user_id ? `${identityName(payload.owner_full_name, payload.owner_email)} · ${payload.owner_user_id}` : null], ['agency', payload.agency_name], ['context', vocabulary(payload.agency_context_source)],
         ['created', displayTime(payload.created_at)], ['status', vocabulary(payload.status)], ['started', displayTime(payload.started_at)], ['completed', displayTime(payload.completed_at)],
         ['duration', payload.duration_seconds == null ? tr('not_recorded') : `${payload.duration_seconds} s`], ['operation', payload.operation_id]]));
       if (payload.agency_provenance) {
@@ -107,7 +118,7 @@ export const initializeInspection = (root, options = {}) => {
     if (!active()) return;
     output.replaceChildren();
     const status = failure?.status;
-    const label = status === 404 ? 'not_found' : status === 403 ? 'forbidden' : failure?.invalid ? 'invalid_target' : 'load_error';
+    const label = status === 404 ? target.kind === 'events' ? 'not_found' : 'resource_unavailable' : status === 403 ? 'forbidden' : failure?.invalid ? 'invalid_target' : 'load_error';
     const message = element('p', tr(label)); message.setAttribute('role', 'alert'); output.append(message);
     if (status === 403) output.append(button(tr('verify'), () => window.location.reload()));
     else if (status !== 404 && !failure?.invalid) output.append(button(tr('retry'), load));
@@ -116,7 +127,7 @@ export const initializeInspection = (root, options = {}) => {
     if (!active()) return;
     payload = null; failure = null; tree.clear(); request?.abort();
     const current = ++generation, abort = new AbortController(); request = abort;
-    output.setAttribute('aria-busy', 'true'); output.replaceChildren(element('p', tr('loading')));
+    output.setAttribute('aria-busy', 'true'); output.replaceChildren(loadingPopup());
     try {
       try { inspectionPath(target); } catch { throw { invalid: true }; }
       const result = await fetchSupervisionDetail(target, { signal: abort.signal });
@@ -134,7 +145,7 @@ export const initializeInspection = (root, options = {}) => {
     if (options.inspectionNavigation === true) history.back(); else triggerPartialLoad('supervision');
   });
   listen(section.querySelector('[data-inspect="workspace"]'), 'click', () => triggerPartialLoad('supervision'));
-  listen(document, I18N_CHANGE_EVENT, () => { if (active()) { if (payload) render(); else if (failure) errorView(); else output.replaceChildren(element('p', tr('loading'))); } });
+  listen(document, I18N_CHANGE_EVENT, () => { if (active()) { if (payload) render(); else if (failure) errorView(); else output.replaceChildren(loadingPopup()); } });
   void load();
   return () => { controller.abort(); request?.abort(); payload = null; tree.clear(); };
 };

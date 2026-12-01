@@ -31,7 +31,7 @@ export const supervisionAgencies = () => Array.from({ length: 125 }, (_, n) => (
   name: n === 0 ? 'Agency Alpha' : n === 124 ? 'Agency Beta' : `Agency ${n + 1}`, timezone: 'Europe/Rome', current_user_count: 1, current_work_counts: { prediction: 3 },
 }));
 export const supervisionSessions = () => Array.from({ length: 25 }, (_, n) => ({
-  id: `33333333-3333-4333-8333-${String(n + 1).padStart(12, '0')}`, user_id: userId(n % 2 + 1), agency_id_at_login: AGENCY_B, agency_name_at_login: 'Agency Beta at login',
+  id: `33333333-3333-4333-8333-${String(n + 1).padStart(12, '0')}`, user_id: userId(n % 2 + 1), user_full_name: n % 2 === 0 ? 'Alice Alpha' : 'User 2', user_email: `user${n % 2 + 1}@example.invalid`, agency_id_at_login: AGENCY_B, agency_name_at_login: 'Agency Beta at login',
   created_at: '2026-11-28T11:00:00Z', expires_at: '2026-12-01T11:00:00Z', last_seen_at: now,
   status: n % 3 === 0 ? 'valid' : n % 3 === 1 ? 'revoked' : 'expired', ended_at: n % 3 === 1 ? now : null, end_reason: n % 3 === 1 ? 'logout' : null,
 }));
@@ -39,7 +39,8 @@ export const supervisionEvents = () => Array.from({ length: 25 }, (_, n) => ({
   id: `44444444-4444-4444-8444-${String(n + 1).padStart(12, '0')}`, schema_version: 1, occurred_at: now, recorded_at: now,
   category: n % 3 === 0 ? 'security' : 'activity', action: n % 3 === 0 ? 'auth.login_failed' : 'simulation.submitted', outcome: n % 3 === 0 ? 'failed' : 'succeeded',
   actor_kind: n % 3 === 0 ? 'anonymous' : 'user', actor_user_id: n % 3 === 0 ? null : userId(1), actor_role: n % 3 === 0 ? null : 'analyst', actor_agency_id: AGENCY_A, actor_agency_name: 'Actor agency Alpha',
-  owner_user_id: userId(2), resource_agency_id: AGENCY_B, resource_agency_name: 'Work agency Beta',
+  actor_full_name: n % 3 === 0 ? null : 'Alice Alpha', actor_email: n % 3 === 0 ? null : 'user1@example.invalid',
+  owner_user_id: userId(2), owner_full_name: 'User 2', owner_email: 'user2@example.invalid', resource_name: 'Depot overnight charging', resource_agency_id: AGENCY_B, resource_agency_name: 'Work agency Beta',
   resource_type: 'optimization', resource_id: '55555555-5555-4555-8555-555555555555', session_id: null, request_id: null, operation_id: null, reason_code: null, metadata: {},
 }));
 export function supervisionResponse(section, params = new URLSearchParams(), override = {}) {

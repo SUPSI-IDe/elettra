@@ -23,6 +23,7 @@ import { initializeHome } from "./pages/Home/home";
 import { initializeSupervisionEntry, initializeSessionUnavailable } from "./pages/Supervision/supervision-entry.js";
 import { initializeInspection } from "./pages/Supervision/inspection.js";
 import { inspectionHash } from "./utils/inspection-target.js";
+import { supervisionView } from "./utils/supervision-views.js";
 import { applyTranslations, getCurrentLang, I18N_CHANGE_EVENT, t } from "./i18n";
 import { isAuthenticated, getSessionRole, getSessionUser } from "./api/session";
 import { readAccessToken } from "./api/client.js";
@@ -61,6 +62,7 @@ const SHELL_SECTION_BY_SLUG = {
 
 const buildHash = (slug, options = {}) => {
   if (!slug) return "";
+  if (slug === "supervision" && supervisionView(options.view) !== "overview") return `supervision?view=${supervisionView(options.view)}`;
   if (slug === "supervision-detail") {
     try { return inspectionHash(options); } catch { return slug; }
   }
@@ -185,7 +187,8 @@ export const initializeNavigation = (root = document) => {
     const activeSection = resolveShellSection(slug);
 
     navLinks.forEach((link) => {
-      const isActive = slugFrom(link) === activeSection;
+      const isActive = slugFrom(link) === activeSection && (!link.dataset.monitorTab ||
+        slug === "supervision" && link.dataset.monitorTab === supervisionView(currentRoute.options.view));
       link.classList.toggle("is-active", isActive);
       if (isActive) {
         link.setAttribute("aria-current", "page");
@@ -223,7 +226,7 @@ export const initializeNavigation = (root = document) => {
 
     switch (slug) {
       case "supervision":
-        cleanup = initializeSupervisionEntry(target);
+        cleanup = initializeSupervisionEntry(target, options);
         break;
       case "supervision-detail":
         cleanup = initializeInspection(target, options);
@@ -403,7 +406,7 @@ export const initializeNavigation = (root = document) => {
     event.preventDefault();
     closeNavDrawer();
     const slug = slugFrom(link);
-    loadAndInitialize(slug);
+    loadAndInitialize(slug, link.dataset.monitorTab ? { view: link.dataset.monitorTab } : {});
   });
 
   if (aboutBtn) {
@@ -449,6 +452,13 @@ export const initializeNavigation = (root = document) => {
     loadAndInitialize(slug, options, { force: slug === "supervision-detail" });
   });
 
+  document.addEventListener("supervision:view-changed", event => {
+    if (currentRoute.slug !== "supervision" || getSessionRole() !== "supervisor") return;
+    currentRoute.options.view = supervisionView(event.detail?.view);
+    history.replaceState({ route: currentRoute }, "", `#${buildHash("supervision", currentRoute.options)}`);
+    updateShellActiveState("supervision");
+  });
+
   document.addEventListener(SESSION_CHANGED_EVENT, () => {
     updateNavVisibility();
     if (currentScope === sessionScope()) return;
@@ -461,7 +471,8 @@ export const initializeNavigation = (root = document) => {
     const route = parseHash();
     const sameInspection = route?.slug === "supervision-detail" && currentRoute.slug === route.slug &&
       route.options.kind === currentRoute.options.kind && route.options.id === currentRoute.options.id;
-    if (route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection)) return;
+    if (route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection) &&
+      (route.slug !== "supervision" || supervisionView(route.options.view) === supervisionView(currentRoute.options.view))) return;
     loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: route?.slug === "supervision-detail" });
   });
 

@@ -1,3 +1,4 @@
+import { watchSupervisionNetwork } from './supervision-navigation.js';
 import { installIdentityAgencyFixture } from "./identity-agency-fixture.js";
 import { translations } from "../src/i18n/translations.js";
 import { supervisionResponse } from "./supervision-fixture.js";
@@ -20,6 +21,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
       localStorage.setItem("elettra.usageNotice.dismissed.v1", "true");
     });
     page.on("pageerror", error => state.errors.push(error.message));
+    watchSupervisionNetwork(page, state.errors);
     await context.route("**/auth/**", async route => {
       const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
       state.requests.push({ path, method, body: request.postData() ? request.postDataJSON() : null, authorization: request.headers().authorization });
@@ -195,7 +197,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await page.goto("./#login");
     await state.login();
     await expect(page).toHaveURL(/#supervision$/);
-    await expect(page.locator('[data-role="supervisor-name"]')).toHaveText(state.user.full_name);
+    await expect(page.locator('[data-role="user-name"]')).toHaveText(state.user.full_name);
   });
 
   test("logout revokes on the server and clears caches; history cannot restore a workspace", async ({ page }) => {
