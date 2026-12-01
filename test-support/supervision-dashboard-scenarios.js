@@ -171,7 +171,7 @@ export function registerDashboardTests(test, expect) {
     await rows(page).filter({ hasText: 'Agency Beta' }).getByRole('button').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     expect(state.last('overview').params.agency_id).toBe(AGENCY_B);
     await page.locator('[name="period"]').selectOption('custom');
-    await page.locator('[name="from"]').fill('2026-11-28'); await page.locator('[name="to"]').fill('2026-11-29');
+    await page.locator('[name="from"]').fill('28.11.2026'); await page.locator('[name="to"]').fill('29.11.2026');
     await page.locator('[data-monitor="filters"] button[type="submit"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     expect(state.last('overview').params).toMatchObject({ from: '2026-11-27T23:00:00.000Z', to: '2026-11-29T23:00:00.000Z' });
     await open(page, 'users'); expect(state.last('users').params.from).toBeUndefined(); expect(state.last('users').params.agency_id).toBe(AGENCY_B);
@@ -181,7 +181,7 @@ export function registerDashboardTests(test, expect) {
     await expect(page.locator('[data-monitor="filters"]')).toBeHidden();
     await open(page, 'events');
     const before = state.requests.length;
-    await page.locator('[name="to"]').fill('2026-11-27'); await page.locator('[data-monitor="filters"] button[type="submit"]').click();
+    await page.locator('[name="to"]').fill('27.11.2026'); await page.locator('[data-monitor="filters"] button[type="submit"]').click();
     await expect(page.locator('[data-monitor="invalid"]')).toBeVisible(); expect(state.requests.length).toBe(before);
     await page.locator('[data-monitor="reset"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('[data-monitor="agency-label"]')).toHaveText('All agencies');
@@ -222,14 +222,14 @@ export function registerDashboardTests(test, expect) {
   test('custom calendar dates include the final day, require Apply and keep invalid ranges off the API', async ({ page }) => {
     const state = fixtures.get(page); await state.start(); const before = state.requests.length;
     await page.locator('[name="period"]').selectOption('custom');
-    await expect(page.locator('[name="from"]')).toHaveAttribute('type', 'date');
+    await expect(page.locator('[name="from"]')).toHaveAttribute('type', 'text');
     await expect(page.locator('[data-monitor="apply-period"]')).toHaveText('Apply period');
-    await page.locator('[name="from"]').fill('2026-11-28'); await page.locator('[name="to"]').fill('2026-11-28');
+    await page.locator('[name="from"]').fill('28.11.2026'); await page.locator('[name="to"]').fill('28.11.2026');
     expect(state.requests.length).toBe(before);
     await page.locator('[data-monitor="apply-period"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     expect(state.last('overview').params).toMatchObject({ from: '2026-11-27T23:00:00.000Z', to: '2026-11-28T23:00:00.000Z' });
     const applied = state.requests.length;
-    await page.locator('[name="to"]').fill('2026-11-27'); await page.locator('[data-monitor="apply-period"]').click();
+    await page.locator('[name="to"]').fill('27.11.2026'); await page.locator('[data-monitor="apply-period"]').click();
     await expect(page.locator('[data-monitor="invalid"]')).toBeVisible(); expect(state.requests.length).toBe(applied);
     await expect(page.locator('[data-metric="active"] strong')).toHaveText('2');
   });
@@ -245,6 +245,25 @@ export function registerDashboardTests(test, expect) {
     await expect(page.locator('[name="period"] option[value="all"]')).toHaveJSProperty('hidden', true);
     await open(page, 'users'); await expect(page.locator('[data-monitor="period-picker"]')).toBeHidden();
     expect(state.last('users').params.from).toBeUndefined();
+  });
+  test('European dates stay day-first for manual entry, calendar selection and validation', async ({ page }) => {
+    const state = fixtures.get(page); await state.start();
+    await page.locator('[name="period"]').selectOption('custom');
+    await expect(page.locator('[name="from"]')).toHaveAttribute('placeholder', 'DD.MM.YYYY');
+    await page.locator('[name="from"]').fill('28112026');
+    await expect(page.locator('[name="from"]')).toHaveValue('28.11.2026');
+    await expect(page.locator('[data-monitor="calendar-from"]')).toHaveValue('2026-11-28');
+    await page.locator('[data-monitor="calendar-to"]').evaluate(input => { input.value = '2026-11-29'; input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await expect(page.locator('[name="to"]')).toHaveValue('29.11.2026');
+    await page.locator('[data-monitor="calendar-from"]').evaluate(input => { input.showPicker = () => { window.calendarWasOpened = true; }; });
+    await page.locator('[data-date-field="from"]').click();
+    expect(await page.evaluate(() => window.calendarWasOpened)).toBe(true);
+    await page.locator('[data-monitor="apply-period"]').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('overview').params).toMatchObject({ from: '2026-11-27T23:00:00.000Z', to: '2026-11-29T23:00:00.000Z' });
+    await expect(page.locator('[data-monitor="period-summary"]')).toHaveText('Active period: 28.11.2026 – 29.11.2026');
+    const before = state.requests.length;
+    await page.locator('[name="from"]').fill('31.11.2026'); await page.locator('[data-monitor="apply-period"]').click();
+    await expect(page.locator('[data-monitor="invalid"]')).toBeVisible(); expect(state.requests.length).toBe(before);
   });
   test('a late preset response cannot replace a newer period', async ({ page }) => {
     const state = fixtures.get(page);
@@ -313,7 +332,7 @@ export function registerDashboardTests(test, expect) {
   for (const lang of ['en', 'it', 'fr', 'de']) test(`language ${lang} preserves filters, drafts and pagination and fits narrow screens`, async ({ page }, testInfo) => {
     const state = fixtures.get(page); await state.start();
     await page.locator('[name="period"]').selectOption('custom');
-    await page.locator('[name="from"]').fill('2026-11-28');
+    await page.locator('[name="from"]').fill('28.11.2026');
     await open(page, 'users');
     await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(5);
     await page.locator('[data-monitor="list-filters"] [name="q"]').fill('unapplied draft');
@@ -322,7 +341,7 @@ export function registerDashboardTests(test, expect) {
     await expect(panel(page).locator('h2')).toHaveText(translations[lang]['monitor.users']);
     expect(await page.locator('.supervision-page').innerText()).not.toContain('monitor.');
     await expect(page.locator('[data-monitor="list-filters"] [name="q"]')).toHaveValue('unapplied draft');
-    await expect(page.locator('[name="from"]')).toHaveValue('2026-11-28');
+    await expect(page.locator('[name="from"]')).toHaveValue('28.11.2026');
     await expect(rows(page)).toHaveCount(5); expect(state.requests.length).toBe(before);
     await expect(page.locator('[data-role="pagination-next"]')).toHaveText(translations[lang]['pagination.next']);
     for (const width of [1440, 820, 390, 320]) {

@@ -8,9 +8,18 @@ export const localDateInput = value => {
 const calendarDate = value => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) throw new Error('Invalid calendar date.');
   const [year, month, day] = value.split('-').map(Number), date = new Date(0);
+  if (year < 1) throw new Error('Invalid calendar date.');
   date.setHours(0, 0, 0, 0); date.setFullYear(year, month - 1, day);
   if (localDateInput(date) !== value) throw new Error('Invalid calendar date.');
   return date;
+};
+export const europeanDateInput = value => value ? localDateInput(calendarDate(value)).split('-').reverse().join('.') : '';
+export const parseEuropeanDate = value => {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value?.trim() ?? '');
+  if (!match) throw new Error('Use DD.MM.YYYY.');
+  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  calendarDate(iso);
+  return iso;
 };
 const shiftDay = (value, days) => { const date = new Date(value); date.setDate(date.getDate() + days); return date; };
 
@@ -39,8 +48,7 @@ export const supervisionPeriod = (kind, dates = {}, clock = new Date()) => {
   return { from: start.toISOString(), to: end.toISOString(), fromDate: localDateInput(start), toDate: localDateInput(new Date(end.getTime() - 1)) };
 };
 
-export const displaySupervisionPeriod = (from, to, language) => {
-  const formatter = new Intl.DateTimeFormat(language, { dateStyle: 'medium' });
-  const start = new Date(from), end = new Date(Date.parse(to) - 1);
-  return formatter.formatRange ? formatter.formatRange(start, end) : `${formatter.format(start)} – ${formatter.format(end)}`;
+export const displaySupervisionPeriod = (from, to) => {
+  const start = europeanDateInput(localDateInput(from)), end = europeanDateInput(localDateInput(new Date(Date.parse(to) - 1)));
+  return start === end ? start : `${start} – ${end}`;
 };

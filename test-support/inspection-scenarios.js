@@ -128,17 +128,17 @@ export function registerInspectionTests(test, expect) {
   await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(5);
   const appliedFrom = state.requests.at(-1).params.from;
   await page.locator('[name="period"]').selectOption('custom');
-  await page.locator('[name="from"]').fill('2026-11-01');
+  await page.locator('[name="from"]').fill('01.11.2026');
   await rows(page).first().getByRole('button', { name: 'Details', exact: true }).click(); await loaded(page);
   await expect(page).toHaveURL(new RegExp(`kind=optimization&id=${workId(21)}`)); await expect(content(page)).toContainText('123.456789');
   state.transform = (path, data) => { if (path === 'runs') data.items.forEach(row => { row.name = 'Fresh saved record'; }); };
   await page.goBack(); await expect(rows(page)).toHaveCount(5); await expect(rows(page).first()).toContainText('Fresh saved record');
-  await expect(page.locator('[name="from"]')).toHaveValue('2026-11-01'); expect(state.requests.at(-1).params.skip).toBe('20'); expect(state.requests.at(-1).params.from).toBe(appliedFrom);
+  await expect(page.locator('[name="from"]')).toHaveValue('01.11.2026'); expect(state.requests.at(-1).params.skip).toBe('20'); expect(state.requests.at(-1).params.from).toBe(appliedFrom);
  });
  test('work filters intersect and inapplicable filters do not reach other list kinds', async ({ page }) => {
   const state = states.get(page); await state.start(); await tab(page, 'runs');
   await page.locator('[name="period"]').selectOption('custom');
-  await page.locator('[name="from"]').fill('2026-11-01'); await page.locator('[name="to"]').fill('2026-11-30');
+  await page.locator('[name="from"]').fill('01.11.2026'); await page.locator('[name="to"]').fill('30.11.2026');
   await page.locator('[data-monitor="filters"] button[type="submit"]').click(); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false');
   await page.locator('[name="kind"]').selectOption('prediction'); await page.locator('[name="status"]').selectOption('completed');
   await page.locator('[name="agency_context_source"]').selectOption('unknown'); await page.locator('[data-monitor="list-filters"] button').click(); await expect(rows(page)).toHaveCount(4);

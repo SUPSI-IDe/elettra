@@ -34,6 +34,14 @@ Custom ranges use date-only fields and an explicit Apply period action. The
 active range remains visible while a custom draft is being edited. Refresh
 updates relative periods; Reset clears agency/user/list filters too.
 
+Visible date fields and the active-range summary always use `DD.MM.YYYY`,
+including in English-language browsers. Text entry is parsed explicitly as
+day/month/year; eight-digit numeric entry is formatted automatically. A calendar
+button opens the browser date picker where supported and synchronizes its ISO
+value with the European text field. Calendar values are not the visible date
+representation. Invalid calendar dates and other date formats are rejected;
+the API still receives the same UTC bounds.
+
 Both custom endpoint dates are inclusive in the browser's local calendar. The
 frontend converts them to the existing explicit UTC `[from, to)` API contract,
 including the complete final past day and stopping at now for today. Calendar

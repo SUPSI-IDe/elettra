@@ -2,13 +2,13 @@ import { agencyContextLabel } from "../../utils/agency-context.js";
 import { fetchSupervision, SUPERVISION_ACTIONS, validateSupervisionWindow } from "../../api/supervision.js";
 import { getSessionUser, handleUnauthorizedSession } from "../../api/session.js";
 import { readAccessToken } from "../../api/client.js";
-import { I18N_CHANGE_EVENT, t, getCurrentLang } from "../../i18n/index.js";
+import { I18N_CHANGE_EVENT, t } from "../../i18n/index.js";
 import { installPaginationControl } from "../../dom/pagination.js";
 import { RESOURCE_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
-import { supervisionPeriod, localDateInput, displaySupervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates } from "../../utils/supervision-period.js";
+import { supervisionPeriod, localDateInput, europeanDateInput, parseEuropeanDate, displaySupervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates } from "../../utils/supervision-period.js";
 
 import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
 export { renderCoverage } from "./read-view.js";
@@ -34,7 +34,7 @@ export const initializeDashboard = (root, options = {}) => {
   const applyPeriodButton = section.querySelector('[data-monitor="apply-period"]');
   const tabs = [...document.querySelectorAll("#primary-nav [data-monitor-tab]")];
   const initialPeriod = supervisionPeriod('last30');
-  const fillDates = window => { common.elements.namedItem('from').value = window.fromDate; common.elements.namedItem('to').value = window.toDate; };
+  const fillDates = window => { common.elements.namedItem('from').value = europeanDateInput(window.fromDate); common.elements.namedItem('to').value = europeanDateInput(window.toDate); };
   fillDates(initialPeriod);
   const state = { tab: "overview", period: 'last30', from: initialPeriod.from, to: initialPeriod.to, agency: null, user: null, payload: null, error: null, request: null, generation: 0, pager: null, lists: {} };
   let previous = restoreWorkspace();
@@ -42,7 +42,10 @@ export const initializeDashboard = (root, options = {}) => {
     Object.assign(state, previous.applied);
     if (!previous.applied.period) state.period = state.from && state.to ? 'custom' : 'last30';
     period.value = previous.dates?.period || state.period;
-    for (const name of ['from', 'to']) if (previous.dates?.[name] != null) common.elements.namedItem(name).value = previous.dates[name].slice(0, 10);
+    for (const name of ['from', 'to']) if (previous.dates?.[name] != null) {
+      const value = previous.dates[name];
+      common.elements.namedItem(name).value = /^\d{4}-\d{2}-\d{2}/.test(value) ? europeanDateInput(value.slice(0, 10)) : value;
+    }
   }
   if (options.view != null) state.tab = supervisionView(options.view);
   let output, coverage, listForm, pagerHost;
@@ -58,12 +61,18 @@ export const initializeDashboard = (root, options = {}) => {
     all.disabled = all.hidden = !supervisionAllowsAllDates(state.tab);
     for (const name of ['from', 'to']) {
       const input = common.elements.namedItem(name);
-      input.disabled = !custom; input.max = localDateInput(new Date());
+      const calendar = section.querySelector(`[data-monitor="calendar-${name}"]`);
+      const picker = section.querySelector(`[data-date-field="${name}"]`);
+      input.disabled = calendar.disabled = picker.disabled = !custom;
+      calendar.max = localDateInput(new Date());
+      try { calendar.value = parseEuropeanDate(input.value); } catch { calendar.value = ''; }
+      picker.hidden = typeof calendar.showPicker !== 'function';
     }
-    common.elements.namedItem('to').min = common.elements.namedItem('from').value;
+    try { section.querySelector('[data-monitor="calendar-to"]').min = parseEuropeanDate(common.elements.namedItem('from').value); }
+    catch { section.querySelector('[data-monitor="calendar-to"]').min = ''; }
     applyPeriodButton.textContent = key(custom ? 'apply_period' : 'refresh');
     periodSummary.hidden = !dated;
-    periodSummary.textContent = `${key('period_applied')}: ${state.from && state.to ? displaySupervisionPeriod(state.from, state.to, getCurrentLang()) : key('period_all')}`;
+    periodSummary.textContent = `${key('period_applied')}: ${state.from && state.to ? displaySupervisionPeriod(state.from, state.to) : key('period_all')}`;
   };
   const contextLabels = () => {
     periodControls();
@@ -259,7 +268,8 @@ export const initializeDashboard = (root, options = {}) => {
     try {
       if (supervisionUsesDates(state.tab)) {
         if (period.value === 'all' && !supervisionAllowsAllDates(state.tab)) throw new Error('Unsupported period.');
-        const window = supervisionPeriod(period.value, { from: common.elements.namedItem('from').value, to: common.elements.namedItem('to').value });
+        const dates = period.value === 'custom' ? { from: parseEuropeanDate(common.elements.namedItem('from').value), to: parseEuropeanDate(common.elements.namedItem('to').value) } : {};
+        const window = supervisionPeriod(period.value, dates);
         validateSupervisionWindow({ from: window.from, to: window.to });
         Object.assign(state, { period: period.value, from: window.from, to: window.to }); fillDates(window);
       }
@@ -272,7 +282,20 @@ export const initializeDashboard = (root, options = {}) => {
     invalid.hidden = true; periodControls();
     if (period.value !== 'custom') applyPeriod();
   });
-  for (const name of ['from', 'to']) listen(common.elements.namedItem(name), 'input', () => { invalid.hidden = true; periodControls(); });
+  for (const name of ['from', 'to']) listen(common.elements.namedItem(name), 'input', () => {
+    const input = common.elements.namedItem(name);
+    if (/^\d{8}$/.test(input.value)) input.value = `${input.value.slice(0, 2)}.${input.value.slice(2, 4)}.${input.value.slice(4)}`;
+    invalid.hidden = true; periodControls();
+  });
+  for (const name of ['from', 'to']) {
+    const input = common.elements.namedItem(name), calendar = section.querySelector(`[data-monitor="calendar-${name}"]`);
+    const picker = section.querySelector(`[data-date-field="${name}"]`);
+    listen(picker, 'click', () => { try { calendar.showPicker(); } catch { input.focus(); } });
+    listen(calendar, 'change', () => {
+      input.value = europeanDateInput(calendar.value);
+      input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();
+    });
+  }
   listen(section.querySelector('[data-monitor="reset"]'), "click", () => {
     common.reset(); const window = supervisionPeriod('last30'); fillDates(window);
     Object.assign(state, { period: 'last30', from: window.from, to: window.to, agency: null, user: null, lists: {} });

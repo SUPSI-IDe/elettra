@@ -36,8 +36,22 @@
             </div>
           </div>
           <div data-monitor="custom-period" class="monitor-custom-period" hidden>
-            <label><span data-i18n="monitor.date_from">From date</span><input type="date" name="from" aria-describedby="supervision-period-error" /></label>
-            <label><span data-i18n="monitor.date_to">To date</span><input type="date" name="to" aria-describedby="supervision-period-error" /></label>
+            <div class="monitor-date-field">
+              <label for="supervision-date-from" data-i18n="monitor.date_from">From date</label>
+              <div class="monitor-date-entry">
+                <input type="text" id="supervision-date-from" name="from" inputmode="numeric" placeholder="DD.MM.YYYY" maxlength="10" autocomplete="off" aria-describedby="supervision-period-error" />
+                <button type="button" class="monitor-calendar-button" data-monitor="calendar-open" data-date-field="from" data-i18n-aria-label="monitor.calendar_from" aria-label="Choose start date" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+                <input type="date" class="monitor-calendar-input" data-monitor="calendar-from" tabindex="-1" data-i18n-aria-label="monitor.calendar_from" aria-label="Choose start date" />
+              </div>
+            </div>
+            <div class="monitor-date-field">
+              <label for="supervision-date-to" data-i18n="monitor.date_to">To date</label>
+              <div class="monitor-date-entry">
+                <input type="text" id="supervision-date-to" name="to" inputmode="numeric" placeholder="DD.MM.YYYY" maxlength="10" autocomplete="off" aria-describedby="supervision-period-error" />
+                <button type="button" class="monitor-calendar-button" data-monitor="calendar-open" data-date-field="to" data-i18n-aria-label="monitor.calendar_to" aria-label="Choose end date" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+                <input type="date" class="monitor-calendar-input" data-monitor="calendar-to" tabindex="-1" data-i18n-aria-label="monitor.calendar_to" aria-label="Choose end date" />
+              </div>
+            </div>
           </div>
           <p id="supervision-period-error" data-monitor="invalid" class="monitor-warning" role="alert" tabindex="-1" data-i18n="monitor.invalid_period" hidden>Select valid dates, up to today, within one year.</p>
           <div class="monitor-filter-footer">

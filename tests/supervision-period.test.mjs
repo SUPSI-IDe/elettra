@@ -1,9 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { supervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates, displaySupervisionPeriod } from '../src/utils/supervision-period.js';
+import { supervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates, displaySupervisionPeriod, europeanDateInput, parseEuropeanDate } from '../src/utils/supervision-period.js';
 
 process.env.TZ = 'Europe/Rome';
 const now = new Date('2026-12-01T12:34:56Z');
+test('European date entry has an exact day.month.year format and no month-first guessing', () => {
+  assert.equal(europeanDateInput('2026-04-03'), '03.04.2026');
+  assert.equal(parseEuropeanDate('03.04.2026'), '2026-04-03');
+  assert.equal(parseEuropeanDate('29.02.2024'), '2024-02-29');
+  assert.equal(europeanDateInput(''), '');
+  for (const value of ['04/03/2026', '2026-04-03', '3.4.2026', '31.04.2026', '29.02.2025', '01.01.0000', '']) {
+    assert.throws(() => parseEuropeanDate(value), value);
+  }
+});
+test('active-period summaries use DD.MM.YYYY even for English interfaces', () => {
+  assert.equal(displaySupervisionPeriod('2026-11-27T23:00:00Z', '2026-11-28T23:00:00Z', 'en-US'), '28.11.2026');
+  assert.equal(displaySupervisionPeriod('2026-11-27T23:00:00Z', '2026-11-29T23:00:00Z', 'en-US'), '28.11.2026 – 29.11.2026');
+});
 test('custom dates include the complete final day and allow a single day', () => {
   assert.deepEqual(supervisionPeriod('custom', { from: '2026-11-28', to: '2026-11-28' }, now), {
     from: '2026-11-27T23:00:00.000Z', to: '2026-11-28T23:00:00.000Z', fromDate: '2026-11-28', toDate: '2026-11-28',

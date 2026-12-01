@@ -60,6 +60,12 @@
 .supervision-page .monitor-filters :is(input, select) { padding: .65rem .75rem; font-size: .95rem; min-height: 2.75rem; }
 .monitor-custom-period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 36rem; gap: 1rem; margin-top: 1rem; }
 .monitor-custom-period label { display: grid; gap: .4rem; font-size: .875rem; }
+.monitor-date-field { display: grid; gap: .4rem; min-width: 0; }
+.monitor-date-entry { position: relative; }
+.supervision-page .monitor-filters .monitor-date-entry > input[type="text"] { padding-right: 3rem; }
+.monitor-calendar-button { position: absolute; right: 1px; top: 1px; bottom: 1px; display: grid; place-items: center; width: 2.75rem; border: 0; border-radius: .3rem; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.monitor-calendar-button:hover { background: var(--bg-hover); color: var(--color-primary); }
+.supervision-page .monitor-filters .monitor-calendar-input { position: absolute; right: 1.25rem; top: 50%; width: 1px; height: 1px; min-height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .monitor-filter-footer { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: .75rem 1rem; margin-top: 1rem; }
 .monitor-filter-footer .monitor-period-summary { margin: 0; font-size: .85rem; color: var(--text-secondary); }
 .monitor-history-status { display: inline-block; color: var(--text-secondary); font-size: .8rem; }
