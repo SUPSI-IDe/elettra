@@ -2,6 +2,7 @@ import { isRecoveryRoute } from "../utils/recovery-token.js";
 import { fetchCurrentUser, fetchAgencyById } from "./user.js";
 import { revokeSession } from "./auth.js";
 import { readAccessToken } from "./client.js";
+import { clearSupervisionAgencyCache } from "./supervision-agencies.js";
 import { getCurrentUserId, setCurrentUserId, setCurrentAgencyId, clearDataCache } from "../store.js";
 import { triggerPartialLoad, SESSION_CHANGED_EVENT, SESSION_NOTICE_EVENT } from "../events.js";
 import { SessionIdentity } from "../utils/session-identity.js";
@@ -53,6 +54,7 @@ const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_
 const clearIdentityInfo = () => INFO_KEYS.forEach(key => localStorage.removeItem(key));
 
 export const clearSessionState = () => {
+  clearSupervisionAgencyCache();
   identity.clear();
   clearDataCache();
   clearIdentityInfo();
@@ -90,6 +92,7 @@ export const loadSessionUserInfo = async ({ signal, notify = false } = {}) => {
     if (!current()) return null;
     const verified = identity.accept(check, user, readAccessToken());
     if (!verified) return null;
+    if (verified.role !== 'supervisor') clearSupervisionAgencyCache();
     if (getCurrentUserId() !== verified.id || previous?.role !== verified.role || previous?.company_id !== verified.company_id) clearDataCache();
     clearIdentityInfo();
     setCurrentUserId(verified.id);

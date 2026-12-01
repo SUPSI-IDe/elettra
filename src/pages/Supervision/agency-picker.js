@@ -1,4 +1,4 @@
-import { fetchSupervision } from '../../api/supervision.js';
+import { loadSupervisionAgencies } from '../../api/supervision-agencies.js';
 import { I18N_CHANGE_EVENT, t } from '../../i18n/index.js';
 
 // Registration-style autocomplete, backed only by privileged read endpoints.
@@ -8,8 +8,8 @@ export const initializeAgencyPicker = (host, { current, selection, onSelect, onD
   const list = host.querySelector('[role="listbox"]');
   const status = host.querySelector('[data-monitor="agency-status"]');
   const clear = host.querySelector('[data-monitor="clear-agency"]');
-  const lifetime = new AbortController(), cache = new Map();
-  let request, timer, generation = 0, expanded = false, busy = false, error = false;
+  const lifetime = new AbortController();
+  let catalog = null, pending = null, expanded = false, busy = false, error = false;
   let payload = null, query = '', active = -1, options = [], suppressFocus = false;
   const valid = () => !lifetime.signal.aborted && host.isConnected && current();
   const listen = (node, event, handler) => node.addEventListener(event, handler, { signal: lifetime.signal });
@@ -32,7 +32,6 @@ export const initializeAgencyPicker = (host, { current, selection, onSelect, onD
   const close = (restore = true) => {
     expanded = false; dropdown.hidden = true; active = -1;
     input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
-    clearTimeout(timer); request?.abort(); ++generation;
     busy = false; input.setAttribute('aria-busy', 'false');
     if (restore) sync();
   };
@@ -68,22 +67,26 @@ export const initializeAgencyPicker = (host, { current, selection, onSelect, onD
     else if (payload.has_next) status.textContent = t('monitor.agency_search_more');
     status.hidden = !status.hasChildNodes(); paintActive(); sync();
   };
+  const filter = () => {
+    const matches = catalog.filter(agency => agency.name.toLowerCase().includes(query.toLowerCase()));
+    payload = { items: matches.slice(0, 20), has_next: matches.length > 20 };
+  };
   const search = async value => {
     if (!valid() || !expanded) return;
-    clearTimeout(timer); request?.abort(); const revision = ++generation;
-    query = value; payload = null; error = false; busy = true; render();
-    if (cache.has(value)) { payload = cache.get(value); busy = false; render(); return; }
-    request = new AbortController();
+    query = value; error = false;
+    if (catalog) { filter(); busy = false; render(); return; }
+    payload = null; busy = true; render();
+    if (pending) return;
+    pending = loadSupervisionAgencies();
     try {
-      const result = await fetchSupervision('agencies', { q: value, skip: 0, limit: 20 }, { signal: request.signal });
-      if (!valid() || revision !== generation || !expanded) return;
-      if (cache.size >= 20) cache.delete(cache.keys().next().value);
-      cache.set(value, result); payload = result;
+      const result = await pending;
+      if (!valid()) return;
+      catalog = result; filter();
     } catch (failure) {
-      if (!valid() || revision !== generation || !expanded) return;
+      if (!valid()) return;
       if ([401, 403].includes(failure.status)) { close(); onDenied(failure); return; }
       error = true;
-    } finally { if (valid() && revision === generation && expanded) { busy = false; render(); } }
+    } finally { pending = null; if (valid()) { busy = false; render(); } }
   };
   const open = () => {
     if (!valid() || suppressFocus) return;
@@ -95,10 +98,8 @@ export const initializeAgencyPicker = (host, { current, selection, onSelect, onD
   listen(input, 'click', () => { if (!expanded) open(); });
   listen(input, 'input', () => {
     if (!valid()) return;
-    expanded = true; query = input.value.trim().slice(0, 100);
-    request?.abort(); ++generation; clearTimeout(timer);
-    payload = null; busy = true; error = false; render();
-    timer = setTimeout(() => void search(query), 200);
+    expanded = true;
+    void search(input.value.trim().slice(0, 100));
   });
   listen(input, 'keydown', event => {
     if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) return;
@@ -116,5 +117,5 @@ export const initializeAgencyPicker = (host, { current, selection, onSelect, onD
   listen(host, 'focusout', event => { if (expanded && event.relatedTarget && !host.contains(event.relatedTarget)) close(); });
   listen(document, I18N_CHANGE_EVENT, () => { sync(); if (expanded) render(); });
   sync();
-  return { sync, destroy: () => { close(false); lifetime.abort(); cache.clear(); list.replaceChildren(); status.replaceChildren(); } };
+  return { sync, destroy: () => { close(false); lifetime.abort(); catalog = null; list.replaceChildren(); status.replaceChildren(); } };
 };

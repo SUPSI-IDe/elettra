@@ -32,7 +32,7 @@ export function registerDashboardTests(test, expect) {
       if (url.pathname === '/api/v1/version') return route.fulfill({ json: { version: 'dashboard-test' } });
       if (url.pathname === '/api/v1/agency/agencies/test-agency') return route.fulfill({ json: { id: 'test-agency', agency_name: 'Test agency' } });
       const section = url.pathname.replace('/api/v1/supervision/', '');
-      const allowed = { overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
+      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
       if (request.method() !== 'GET' || !allowed[section] || [...url.searchParams.keys()].some(key => !allowed[section].includes(key))) {
         state.unexpected.push(`${request.method()} ${url.pathname}${url.search}`); return route.fulfill({ status: 500 });
       }
@@ -208,7 +208,7 @@ export function registerDashboardTests(test, expect) {
     await input.fill('Beta');
     await page.locator(`[data-agency-option="${AGENCY_B}"]`).click();
     await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
-    expect(state.last('agencies').params).toMatchObject({ q: 'Beta', limit: '20' });
+    expect(state.last('agency-options').params).toEqual({});
     expect(state.last('events').params).toMatchObject({ agency_id: AGENCY_B, actor_user_id: userId(1), from });
     await expect(input).toHaveValue('Agency Beta'); await expect(page).toHaveURL(/view=events/);
     await expect(page.locator('[name="period"]')).toHaveValue('last7');
@@ -228,26 +228,46 @@ export function registerDashboardTests(test, expect) {
     await input.fill(''); await page.locator('[data-agency-option="all"]').click();
     await expect(panel(page)).toHaveAttribute('aria-busy', 'false'); expect(state.last('overview').params.agency_id).toBeUndefined();
   });
+  test('agency directory is cached across sections and new searches filter immediately without requests', async ({ page }) => {
+    const state = fixtures.get(page); await state.start();
+    const input = page.locator('[data-monitor="agency-search"]');
+    await input.fill('Alpha'); await expect(page.locator(`[data-agency-option="${AGENCY_A}"]`)).toBeVisible();
+    state.statuses['agency-options'] = 503;
+    const immediate = await input.evaluate(node => {
+      node.value = 'Beta'; node.dispatchEvent(new Event('input', { bubbles: true }));
+      return node.getAttribute('aria-busy') === 'false' && document.querySelector('[data-monitor="agency-dropdown"]').textContent.includes('Agency Beta');
+    });
+    expect(immediate).toBe(true);
+    await input.press('Escape'); await open(page, 'users');
+    await input.fill('Beta'); await expect(page.locator(`[data-agency-option="${AGENCY_B}"]`)).toBeVisible();
+    await page.locator(`[data-agency-option="${AGENCY_B}"]`).click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    expect(state.last('users').params.agency_id).toBe(AGENCY_B);
+    expect(state.requests.filter(row => row.section === 'agency-options')).toHaveLength(1);
+    expect(state.requests.filter(row => row.section === 'agencies')).toHaveLength(0);
+  });
   test('late agency suggestions cannot replace a newer search', async ({ page }) => {
     const state = fixtures.get(page); await state.start(); let release;
-    state.gates.agencies = new Promise(resolve => { release = resolve; });
+    state.gates['agency-options'] = new Promise(resolve => { release = resolve; });
     const input = page.locator('[data-monitor="agency-search"]'); await input.fill('Alpha');
-    await expect.poll(() => state.last('agencies')?.params.q).toBe('Alpha');
-    state.gates.agencies = null; await input.fill('Beta');
-    await expect(page.locator(`[data-agency-option="${AGENCY_B}"]`)).toBeVisible(); release();
+    await expect.poll(() => state.requests.filter(row => row.section === 'agency-options').length).toBe(1);
+    await input.fill('Beta'); release();
+    await expect(page.locator(`[data-agency-option="${AGENCY_B}"]`)).toBeVisible();
     await expect(page.locator(`[data-agency-option="${AGENCY_A}"]`)).toHaveCount(0);
     await expect(input).toHaveValue('Beta');
     expect(state.requests.filter(row => row.section === 'overview')).toHaveLength(1);
+    expect(state.requests.filter(row => row.section === 'agency-options')).toHaveLength(1);
   });
   test('agency lookup errors retain the applied scope and retry without leaking server text', async ({ page }) => {
-    const state = fixtures.get(page); await state.start(); const input = page.locator('[data-monitor="agency-search"]');
-    await input.fill('Alpha'); await page.locator(`[data-agency-option="${AGENCY_A}"]`).click();
-    await expect(panel(page)).toHaveAttribute('aria-busy', 'false'); state.statuses.agencies = 503;
+    const state = fixtures.get(page); await state.start();
+    await open(page, 'agencies');
+    await rows(page).filter({ hasText: 'Agency Alpha' }).getByRole('button').click();
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false'); state.statuses['agency-options'] = 503;
+    const input = page.locator('[data-monitor="agency-search"]');
     await input.fill('Beta');
     await expect(page.locator('[data-monitor="agency-status"]')).toContainText(translations.en['monitor.agency_search_error']);
     expect(state.last('overview').params.agency_id).toBe(AGENCY_A);
     expect(await page.locator('body').innerText()).not.toContain('PRIVATE-ERROR-CANARY');
-    state.statuses.agencies = 200;
+    state.statuses['agency-options'] = 200;
     await page.locator('[data-monitor="agency-status"]').getByRole('button', { name: 'Retry' }).click();
     await page.locator(`[data-agency-option="${AGENCY_B}"]`).click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     expect(state.last('overview').params.agency_id).toBe(AGENCY_B);
@@ -257,7 +277,7 @@ export function registerDashboardTests(test, expect) {
     state.gates.overview = new Promise(resolve => { release = resolve; });
     await page.locator('[data-monitor="apply-period"]').click();
     await expect(page.locator('.monitor-loading-popup')).toBeVisible();
-    state.statuses.agencies = 403; await page.locator('[data-monitor="agency-search"]').fill('Beta');
+    state.statuses['agency-options'] = 403; await page.locator('[data-monitor="agency-search"]').fill('Beta');
     await expect(page.locator('[data-monitor="denied"]')).toBeVisible(); release();
     await expect(page.locator('.monitor-workspace')).toBeEmpty();
     expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('dashboard-test');

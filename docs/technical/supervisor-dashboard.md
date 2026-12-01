@@ -68,11 +68,14 @@ The inline clear action and the All agencies option restore the unfiltered
 agency scope. Unselected text is restored on Escape/outside focus rather than
 silently broadening the applied filter.
 
-Suggestions use only `GET /api/v1/supervision/agencies`, with a 200 ms debounce,
-server search and 20-row pages. Thus a matching agency beyond the first 100
-records remains reachable without loading the whole directory or entering an
-ordinary user's context. Keyboard selection, cancellation, bounded per-view
-cache, translated labels and text-only rendering are supported. Lookup failures
+Suggestions use only `GET /api/v1/supervision/agency-options`, a supervisor-only
+read of the complete name/ID directory without work counts or history metadata.
+The first focus loads it once; subsequent typing filters locally, immediately,
+and renders at most 20 matches. The session-scoped in-memory cache is shared
+across dashboard mounts, with no TTL because agencies are static. It is cleared
+on logout, credential changes, non-supervisor identity verification and 403.
+Concurrent loads share one request; failed responses are not cached. Pending
+results cannot update an unmounted view or another session. Lookup failures
 preserve the applied scope; 401/403 follow the dashboard's session/denial flow,
 including cancellation of pending private results. Registration logic and its
 network-preview calls are not initialized by this supervisor control.

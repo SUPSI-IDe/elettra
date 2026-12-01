@@ -44,6 +44,7 @@ export const supervisionEvents = () => Array.from({ length: 25 }, (_, n) => ({
   resource_type: 'optimization', resource_id: '55555555-5555-4555-8555-555555555555', session_id: null, request_id: null, operation_id: null, reason_code: null, metadata: {},
 }));
 export function supervisionResponse(section, params = new URLSearchParams(), override = {}) {
+  if (section === 'agency-options') return { schema_version: 1, items: (override.agencies ?? supervisionAgencies()).map(({ id, name }) => ({ id, name })) };
   if (section === 'overview') return { ...supervisionOverview(), ...(params.get('from') ? { from: params.get('from'), to: params.get('to') } : {}) };
   let items = override[section] ?? ({ users: supervisionUsers, agencies: supervisionAgencies, sessions: supervisionSessions, events: supervisionEvents }[section]?.() || []);
   if (params.get('q')) items = items.filter(row => [row.full_name, row.email, row.name].filter(Boolean).join(' ').toLowerCase().includes(params.get('q').toLowerCase()));

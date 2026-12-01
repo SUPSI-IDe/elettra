@@ -75,6 +75,10 @@ const request = async (path, query, validate, { signal } = {}) => {
 export const fetchSupervision = (section, filters = {}, options = {}) =>
   request(section, supervisionQuery(section, filters), payload => validPayload(section, payload), options);
 
+export const fetchSupervisionAgencyOptions = (options = {}) => request('agency-options', '', payload =>
+  payload?.schema_version === 1 && Array.isArray(payload.items) && payload.items.every(row =>
+    typeof row.id === 'string' && row.id.length > 0 && typeof row.name === 'string'), options);
+
 export const fetchSupervisionDetail = (target, options = {}) => request(inspectionPath(target), "", payload => {
   if (payload?.schema_version !== 1 || payload.read_only !== true || typeof payload.id !== "string" || payload.id.toLowerCase() !== target.id.toLowerCase() || !validSupervisionMeta(payload.meta)) return false;
   if (target.kind === "users") return typeof payload.email === "string" && typeof payload.full_name === "string";

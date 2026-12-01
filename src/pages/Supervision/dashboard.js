@@ -9,6 +9,7 @@ import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
 import { initializeAgencyPicker } from './agency-picker.js';
+import { clearSupervisionAgencyCache } from '../../api/supervision-agencies.js';
 import { supervisionPeriod, localDateInput, europeanDateInput, parseEuropeanDate, displaySupervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates } from "../../utils/supervision-period.js";
 
 import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
@@ -172,6 +173,7 @@ export const initializeDashboard = (root, options = {}) => {
     state.pager?.setVisible(false);
     if (error?.status === 401) { handleUnauthorizedSession(); return; }
     if (error?.status === 403) {
+      clearSupervisionAgencyCache();
       state.request?.abort(); ++state.generation;
       agencyPicker?.destroy();
       clearWorkspace();
