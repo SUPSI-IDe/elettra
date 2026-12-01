@@ -24,6 +24,7 @@ export function registerRegistrationCaptchaTests(test, expect) {
       return route.fulfill({ status: 500, json: { detail: "Missing test mock" } });
     });
     await page.route("**/api/v1/version", route => route.fulfill({ json: { version: "test" } }));
+    await page.route("**/api/v1/agency/agency-options", route => route.fulfill({ json: { schema_version: 1, items: [agency] } }));
     await page.route("**/api/v1/agency/agencies/**", route => route.fulfill({
       json: route.request().url().includes("/network-preview")
         ? { agency_id: agency.id, agency_name: agency.agency_name, route_count: 0, lines: [] }

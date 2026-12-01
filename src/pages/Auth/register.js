@@ -4,8 +4,8 @@ import "leaflet/dist/leaflet.css";
 import { AuthApiError, registerUser } from "../../api/auth";
 import {
   fetchAgencyNetworkPreview,
-  fetchAllAgencies,
 } from "../../api/gtfs";
+import { loadPublicAgencies } from "../../api/public-agencies.js";
 import { triggerPartialLoad } from "../../events";
 import {
   buildCartoVoyagerTileUrl,
@@ -23,8 +23,6 @@ const CAPTCHA_ERROR_KEYS = {
   captcha_unavailable: "captcha.unavailable",
 };
 
-// Cache for agencies
-let agenciesCache = null;
 const networkPreviewCache = new Map();
 const NETWORK_PREVIEW_COLORS = [
   "#007f86",
@@ -113,7 +111,9 @@ const createNetworkPreviewMap = (preview) => {
           weight: 4,
         }).addTo(routesLayer);
         if (line.label) {
-          polyline.bindTooltip(line.label, { sticky: true });
+          const label = document.createElement('span');
+          label.textContent = line.label;
+          polyline.bindTooltip(label, { sticky: true });
         }
       });
       currentMap.invalidateSize();
@@ -178,23 +178,6 @@ const renderNetworkPreview = (
   return true;
 };
 
-// Load agencies from API
-const loadAgencies = async () => {
-  if (agenciesCache) {
-    return agenciesCache;
-  }
-
-  try {
-    const data = await fetchAllAgencies();
-    // Handle both array response and paginated response
-    agenciesCache = Array.isArray(data) ? data : data?.items || data?.results || [];
-    return agenciesCache;
-  } catch (error) {
-    console.error("Failed to load agencies:", error);
-    return [];
-  }
-};
-
 // Filter agencies based on search term
 const filterAgencies = (agencies, searchTerm) => {
   if (!searchTerm || searchTerm.length < 1) {
@@ -223,9 +206,12 @@ const renderAgencyDropdown = (list, agencies, onSelect) => {
     return;
   }
 
-  agencies.forEach((agency) => {
+  agencies.forEach((agency, index) => {
     const li = document.createElement("li");
     li.className = "autocomplete-item";
+    li.id = `register-agency-option-${index}`;
+    li.setAttribute("role", "option"); li.setAttribute("aria-selected", "false");
+    li.addEventListener("mousedown", event => event.preventDefault());
     // Use 'id' (UUID) for company_id, and agency_name for display
     li.dataset.agencyId = agency.id || ""; // UUID for registration
     li.dataset.agencyName = agency.agency_name || "";
@@ -377,157 +363,125 @@ const setupPasswordToggles = (form) => {
   });
 };
 
-// Setup agency autocomplete
-const setupAgencyAutocomplete = async (container) => {
+// Setup agency autocomplete with an immediately available cleanup function.
+const setupAgencyAutocomplete = (container) => {
   const input = container.querySelector("#register-agency");
   const hiddenInput = container.querySelector("#register-agency-id");
   const dropdown = container.querySelector('[data-role="agency-dropdown"]');
   const list = container.querySelector('[data-role="agency-list"]');
-  const preview = container.querySelector(
-    '[data-role="agency-network-preview"]'
-  );
+  const preview = container.querySelector('[data-role="agency-network-preview"]');
+  const status = container.querySelector('[data-role="agency-directory-status"]');
+  const message = container.querySelector('[data-role="agency-directory-message"]');
+  const retry = container.querySelector('[data-role="agency-directory-retry"]');
+  const spinner = container.querySelector('[data-role="agency-directory-spinner"]');
   const networkMap = createNetworkPreviewMap(preview);
-
-  if (!input || !dropdown || !list || !hiddenInput) {
-    console.warn("Agency autocomplete elements not found");
-    return;
-  }
-
-  // Avoid accepting text before the selectable agency list is ready.
-  input.disabled = true;
-  const agencies = await loadAgencies();
-  input.disabled = false;
-
-  let selectedIndex = -1;
-  let selectedAgencyId = "";
-  let previewController = null;
-
-  const showDropdown = () => {
-    dropdown.hidden = false;
+  const lifetime = new AbortController();
+  const valid = () => !lifetime.signal.aborted && container.isConnected;
+  const listen = (node, type, callback) => node.addEventListener(type, callback, { signal: lifetime.signal });
+  let agencies = null, loading = false, failure = null, formLocked = false;
+  let selectedIndex = -1, selectedAgencyId = "", previewController, blurTimer, retryTimer;
+  const syncDisabled = (locked = formLocked) => {
+    formLocked = locked;
+    if (!valid()) return;
+    const seconds = Math.max(0, Math.ceil(((failure?.retryAt || 0) - Date.now()) / 1000));
+    input.disabled = formLocked || loading || !agencies?.length;
+    input.setAttribute('aria-busy', String(loading));
+    status.hidden = !loading && !failure && Boolean(agencies?.length);
+    spinner.hidden = !loading;
+    spinner.setAttribute('aria-label', t('common.loading_data'));
+    message.textContent = loading ? '' : failure
+      ? t(seconds ? 'register.agency_retry_after' : 'register.agency_load_error', { seconds })
+      : agencies?.length === 0 ? t('register.no_agencies') : '';
+    retry.hidden = !failure;
+    retry.disabled = formLocked || loading || seconds > 0;
+    if (!seconds) clearInterval(retryTimer);
   };
-
   const hideDropdown = () => {
-    dropdown.hidden = true;
-    selectedIndex = -1;
+    dropdown.hidden = true; selectedIndex = -1;
+    input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
   };
-
-  const loadNetworkPreview = async (agency) => {
-    const agencyId = String(agency?.id ?? "");
-    selectedAgencyId = agencyId;
-    previewController?.abort();
+  const loadDirectory = async () => {
+    if (!valid() || loading || formLocked) return;
+    loading = true; failure = null; syncDisabled();
+    try {
+      const result = await loadPublicAgencies({ signal: lifetime.signal });
+      if (!valid()) return;
+      agencies = result;
+    } catch (error) {
+      if (!valid()) return;
+      failure = { retryAt: error.retryAt || 0 };
+      if (failure.retryAt > Date.now()) retryTimer = setInterval(() => syncDisabled(), 250);
+    } finally { if (valid()) { loading = false; syncDisabled(); } }
+  };
+  const loadNetworkPreview = async agency => {
+    const agencyId = agency.id;
+    selectedAgencyId = agencyId; previewController?.abort();
     previewController = new AbortController();
-    setNetworkPreviewState(preview, "loading");
-
+    setNetworkPreviewState(preview, 'loading');
     try {
       let payload = networkPreviewCache.get(agencyId);
-      if (!payload) {
-        payload = await fetchAgencyNetworkPreview(agencyId, {
-          signal: previewController.signal,
-        });
-        networkPreviewCache.set(agencyId, payload);
-      }
-      if (selectedAgencyId !== agencyId) return;
-      renderNetworkPreview(preview, payload, agency?.agency_name, networkMap);
+      if (!payload) payload = await fetchAgencyNetworkPreview(agencyId, { signal: previewController.signal });
+      if (!valid() || selectedAgencyId !== agencyId) return;
+      networkPreviewCache.set(agencyId, payload);
+      renderNetworkPreview(preview, payload, agency.agency_name, networkMap);
     } catch (error) {
-      if (error?.name === "AbortError" || selectedAgencyId !== agencyId) return;
-      console.warn("Failed to load agency network preview", error);
-      setNetworkPreviewState(preview, "error");
+      if (!valid() || error?.name === 'AbortError' || selectedAgencyId !== agencyId) return;
+      setNetworkPreviewState(preview, 'error');
     }
   };
-
-  const selectAgency = (agency) => {
-    // Use agency_name for display, and id (UUID) for registration
-    input.value = agency.agency_name || "";
-    hiddenInput.value = agency.id || ""; // UUID for company_id
-    input.dataset.agencyId = agency.id || "";
-    hideDropdown();
-    void loadNetworkPreview(agency);
+  const selectAgency = agency => {
+    if (!valid() || formLocked) return;
+    input.value = agency.agency_name || '';
+    hiddenInput.value = agency.id; input.dataset.agencyId = agency.id;
+    hideDropdown(); void loadNetworkPreview(agency);
   };
-
-  const updateDropdown = (searchTerm) => {
-    const filtered = filterAgencies(agencies, searchTerm);
-    renderAgencyDropdown(list, filtered, selectAgency);
-    showDropdown();
+  const updateDropdown = term => {
+    if (!valid() || formLocked || !agencies?.length) return;
+    selectedIndex = -1; input.removeAttribute('aria-activedescendant');
+    renderAgencyDropdown(list, filterAgencies(agencies, term), selectAgency);
+    dropdown.hidden = false; input.setAttribute('aria-expanded', 'true');
   };
-
-  const highlightItem = (index) => {
-    const items = list.querySelectorAll(".autocomplete-item:not(.autocomplete-empty)");
-    items.forEach((item, i) => {
-      item.classList.toggle("highlighted", i === index);
-    });
-  };
-
-  // Input event - filter as user types
-  input.addEventListener("input", () => {
-    // Clear the hidden input when user types (they need to select from list)
-    hiddenInput.value = "";
-    input.dataset.agencyId = "";
-    selectedAgencyId = "";
-    previewController?.abort();
-    clearNetworkPreview(preview, networkMap);
+  listen(input, 'input', () => {
+    hiddenInput.value = ''; input.dataset.agencyId = ''; selectedAgencyId = '';
+    previewController?.abort(); clearNetworkPreview(preview, networkMap);
     updateDropdown(input.value);
   });
-
-  // Focus event - show dropdown
-  input.addEventListener("focus", () => {
-    updateDropdown(input.value);
+  listen(input, 'focus', () => { clearTimeout(blurTimer); updateDropdown(input.value); });
+  listen(input, 'blur', () => {
+    blurTimer = setTimeout(() => { if (valid()) { hideDropdown(); if (!hiddenInput.value) input.value = ''; } }, 200);
   });
-
-  // Blur event - hide dropdown (with delay to allow click)
-  input.addEventListener("blur", () => {
-    setTimeout(() => {
-      hideDropdown();
-      // If no agency selected, clear the input
-      if (!hiddenInput.value) {
-        input.value = "";
-      }
-    }, 200);
+  listen(input, 'keydown', event => {
+    const items = [...list.querySelectorAll('.autocomplete-item:not(.autocomplete-empty)')];
+    if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      if (dropdown.hidden) { updateDropdown(input.value); return; }
+      selectedIndex = event.key === 'ArrowDown' ? Math.min(selectedIndex + 1, items.length - 1) : Math.max(selectedIndex - 1, 0);
+      items.forEach((item, index) => {
+        item.classList.toggle('highlighted', index === selectedIndex);
+        item.setAttribute('aria-selected', String(index === selectedIndex));
+      });
+      if (items[selectedIndex]) input.setAttribute('aria-activedescendant', items[selectedIndex].id);
+    } else if (event.key === 'Enter' && !dropdown.hidden) {
+      event.preventDefault();
+      const agency = agencies?.find(row => row.id === items[selectedIndex]?.dataset.agencyId);
+      if (agency) selectAgency(agency);
+    } else if (event.key === 'Escape') hideDropdown();
   });
-
-  // Keyboard navigation
-  input.addEventListener("keydown", (event) => {
-    const items = list.querySelectorAll(".autocomplete-item:not(.autocomplete-empty)");
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
-      highlightItem(selectedIndex);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      selectedIndex = Math.max(selectedIndex - 1, 0);
-      highlightItem(selectedIndex);
-    } else if (event.key === "Enter" && selectedIndex >= 0) {
-      event.preventDefault();
-      const selectedItem = items[selectedIndex];
-      if (selectedItem) {
-        const agency = {
-          id: selectedItem.dataset.agencyId, // UUID
-          agency_name: selectedItem.dataset.agencyName,
-        };
-        selectAgency(agency);
-      }
-    } else if (event.key === "Escape") {
-      hideDropdown();
+  listen(retry, 'click', () => { if (!retry.disabled) void loadDirectory(); });
+  listen(document, I18N_CHANGE_EVENT, () => {
+    syncDisabled();
+    if (!dropdown.hidden) updateDropdown(input.value);
+    if (preview?.dataset.state === 'ready' && preview._networkPreviewPayload) {
+      renderNetworkPreview(preview, preview._networkPreviewPayload, preview._networkPreviewAgencyName, networkMap);
     }
   });
-
-  const handleLanguageChange = () => {
-    if (preview?.dataset.state === "ready" && preview._networkPreviewPayload) {
-      renderNetworkPreview(
-        preview,
-        preview._networkPreviewPayload,
-        preview._networkPreviewAgencyName,
-        networkMap
-      );
-    }
-  };
-  document.addEventListener(I18N_CHANGE_EVENT, handleLanguageChange);
-
-  return () => {
-    selectedAgencyId = "";
-    previewController?.abort();
-    networkMap.destroy();
-    document.removeEventListener(I18N_CHANGE_EVENT, handleLanguageChange);
+  void loadDirectory();
+  return {
+    syncDisabled,
+    destroy() {
+      lifetime.abort(); clearTimeout(blurTimer); clearInterval(retryTimer);
+      selectedAgencyId = ''; previewController?.abort(); networkMap.destroy();
+    },
   };
 };
 
@@ -551,9 +505,11 @@ export const initializeRegister = (container, options = {}) => {
   let completed = false;
   let redirectTimer;
   let captcha;
+  let agencyAutocomplete;
   const syncForm = () => {
     if (destroyed) return;
     setLoading(form, submitting, submitting || completed);
+    agencyAutocomplete?.syncDisabled(submitting || completed);
     form.setAttribute("aria-busy", String(submitting));
     if (submitButton) {
       submitButton.disabled = submitting || completed || !captcha?.getToken();
@@ -590,7 +546,7 @@ export const initializeRegister = (container, options = {}) => {
   setupPasswordToggles(form);
 
   // Setup agency autocomplete
-  const agencyAutocompleteCleanup = setupAgencyAutocomplete(container);
+  agencyAutocomplete = setupAgencyAutocomplete(container);
 
   // Handle form submission
   const handleSubmit = async (event) => {
@@ -631,7 +587,7 @@ export const initializeRegister = (container, options = {}) => {
     clearTimeout(redirectTimer);
     requestController.abort();
     captcha.destroy();
-    void agencyAutocompleteCleanup.then((cleanup) => cleanup?.());
+    agencyAutocomplete?.destroy();
     form.removeEventListener("submit", handleSubmit);
     if (backBtn) {
       backBtn.removeEventListener("click", handleBack);

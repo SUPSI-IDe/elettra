@@ -84,12 +84,19 @@
                 name="agency_name"
                 required
                 autocomplete="off"
+                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="register-agency-options"
+                aria-describedby="register-agency-status"
                 data-agency-id=""
               />
               <input type="hidden" name="agency_id" id="register-agency-id" />
               <div class="autocomplete-dropdown" data-role="agency-dropdown" hidden>
-                <ul class="autocomplete-list" data-role="agency-list"></ul>
+                <ul id="register-agency-options" class="autocomplete-list" data-role="agency-list" role="listbox" data-i18n-aria-label="register.agency" aria-label="Agency"></ul>
               </div>
+            </div>
+            <div id="register-agency-status" class="agency-directory-status" data-role="agency-directory-status" hidden>
+              <span class="agency-directory-spinner" data-role="agency-directory-spinner" role="status" hidden></span>
+              <span data-role="agency-directory-message" role="status" aria-live="polite"></span>
+              <button type="button" class="list-secondary-action" data-role="agency-directory-retry" data-i18n="register.agency_retry" hidden>Try again</button>
             </div>
           </div>
 

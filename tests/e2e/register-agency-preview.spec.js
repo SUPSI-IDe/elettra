@@ -29,6 +29,8 @@ test("company selection shows a compact, responsive network confirmation", async
   page.on("request", (request) => {
     if (/openstreetmap/i.test(request.url())) tileRequests.push(request.url());
   });
+  await page.route("**/api/v1/agency/agency-options", route => fulfillJson(route, { schema_version: 1, items: [agency] }));
+  await page.route("**/api/v1/version", route => fulfillJson(route, { version: "test" }));
   await page.route("**/api/v1/agency/agencies/**", (route) =>
     fulfillJson(route, [agency])
   );

@@ -2893,6 +2893,11 @@ table input[type="checkbox"] {
 }
 
 /* Autocomplete Dropdown */
+.agency-directory-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; font-size: .85rem; }
+.agency-directory-status[hidden], .agency-directory-status [hidden] { display: none; }
+.agency-directory-status > span[data-role="agency-directory-message"] { overflow-wrap: anywhere; }
+.agency-directory-spinner { width: 1rem; height: 1rem; border: 2px solid var(--border-light); border-top-color: var(--color-primary); border-radius: 50%; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .agency-directory-spinner { animation: none; } }
 .autocomplete-wrapper {
   position: relative;
 }

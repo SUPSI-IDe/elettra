@@ -23,6 +23,7 @@ test("forms use all-page helpers instead of invalid oversized list requests", as
   assert.match(shiftForm, /fetchAllDepots\(\)/);
   assert.doesNotMatch(shiftForm, /fetchServiceDays/);
   assert.match(evaluationForm, /fetchAllBuses\(\)/);
-  assert.match(registration, /fetchAllAgencies\(\)/);
+  assert.match(registration, /loadPublicAgencies\(\{ signal: lifetime.signal \}\)/);
+  assert.doesNotMatch(registration, /fetchAllAgencies/);
   assert.match(customStops, /fetchAllDepots\(\)/);
 });

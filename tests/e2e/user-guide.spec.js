@@ -21,6 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/version", (route) => route.fulfill({
     json: { version: "user-guide-test" },
   }));
+  await page.route("**/api/v1/agency/agency-options", route => route.fulfill({ json: { schema_version: 1, items: [] } }));
   await page.route("**/api/v1/agency/agencies/**", (route) => route.fulfill({
     json: [],
   }));
