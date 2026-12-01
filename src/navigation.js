@@ -1,3 +1,4 @@
+import { initializeForgotPassword } from "./pages/Auth/forgot-password.js";
 import { initializeAddBusModel } from "./pages/Fleet/Buses/add-bus-model";
 import { initializeShiftForm } from "./pages/Fleet/Shifts/shift-form";
 import { initializeShiftPlanner } from "./pages/Fleet/Shifts/shift-planner";
@@ -239,6 +240,9 @@ export const initializeNavigation = (root = document) => {
         break;
       case "landing":
         cleanup = initializeLanding(target, options);
+        break;
+      case "forgot-password":
+        cleanup = initializeForgotPassword(target, options);
         break;
       case "login":
         cleanup = initializeLogin(target, options);
@@ -496,7 +500,7 @@ export const initializeNavigation = (root = document) => {
   document.addEventListener(I18N_CHANGE_EVENT, () => {
     // These forms translate their dynamic state in place. Reloading their
     // partial would discard edited fields or an in-flight authentication request.
-    if (root.querySelector('.supervision-page, .supervision-detail-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
+    if (root.querySelector('.supervision-page, .supervision-detail-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"], form[data-form="forgot-password"]')) return;
     if (!currentRoute.slug) {
       return;
     }

@@ -1,3 +1,4 @@
+import { recoveryTranslations } from "./password-recovery.js";
 import { shiftPlannerTranslations } from "./shift-planner.js";
 import { captchaTranslations } from "./captcha.js";
 import { sessionTranslations } from "./session.js";
@@ -6,6 +7,7 @@ import { inspectionTranslations } from "./inspection.js";
 
 export const translations = {
   en: {
+    ...recoveryTranslations.en,
     ...captchaTranslations.en,
     ...sessionTranslations.en,
     ...monitoringTranslations.en,
@@ -2369,6 +2371,7 @@ export const translations = {
     "yearly_analysis.tooltip_q50_median": "Q50 median: {value} {unit}",
   },
   de: {
+    ...recoveryTranslations.de,
     ...captchaTranslations.de,
     ...sessionTranslations.de,
     ...monitoringTranslations.de,
@@ -4728,6 +4731,7 @@ export const translations = {
     "simulation.sensitivity_driver_annual_distance": "Jährliche Distanz: {distance} km",
   },
   fr: {
+    ...recoveryTranslations.fr,
     ...captchaTranslations.fr,
     ...sessionTranslations.fr,
     ...monitoringTranslations.fr,
@@ -7087,6 +7091,7 @@ export const translations = {
     "simulation.sensitivity_driver_annual_distance": "Distance annuelle : {distance} km",
   },
   it: {
+    ...recoveryTranslations.it,
     ...captchaTranslations.it,
     ...sessionTranslations.it,
     ...monitoringTranslations.it,
