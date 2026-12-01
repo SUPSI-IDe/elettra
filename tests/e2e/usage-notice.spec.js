@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 const DISMISSED_KEY = "elettra.usageNotice.dismissed.v1";
@@ -11,10 +12,11 @@ const installApiMocks = async (context) => {
       });
     }
     return route.fulfill({
-      json: {
+      json: { role: "analyst", company_id: "test-agency",
         id: "usage-notice-user",
         email: "notice@example.invalid",
         full_name: "Notice test",
+        role: "analyst", company_id: "test-agency",
       },
     });
   });
@@ -79,3 +81,5 @@ test("a validated existing session receives the localized notice", async ({ page
     "Non mostrare più questo avviso su questo browser",
   );
 });
+
+installIdentityAgencyFixture(test);

@@ -42,6 +42,24 @@ outbound Cloudflare access and do not provide real bot detection. Follow the
 [Turnstile setup and flow](docs/technical/turnstile.md) before testing registration
 or a challenged login.
 
+## Supervisor workspace
+
+Verified supervisor accounts enter a dedicated read-only workspace, with
+operational navigation blocked. The dashboard shows users, sessions, activity
+and agency summaries, with server-side filters, pagination and history coverage.
+Saved simulations, yearly analyses and supporting resources open in dedicated
+read-only detail views. See [saved-work inspection](docs/technical/supervisor-inspection.md) and the
+[monitoring dashboard](docs/technical/supervisor-dashboard.md).
+Agency-independent identity, cache and historical attribution are described in
+[Global supervisor frontend](docs/technical/global-supervisor.md).
+Its follow-up final regression gate covers the complete source/bundle suites,
+verified affiliation fixtures, a four-language 320-pixel profile and the paired
+backend's full-data restore/conversion proof.
+The paired local cutover is complete: `super@supsi.ch` now has global supervision
+without an agency. [Local verification and data-preservation results](docs/technical/global-supervisor.md)
+are recorded separately from the later combined release/staging/production work.
+See [Supervisor workspace and session lifecycle](docs/technical/supervisor-session.md).
+
 ## Vehicle-block visualization
 
 Saved vehicle blocks open with a space-time diagram that plots time against the
@@ -79,12 +97,18 @@ need a backend mock every API request, including `/api/v1/version`.
 npm run test:e2e
 ```
 
-The production-bundle suite verifies `dist/` after a build:
+The production-bundle suite verifies `dist/` after a local build. This keeps API
+requests on the preview origin, independently of `.env.production`:
 
 ```bash
-npm run build
+npm run build:local
 npm run test:dist
 ```
+
+
+For the combined CAPTCHA/supervision release, see the
+[real API and PostgreSQL integration checks](docs/technical/combined-release-integration.md).
+They use a disposable stack owned by the sibling backend runner.
 
 The staging smoke suite checks the complete local chain:
 

@@ -63,7 +63,8 @@ let currentAgencyResolved = false;
 export const setCurrentAgencyId = (id = '') => {
     currentAgencyId = typeof id === 'string' ? id : String(id ?? '');
     currentAgencyResolved = true;
-    safeSetItem(CURRENT_AGENCY_KEY, currentAgencyId);
+    if (currentAgencyId) safeSetItem(CURRENT_AGENCY_KEY, currentAgencyId);
+    else safeRemoveItem(localStorage, CURRENT_AGENCY_KEY);
     return currentAgencyId;
 };
 
@@ -274,6 +275,8 @@ export const clearDataCache = () => {
     safeRemoveItem(localStorage, BUSES_BY_MODEL_ID_KEY);
     safeRemoveItem(localStorage, CURRENT_USER_KEY);
     safeRemoveItem(localStorage, CURRENT_AGENCY_KEY);
+    safeRemoveItem(localStorage, 'cache.activeYearlyAnalysis');
+    safeRemoveItem(globalThis.sessionStorage, FLASH_KEY);
 
     // Clear agency centroid cache
     try {

@@ -1,8 +1,10 @@
 import { authenticate, AuthApiError } from "../../api/auth";
 import { notifySessionAuthenticated, triggerPartialLoad } from "../../events";
-import { setCurrentUserId, setCurrentAgencyId, clearDataCache } from "../../store";
-import { fetchCurrentUser, fetchAgencyById } from "../../api/user";
-import { markSessionActive } from "../../api/session";
+import { clearDataCache } from "../../store";
+import { loadSessionUserInfo, getSessionRole, isAuthenticated, getSessionNotice, clearSessionNotice } from "../../api/session";
+import { readAccessToken } from "../../api/client.js";
+import { defaultWorkspace } from "../../utils/route-access.js";
+import { SESSION_NOTICE_EVENT } from "../../events.js";
 import { t } from "../../i18n";
 import { createTurnstileWidget } from "../../utils/turnstile-widget.js";
 
@@ -23,23 +25,6 @@ const persistTokens = ({ access_token = "", token_type = "" } = {}) => {
     localStorage.setItem("token_type", token_type);
   }
   return { access_token, token_type };
-};
-
-// User info persistence
-const persistUserInfo = ({
-  email = "",
-  name = "",
-  company = "",
-  agencyId = "",
-  gtfsAgencyId = "",
-  agencyName = "",
-} = {}) => {
-  if (email) localStorage.setItem("user_email", email);
-  if (name) localStorage.setItem("user_name", name);
-  if (company) localStorage.setItem("user_company", company);
-  if (agencyId) localStorage.setItem("user_agency_id", agencyId);
-  if (gtfsAgencyId) localStorage.setItem("user_gtfs_agency_id", gtfsAgencyId);
-  if (agencyName) localStorage.setItem("user_agency_name", agencyName);
 };
 
 // Show feedback message
@@ -70,56 +55,6 @@ const setLoading = (form, isLoading, lockInputs = isLoading) => {
   inputs.forEach(input => {
     input.disabled = lockInputs;
   });
-};
-
-// Fetch user details after login
-const loadUserDetails = async (email, context) => {
-  try {
-    const user = await fetchCurrentUser({ signal: context.signal });
-    if (!context.isActive()) return;
-    
-    let userInfo = {
-      email: user?.email || email,
-      name: user?.full_name || user?.name || user?.username || email?.split("@")[0] || "",
-      company: "",
-      agencyId: "",
-      gtfsAgencyId: "",
-      agencyName: "",
-    };
-
-    // Fetch company details if available
-    const companyId = user?.company_id || user?.agency_id;
-    if (companyId) {
-      userInfo.agencyId = String(companyId);
-      
-      try {
-        const agency = await fetchAgencyById(companyId, { signal: context.signal });
-        if (!context.isActive()) return;
-        if (agency) {
-          const agencyName = agency?.agency_name || agency?.name || "";
-          userInfo.company = agency?.name || agencyName || "";
-          userInfo.agencyName = agencyName || userInfo.company || "";
-          userInfo.gtfsAgencyId = String(agency?.gtfs_agency_id || "").trim();
-          userInfo.agencyId = String(agency?.id || companyId || "").trim();
-        }
-      } catch (agencyError) {
-        if (!context.isActive()) return;
-        console.warn("Could not fetch agency details:", agencyError);
-      }
-    }
-
-    if (!context.isActive()) return;
-    if (user?.id) setCurrentUserId(user.id);
-    if (companyId) setCurrentAgencyId(companyId);
-    persistUserInfo(userInfo);
-    return userInfo;
-  } catch (error) {
-    if (!context.isActive()) return;
-    console.warn("Could not fetch user details:", error);
-    const userInfo = { email, name: email?.split("@")[0] || "", company: "" };
-    persistUserInfo(userInfo);
-    return userInfo;
-  }
 };
 
 // Handle login form submission
@@ -166,17 +101,18 @@ const handleLogin = async (form, feedback, context) => {
 
     showFeedback(feedback, t("login.success"), "success", "login.success");
 
-    // Load user details
-    await loadUserDetails(email, context);
-    if (!context.isActive()) return;
-    markSessionActive();
+    // Credentials alone do not select a workspace; verify the current role.
+    clearSessionNotice();
+    try { await loadSessionUserInfo({ signal: context.signal }); }
+    catch {
+      if (context.isActive() && readAccessToken()) triggerPartialLoad("session-unavailable");
+      return;
+    }
+    if (!context.isActive() || !isAuthenticated()) return;
 
     // Redirect to main page after short delay
     context.scheduleRedirect(() => {
-      updateHeaderUI();
-      
-      // Start from the authenticated workspace overview.
-      triggerPartialLoad("home");
+      triggerPartialLoad(defaultWorkspace(getSessionRole()));
       notifySessionAuthenticated();
     });
 
@@ -191,55 +127,6 @@ const handleLogin = async (form, feedback, context) => {
     feedback?.focus();
   } finally {
     if (context.isActive()) context.setPending(false);
-  }
-};
-
-// Update header UI after login
-const updateHeaderUI = () => {
-  const loginButton = document.querySelector('[data-action="login"]');
-  const userMenu = document.querySelector('.user-menu');
-  const userNameSpan = userMenu?.querySelector('[data-role="user-name"]');
-  const userCompanySpan = userMenu?.querySelector('[data-role="user-company"]');
-  const userSeparator = userMenu?.querySelector('.user-separator');
-  const dropdownEmailSpan = userMenu?.querySelector('.dropdown-email');
-  const nav = document.querySelector('nav');
-
-  const userInfo = {
-    email: localStorage.getItem("user_email") || "",
-    name: localStorage.getItem("user_name") || "",
-    company: localStorage.getItem("user_company") || "",
-  };
-
-  if (loginButton) {
-    loginButton.hidden = true;
-  }
-
-  if (userMenu) {
-    userMenu.hidden = false;
-  }
-
-  // Show nav after login
-  if (nav) {
-    nav.hidden = false;
-  }
-
-  if (userNameSpan) {
-    userNameSpan.textContent = userInfo.name || userInfo.email || "";
-  }
-
-  const hasCompany = Boolean(userInfo.company);
-  
-  if (userSeparator) {
-    userSeparator.hidden = !hasCompany;
-  }
-
-  if (userCompanySpan) {
-    userCompanySpan.textContent = userInfo.company || "";
-    userCompanySpan.hidden = !hasCompany;
-  }
-
-  if (dropdownEmailSpan) {
-    dropdownEmailSpan.textContent = userInfo.email || "";
   }
 };
 
@@ -357,6 +244,12 @@ export const initializeLogin = (container, options = {}) => {
     },
   };
   syncForm();
+  const showSessionNotice = () => {
+    const key = getSessionNotice();
+    if (key && !submitting && !completed) showFeedback(feedback, t(key), "info", key);
+  };
+  showSessionNotice();
+  document.addEventListener(SESSION_NOTICE_EVENT, showSessionNotice);
 
   // Setup password visibility toggle
   const cleanupPasswordToggle = setupPasswordToggle(form);
@@ -413,6 +306,7 @@ export const initializeLogin = (container, options = {}) => {
 
   return () => {
     destroyed = true;
+    document.removeEventListener(SESSION_NOTICE_EVENT, showSessionNotice);
     clearTimeout(redirectTimer);
     requestController.abort();
     captcha?.destroy();

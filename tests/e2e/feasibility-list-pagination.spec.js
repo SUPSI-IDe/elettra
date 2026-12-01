@@ -1,5 +1,7 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
+installIdentityAgencyFixture(test);
 
 const TOTAL_RUNS = 45;
 
@@ -46,7 +48,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { id: "user-1", email: "pagination@example.test" })
+    fulfillJson(route, { role: "analyst", company_id: "test-agency", id: "user-1", email: "pagination@example.test" })
   );
   await page.route("**/api/v1/user/bus-models/**", (route) => {
     const url = new URL(route.request().url());
@@ -71,6 +73,7 @@ test.beforeEach(async ({ page }) => {
   await expect(
     page.locator('[data-role="simulation-runs-pagination"]')
   ).toBeVisible();
+  await expect(page.locator('[data-role="user-company"]')).toHaveText('Test agency');
 });
 
 test("feasibility pagination moves forward, backward, and reaches the final page", async ({

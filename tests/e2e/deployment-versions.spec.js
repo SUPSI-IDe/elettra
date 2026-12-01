@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -12,10 +13,11 @@ test("the version lookup starts while session validation is waiting", async ({ p
   await page.route("**/auth/me", async (route) => {
     await sessionResponse;
     await route.fulfill({
-      json: {
+      json: { role: "analyst", company_id: "test-agency",
         id: "version-test-user",
         email: "version@example.invalid",
         full_name: "Version test",
+        role: "analyst", company_id: "test-agency",
       },
     });
   });
@@ -64,3 +66,5 @@ for (const response of [{ status: 503, json: {} }, { json: {} }]) {
     await expect(page.locator(".about-page")).toBeVisible();
   });
 }
+
+installIdentityAgencyFixture(test);

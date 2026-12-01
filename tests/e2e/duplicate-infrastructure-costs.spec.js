@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { test, expect } from '@playwright/test';
 
 const depot = '11111111-1111-4111-8111-111111111111';
@@ -67,7 +68,7 @@ async function fixture(page, {
   await page.addInitScript(() => {
     localStorage.setItem('access_token', 'local-browser-test'); localStorage.setItem('elettra_lang', 'en');
   });
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: 'user', email: 'local@example.invalid' } }));
   await page.route('**/api/v1/**', route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     let data = [];
@@ -228,3 +229,5 @@ test('mixed source forecast settings are not silently replaced by the first shif
   await expect(page.getByText('The original forecasts are unavailable', { exact: false })).toBeVisible();
   expect(f.submissions).toHaveLength(0);
 });
+
+installIdentityAgencyFixture(test);

@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { guideContent } from "../../guide/content.js";
@@ -15,11 +16,11 @@ test("the optimized bundle opens authenticated home and returns from the guide",
     localStorage.setItem("access_token", "bundle-home-test");
     localStorage.setItem("elettra.usageNotice.dismissed.v1", "true");
   });
-  await context.route("**/auth/me", route => route.fulfill({ json: { id: "bundle-user", email: "bundle@example.invalid" } }));
-  await context.route("**/api/v1/**", route => route.fulfill({ json: { version: "test" } }));
+  await context.route("**/auth/me", route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: "bundle-user", email: "bundle@example.invalid" } }));
   await page.goto("./#landing");
   await expect(page).toHaveURL(/#home$/);
   await expect(page.locator(".home-card")).toHaveCount(6);
+  await expect(page.locator('[data-role="user-company"]')).toHaveText('Test agency');
   await page.goto("./guide/");
   await page.locator('header [data-guide-ui="backToApp"]').click();
   await expect(page).toHaveURL(/#home$/);
@@ -76,3 +77,5 @@ test("the optimized guide packages diagnostic guidance and all current screensho
   }
   expect(errors).toEqual([]);
 });
+
+installIdentityAgencyFixture(test);

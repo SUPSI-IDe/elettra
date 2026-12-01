@@ -20,10 +20,15 @@ import { initializeRegister } from "./pages/Auth/register";
 import { initializeAbout } from "./pages/About/about";
 import { initializeSettings } from "./pages/Account/settings";
 import { initializeHome } from "./pages/Home/home";
+import { initializeSupervisionEntry, initializeSessionUnavailable } from "./pages/Supervision/supervision-entry.js";
+import { initializeInspection } from "./pages/Supervision/inspection.js";
+import { inspectionHash } from "./utils/inspection-target.js";
+import { supervisionView } from "./utils/supervision-views.js";
 import { applyTranslations, getCurrentLang, I18N_CHANGE_EVENT, t } from "./i18n";
-import { isAuthenticated } from "./api/session";
-import { consumeWindowRouteState, normalizeRouteOptions } from "./events";
-import { resolveRouteSlug } from "./utils/route-access";
+import { isAuthenticated, getSessionRole, getSessionUser } from "./api/session";
+import { readAccessToken } from "./api/client.js";
+import { consumeWindowRouteState, normalizeRouteOptions, SESSION_CHANGED_EVENT } from "./events";
+import { resolveRouteSlug, defaultWorkspace } from "./utils/route-access";
 
 const partials = import.meta.glob("./pages/**/*.html", {
   query: "?raw",
@@ -33,6 +38,8 @@ const partials = import.meta.glob("./pages/**/*.html", {
 const slugFrom = (node) => node?.dataset.partial?.trim() || "";
 const SHELL_SECTION_BY_SLUG = {
   home: "home",
+  supervision: "supervision",
+  "supervision-detail": "supervision",
   about: "about",
   settings: "settings",
   buses: "buses",
@@ -55,6 +62,10 @@ const SHELL_SECTION_BY_SLUG = {
 
 const buildHash = (slug, options = {}) => {
   if (!slug) return "";
+  if (slug === "supervision" && supervisionView(options.view) !== "overview") return `supervision?view=${supervisionView(options.view)}`;
+  if (slug === "supervision-detail") {
+    try { return inspectionHash(options); } catch { return slug; }
+  }
   return slug;
 };
 
@@ -150,6 +161,12 @@ export const initializeNavigation = (root = document) => {
 
   let currentCleanup = null;
   let currentRoute = { slug: "", options: {} };
+  let currentScope = "";
+  const sessionScope = () => {
+    const user = getSessionUser();
+    return user ? `${user.id}:${user.role}:${user.company_id}` : "";
+  };
+  const resolveRoute = slug => resolveRouteSlug(slug, isAuthenticated(), getSessionRole(), Boolean(readAccessToken()));
 
   const runCleanup = () => {
     if (typeof currentCleanup === "function") {
@@ -170,7 +187,8 @@ export const initializeNavigation = (root = document) => {
     const activeSection = resolveShellSection(slug);
 
     navLinks.forEach((link) => {
-      const isActive = slugFrom(link) === activeSection;
+      const isActive = slugFrom(link) === activeSection && (!link.dataset.monitorTab ||
+        slug === "supervision" && link.dataset.monitorTab === supervisionView(currentRoute.options.view));
       link.classList.toggle("is-active", isActive);
       if (isActive) {
         link.setAttribute("aria-current", "page");
@@ -204,8 +222,18 @@ export const initializeNavigation = (root = document) => {
     }
 
     let cleanup = null;
+    const initializingRoute = currentRoute;
 
     switch (slug) {
+      case "supervision":
+        cleanup = initializeSupervisionEntry(target, options);
+        break;
+      case "supervision-detail":
+        cleanup = initializeInspection(target, options);
+        break;
+      case "session-unavailable":
+        cleanup = initializeSessionUnavailable(target);
+        break;
       case "home":
         cleanup = initializeHome(target, options);
         break;
@@ -276,11 +304,16 @@ export const initializeNavigation = (root = document) => {
         break;
     }
 
+    if (currentRoute !== initializingRoute) {
+      cleanup?.();
+      return;
+    }
     currentCleanup = cleanup;
   };
 
   const loadAndInitialize = (slug, options = {}, loaderOptions = {}) => {
-    const resolvedSlug = resolveRouteSlug(slug, isAuthenticated());
+    const resolvedSlug = resolveRoute(slug);
+    currentScope = sessionScope();
     const redirected = resolvedSlug !== slug;
     const routeOptions = redirected ? {} : normalizeRouteOptions(options);
 
@@ -339,6 +372,18 @@ export const initializeNavigation = (root = document) => {
   // Update nav visibility based on authentication
   const updateNavVisibility = () => {
     const authenticated = isAuthenticated();
+    const supervisor = getSessionRole() === "supervisor";
+    nav.querySelectorAll("[data-workspace]").forEach(item => {
+      item.hidden = !authenticated || item.dataset.workspace !== (supervisor ? "supervision" : "ordinary");
+    });
+    const logo = nav.querySelector("a.logo");
+    if (logo) {
+      const home = defaultWorkspace(getSessionRole());
+      logo.dataset.partial = home;
+      logo.href = `#${home}`;
+      logo.dataset.i18nAriaLabel = supervisor ? "supervision.logo_label" : "home.logo_label";
+      logo.setAttribute("aria-label", t(logo.dataset.i18nAriaLabel));
+    }
     nav.hidden = !authenticated;
     if (navToggle) {
       navToggle.hidden = !authenticated;
@@ -361,7 +406,7 @@ export const initializeNavigation = (root = document) => {
     event.preventDefault();
     closeNavDrawer();
     const slug = slugFrom(link);
-    loadAndInitialize(slug);
+    loadAndInitialize(slug, link.dataset.monitorTab ? { view: link.dataset.monitorTab } : {});
   });
 
   if (aboutBtn) {
@@ -381,14 +426,15 @@ export const initializeNavigation = (root = document) => {
   updateNavVisibility();
 
   const fromHash = parseHash();
-  const fromHistory = history.state?.route?.slug === fromHash?.slug && fromHash?.slug
+  const fromHistory = history.state?.route?.slug === fromHash?.slug && fromHash?.slug &&
+    (fromHash.slug !== "supervision-detail" || (history.state.route.options?.kind === fromHash.options.kind && history.state.route.options?.id === fromHash.options.id))
     ? {
         slug: history.state.route.slug,
         options: normalizeRouteOptions(history.state.route.options ?? {}),
       }
     : null;
   const fromWindow = fromHash?.slug ? consumeWindowRouteState(fromHash.slug) : null;
-  const defaultSlug = resolveRouteSlug("", isAuthenticated());
+  const defaultSlug = resolveRoute("");
   const initialSlug = fromHistory?.slug || fromHash?.slug || defaultSlug;
   const initialOptions = fromHistory?.options || fromWindow || fromHash?.options || {};
   loadAndInitialize(initialSlug, initialOptions, { hashAction: "replace" });
@@ -403,29 +449,54 @@ export const initializeNavigation = (root = document) => {
     // Update nav visibility when navigating (in case auth status changed)
     updateNavVisibility();
 
-    loadAndInitialize(slug, options);
+    loadAndInitialize(slug, options, { force: slug === "supervision-detail" });
+  });
+
+  document.addEventListener("supervision:view-changed", event => {
+    if (currentRoute.slug !== "supervision" || getSessionRole() !== "supervisor") return;
+    currentRoute.options.view = supervisionView(event.detail?.view);
+    history.replaceState({ route: currentRoute }, "", `#${buildHash("supervision", currentRoute.options)}`);
+    updateShellActiveState("supervision");
+  });
+
+  document.addEventListener(SESSION_CHANGED_EVENT, () => {
+    updateNavVisibility();
+    if (currentScope === sessionScope()) return;
+    runCleanup();
+    container.replaceChildren();
+    loadAndInitialize(currentRoute.slug, currentRoute.options, { force: true, hashAction: "replace" });
+  });
+
+  window.addEventListener("hashchange", () => {
+    const route = parseHash();
+    const sameInspection = route?.slug === "supervision-detail" && currentRoute.slug === route.slug &&
+      route.options.kind === currentRoute.options.kind && route.options.id === currentRoute.options.id;
+    if (route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection) &&
+      (route.slug !== "supervision" || supervisionView(route.options.view) === supervisionView(currentRoute.options.view))) return;
+    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: route?.slug === "supervision-detail" });
   });
 
   window.addEventListener("popstate", (event) => {
-    const fromHistoryState = event.state?.route?.slug
+    const fromHash = parseHash();
+    const fromHistoryState = event.state?.route?.slug &&
+      (fromHash?.slug !== "supervision-detail" || (event.state.route.slug === fromHash.slug && event.state.route.options?.kind === fromHash.options.kind && event.state.route.options?.id === fromHash.options.id))
       ? {
           slug: event.state.route.slug,
           options: normalizeRouteOptions(event.state.route.options ?? {}),
         }
       : null;
-    const fromHash = parseHash();
     const windowRoute = fromHash?.slug ? consumeWindowRouteState(fromHash.slug) : null;
     const targetRoute = fromHistoryState || (fromHash?.slug
       ? { slug: fromHash.slug, options: windowRoute || fromHash.options || {} }
       : null);
     updateNavVisibility();
-    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none" });
+    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none", force: targetRoute?.slug === "supervision-detail" });
   });
 
   document.addEventListener(I18N_CHANGE_EVENT, () => {
     // These forms translate their dynamic state in place. Reloading their
     // partial would discard edited fields or an in-flight authentication request.
-    if (root.querySelector('form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
+    if (root.querySelector('.supervision-page, .supervision-detail-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
     if (!currentRoute.slug) {
       return;
     }

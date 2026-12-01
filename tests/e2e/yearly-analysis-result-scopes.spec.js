@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { fixtureProjectTco } from '../../test-support/project-tco-response.js';
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
@@ -332,7 +333,7 @@ const mountResults = async (
     });
   }
   await page.route("**/auth/me", (route) => route.fulfill({
-    json: { id: "yearly-results-user", email: "yearly-results@example.invalid" },
+    json: { role: "analyst", company_id: "test-agency", id: "yearly-results-user", email: "yearly-results@example.invalid" },
   }));
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -2250,3 +2251,5 @@ test('historical JSON labels its legacy state and never assigns loading fleet em
   expect(exported.shifts.every(shift => shift.emissions === null)).toBe(true);
   expect(exported.general.costs.operatingReconciliation.status).toBe('unavailable');
 });
+
+installIdentityAgencyFixture(test);

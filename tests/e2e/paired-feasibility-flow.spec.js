@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { translations } from "../../src/i18n/translations.js";
@@ -105,7 +106,7 @@ for (const { mode, entry, outcome, guideLanguage } of scenarios) {
         localStorage.setItem("access_token", "local-browser-test");
         localStorage.setItem("elettra_lang", selectedLanguage);
       }, language);
-      await page.route("**/auth/me", route => route.fulfill({json: {id: "user", full_name: "Local test", email: "local@example.invalid"}}));
+      await page.route("**/auth/me", route => route.fulfill({json: { role: "analyst", company_id: "test-agency",id: "user", full_name: "Local test", email: "local@example.invalid"}}));
       await page.route("**/api/v1/**", async route => {
         const request = route.request();
         const path = new URL(request.url()).pathname;
@@ -370,3 +371,5 @@ for (const { mode, entry, outcome, guideLanguage } of scenarios) {
       expect(submitted).toHaveLength(1);
     });
 }
+
+installIdentityAgencyFixture(test);

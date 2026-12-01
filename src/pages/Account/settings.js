@@ -8,15 +8,22 @@ import {
 import {
   handleUnauthorizedSession,
   refreshSessionUserInfo,
+  requireNewLogin,
 } from "../../api/session";
+import { readAccessToken } from "../../api/client.js";
+import { normalizeSessionUser } from "../../utils/session-identity.js";
+import { getCurrentUserId, getCurrentAgencyId } from "../../store.js";
 import { t } from "../../i18n";
 import { toggleFormDisabled, updateFeedback } from "../../ui-helpers";
 import { meetsPasswordMinimumLength } from "../../utils/password-policy";
 
-const isUnauthorizedError = (error) =>
-  error?.status === 401 ||
-  error?.status === 403 ||
-  error?.message === "Could not validate credentials";
+const setSettingsDisabled = (form, disabled) => {
+  toggleFormDisabled(form, disabled);
+  const agency = form?.querySelector("#settings-agency");
+  if (agency) agency.disabled = true;
+};
+
+const isUnauthorizedError = (error) => error?.status === 401;
 
 const resolveDisplayName = (user) =>
   user?.full_name ||
@@ -25,16 +32,17 @@ const resolveDisplayName = (user) =>
   "";
 
 const resolveAgencyName = async (user) => {
+  if (user.agency_scope === "global") return "";
+  const companyId = user.company_id;
   const cachedAgencyName =
     localStorage.getItem("user_company") ||
     localStorage.getItem("user_agency_name") ||
     "";
 
-  if (cachedAgencyName) {
+  if (cachedAgencyName && getCurrentUserId() === user.id && getCurrentAgencyId() === companyId && localStorage.getItem("user_agency_id") === companyId) {
     return cachedAgencyName;
   }
 
-  const companyId = user?.company_id || user?.agency_id;
   if (!companyId) {
     return "";
   }
@@ -65,8 +73,11 @@ const fillForms = async (section, user) => {
   }
 
   if (agencyInput) {
+    agencyInput.closest(".form-group").hidden = user.agency_scope === "global";
     agencyInput.value = await resolveAgencyName(user);
   }
+  const scope = section.querySelector('[data-role="settings-scope"]');
+  if (scope) scope.hidden = user.agency_scope !== "global";
 };
 
 export const initializeSettings = async (root = document) => {
@@ -85,11 +96,26 @@ export const initializeSettings = async (root = document) => {
   }
 
   let currentUser = null;
+  const controller = new AbortController();
+  const token = readAccessToken();
+  const active = () => !controller.signal.aborted && readAccessToken() === token && section.isConnected;
+  const cleanup = () => {
+    controller.abort();
+    profileForm.removeEventListener("submit", handleProfileSubmit);
+    passwordForm.removeEventListener("submit", handlePasswordSubmit);
+  };
+  setSettingsDisabled(profileForm, true);
+  setSettingsDisabled(passwordForm, true);
 
   try {
-    currentUser = await fetchCurrentUser();
+    currentUser = normalizeSessionUser(await fetchCurrentUser({ signal: controller.signal }));
+    if (!active()) return () => controller.abort();
     await fillForms(section, currentUser);
+    if (!active()) return () => controller.abort();
+    setSettingsDisabled(profileForm, false);
+    setSettingsDisabled(passwordForm, false);
   } catch (error) {
+    if (!active()) return () => controller.abort();
     if (isUnauthorizedError(error)) {
       handleUnauthorizedSession();
       return null;
@@ -100,10 +126,12 @@ export const initializeSettings = async (root = document) => {
       error?.message || t("settings.load_error"),
       "error"
     );
+    return () => controller.abort();
   }
 
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
+    if (!active()) return;
 
     const formData = new FormData(profileForm);
     const fullName = formData.get("full_name")?.toString().trim() || "";
@@ -120,17 +148,24 @@ export const initializeSettings = async (root = document) => {
     }
 
     updateFeedback(profileFeedback, t("settings.profile_saving"), "info");
-    toggleFormDisabled(profileForm, true);
+    setSettingsDisabled(profileForm, true);
 
     try {
-      await updateCurrentUser({
+      const updated = await updateCurrentUser({
         full_name: fullName,
         email,
-      });
+      }, { signal: controller.signal });
+      if (!active()) return;
+      if ((updated?.email ?? email).trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) {
+        requireNewLogin("session.email_changed");
+        return;
+      }
       currentUser = await refreshSessionUserInfo();
+      if (!active() || !currentUser) return;
       await fillForms(section, currentUser);
       updateFeedback(profileFeedback, t("settings.profile_success"), "success");
     } catch (error) {
+      if (!active()) return;
       if (isUnauthorizedError(error)) {
         handleUnauthorizedSession();
         return;
@@ -142,12 +177,13 @@ export const initializeSettings = async (root = document) => {
         "error"
       );
     } finally {
-      toggleFormDisabled(profileForm, false);
+      if (active()) setSettingsDisabled(profileForm, false);
     }
   };
 
   const handlePasswordSubmit = async (event) => {
     event.preventDefault();
+    if (!active()) return;
 
     const formData = new FormData(passwordForm);
     const currentPassword =
@@ -168,13 +204,15 @@ export const initializeSettings = async (root = document) => {
     }
 
     updateFeedback(passwordFeedback, t("settings.password_saving"), "info");
-    toggleFormDisabled(passwordForm, true);
+    setSettingsDisabled(passwordForm, true);
 
     try {
-      await changePassword(currentPassword, newPassword);
+      await changePassword(currentPassword, newPassword, { signal: controller.signal });
+      if (!active()) return;
       passwordForm.reset();
-      updateFeedback(passwordFeedback, t("password.success"), "success");
+      requireNewLogin("session.password_changed");
     } catch (error) {
+      if (!active()) return;
       if (isUnauthorizedError(error)) {
         handleUnauthorizedSession();
         return;
@@ -186,15 +224,12 @@ export const initializeSettings = async (root = document) => {
         "error"
       );
     } finally {
-      toggleFormDisabled(passwordForm, false);
+      if (active()) setSettingsDisabled(passwordForm, false);
     }
   };
 
   profileForm.addEventListener("submit", handleProfileSubmit);
   passwordForm.addEventListener("submit", handlePasswordSubmit);
 
-  return () => {
-    profileForm.removeEventListener("submit", handleProfileSubmit);
-    passwordForm.removeEventListener("submit", handlePasswordSubmit);
-  };
+  return cleanup;
 };

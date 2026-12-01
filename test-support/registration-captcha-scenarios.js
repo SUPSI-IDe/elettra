@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "./identity-agency-fixture.js";
 import { translations } from "../src/i18n/translations.js";
 import { captchaTestToken, mockTurnstile, turnstileScriptUrl } from "./turnstile-fixture.js";
 
@@ -8,11 +9,12 @@ const agency = {
 const password = "Unique!Passw0rdXy";
 
 export function registerRegistrationCaptchaTests(test, expect) {
+  installIdentityAgencyFixture(test);
   const fixtures = new WeakMap();
 
   test.beforeEach(async ({ page }) => {
     const fixture = { posts: [], unexpected: [], apiOrigins: [],
-      response: { status: 200, json: { id: "new-user", role: "analyst" } } };
+      response: { status: 200, json: { id: "new-user", role: "analyst", company_id: "test-agency" } } };
     fixtures.set(page, fixture);
     await page.addInitScript(() => {
       localStorage.setItem("elettra.usageNotice.dismissed.v1", "true");

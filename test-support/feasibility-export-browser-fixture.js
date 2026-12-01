@@ -54,11 +54,12 @@ export async function mountFeasibilityExport(page, baseURL, { mode = 'joint', la
     localStorage.setItem('elettra_lang', lang);
     localStorage.setItem('elettra.usageNotice.dismissed.v1', 'true');
   }, language);
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'fixture@example.invalid', role: 'analyst' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'fixture@example.invalid', role: 'analyst', company_id: "test-agency" } }));
   await page.route('**/api/v1/**', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
     requests.push({ method: request.method(), path });
     if (request.method() !== 'GET') { unexpected.push(`${request.method()} ${path}`); return route.fulfill({ status: 500, json: {} }); }
+    if (path === '/api/v1/agency/agencies/test-agency') return route.fulfill({json:{id:'test-agency',agency_name:'Test agency'}});
     if (path === '/api/v1/version') return route.fulfill({ json: { version: 'feasibility-export-test' } });
     const run = runs.find(row => path === `/api/v1/simulation/optimization-runs/${row.id}`);
     if (run) return route.fulfill(await runResponse?.(run, requests) ?? { json: run });

@@ -726,6 +726,14 @@ nav .nav-links li {
   margin: 0;
 }
 
+nav .supervision-nav > h2 {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-sidebar-text);
+  font-size: var(--font-size-xl);
+}
+nav .supervision-nav > ul { list-style: none; margin: 0; padding: 0; }
+
 nav .nav-links .nav-section-title {
   padding: var(--space-md) var(--space-md) var(--space-2xs);
   color: var(--color-sidebar-text);
@@ -3431,3 +3439,6 @@ table input[type="checkbox"] {
 .gtfs-disclosure__content .gtfs-metadata { margin-top: 0; }
 .shift-gtfs-field { grid-column: 1 / -1; }
 .shift-gtfs-field small { display: block; margin-top: .4rem; color: #475569; }
+
+nav .nav-links [data-workspace][hidden], .session-role[hidden] { display: none; }
+.session-role { font-size: .75rem; padding: .15rem .45rem; border: 1px solid var(--border-light); border-radius: 1rem; }

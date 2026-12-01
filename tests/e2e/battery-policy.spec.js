@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { test, expect } from '@playwright/test';
 
 test('annual exports preserve the unrounded SOC window and recorded SOH assumptions', async ({ page }) => {
@@ -48,7 +49,7 @@ async function fixture(page, { input = {}, result = false, hvacUnavailable = fal
     localStorage.setItem('access_token', 'local-browser-test');
     localStorage.setItem('elettra_lang', 'en');
   });
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: 'user', email: 'local@example.invalid' } }));
   // Every API request, including writes, is fulfilled locally. Nothing reaches staging.
   await page.route('**/api/v1/**', route => {
     const request = route.request(), path = new URL(request.url()).pathname;
@@ -384,3 +385,5 @@ test('optional timing defaults are submitted while collapsed and invalid edits r
   await expect.poll(()=>submissions.length).toBe(1);
   expect(submissions[0]).toMatchObject({session_connection_minutes:1,layover_reduction_minutes:0});
 });
+
+installIdentityAgencyFixture(test);

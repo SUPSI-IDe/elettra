@@ -79,8 +79,9 @@ Configured in `docker/nginx.conf.template`.
    the form mounts Turnstile and includes a fresh token on the next submission
 3. Backend returns a JWT access token
 4. Frontend stores token in `localStorage`
-5. All subsequent API calls include `Authorization: Bearer <token>` header
-6. On HTTP 401 from an API request carrying an `Authorization` header, the
+5. Frontend verifies identity and role with `/auth/me` before opening the workspace
+6. Authenticated API calls include `Authorization: Bearer <token>` header
+7. On HTTP 401 from an API request carrying the current credential, the
    frontend clears the session and redirects to login. Public authentication
    errors remain in their form; HTTP 403 does not trigger that global redirect
 
@@ -96,10 +97,18 @@ Relevant source: `src/api/client.js`, `src/api/session.js`, `src/api/auth.js`
 ## Session management
 
 - Token is stored in `localStorage` as `access_token`
-- `isAuthenticated()` checks for token presence
+- `isAuthenticated()` requires an in-memory identity verified by `/auth/me`
+  and bound to the current token
 - A global fetch interceptor (`installAuthRedirectHandler`) monitors HTTP 401
-  responses to API requests carrying an `Authorization` header
-- Protected pages redirect to login if no valid session exists
+  responses to API requests carrying the current credential
+- Supervisors enter a dedicated workspace; operational navigation stays closed
+- Protected pages redirect to login without a token. Transient verification
+  failures retain the token and show a retry/logout screen
+- Logout revokes the server session and clears local private caches; successful
+  email/password changes require a new login
+
+See [Supervisor workspace and session lifecycle](supervisor-session.md) for
+navigation rules, session changes, and regression coverage.
 
 ---
 

@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 const busModel = {
@@ -47,7 +48,7 @@ const installSession = async (page, lang = "en") => {
     localStorage.setItem("elettra_lang", lang);
   }, { lang });
   await page.route("**/auth/me", (route) =>
-    fulfillJson(route, { id: "user-1", email: "fleet@example.test" })
+    fulfillJson(route, { role: "analyst", company_id: "test-agency", id: "user-1", email: "fleet@example.test" })
   );
   await page.route("**/api/v1/**", (route) => fulfillJson(route, []));
 };
@@ -309,3 +310,5 @@ test("detail popup content remains inert when API values contain markup", async 
   expect(result.scripts).toBe(0);
   expect(result.title).toContain("<img");
 });
+
+installIdentityAgencyFixture(test);

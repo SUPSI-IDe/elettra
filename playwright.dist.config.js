@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+process.env.ELETTRA_E2E_VERSION = "test";
+
 export default defineConfig({
   testDir: "./tests/dist",
   fullyParallel: false,

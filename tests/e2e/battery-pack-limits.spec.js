@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from '@playwright/test';
 
 const modelA = { id: 'model-a', user_id: 'user', name: 'Bus A', specs: { min_battery_packs: 10, max_battery_packs: 16, battery_pack_cost_chf: 6000 } };
@@ -9,7 +10,7 @@ async function setup(page, { lang = 'en', models = [modelA, modelB], details, mo
     localStorage.setItem('access_token', 'test');
     localStorage.setItem('elettra_lang', lang);
   }, lang);
-  await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'local@example.invalid' } }));
+  await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: 'user', email: 'local@example.invalid' } }));
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -292,3 +293,5 @@ test('missing mode and invalid collapsed infrastructure costs are revealed befor
   await expect(confirm).not.toBeVisible();
   expect(writes).toEqual([]);
 });
+
+installIdentityAgencyFixture(test);

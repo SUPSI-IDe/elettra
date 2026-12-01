@@ -32,7 +32,7 @@ export function registerLoginCaptchaTests(test, expect) {
     }));
     await page.route("**/auth/me", async route => {
       if (fixture.waitProfile) await fixture.waitProfile;
-      await route.fulfill({ json: { id: "login-user", email, full_name: "Ada Rossi", company_id: "demo-agency" } });
+      await route.fulfill({ json: { id: "login-user", role: "analyst", email, full_name: "Ada Rossi", company_id: "demo-agency" } });
     });
     await page.route("**/runtime-config.json", route => route.fulfill({ json: {
       TURNSTILE_MODE: "local", TURNSTILE_SITE_KEY: "1x00000000000000000000AA",

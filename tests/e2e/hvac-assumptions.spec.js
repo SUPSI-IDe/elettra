@@ -1,10 +1,11 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { test, expect } from '@playwright/test';
 
 test('HVAC details and authenticated inputs are requested only when needed', async ({page}) => {
   const requests=[];
   await page.addInitScript(() => {localStorage.setItem('access_token','hvac-test');localStorage.setItem('elettra_lang','en');});
   await page.route('**/api/v1/**',route=>route.fulfill({json:[]}));
-  await page.route('**/auth/me',route=>route.fulfill({json:{id:'test',role:'analyst'}}));
+  await page.route('**/auth/me',route=>route.fulfill({json:{id:'test',role:'analyst', company_id: "test-agency"}}));
   await page.route('**/auxiliary-assumptions*', route => {
     requests.push({url:route.request().url(),auth:route.request().headers().authorization});
     return route.fulfill({json:{schema_version:1,weather_inputs:{},runs:[{temperature_c:17,
@@ -38,3 +39,5 @@ test('HVAC details and authenticated inputs are requested only when needed', asy
     expect(bounds.x+bounds.width).toBeLessThanOrEqual(page.viewportSize().width);
   }
 });
+
+installIdentityAgencyFixture(test);

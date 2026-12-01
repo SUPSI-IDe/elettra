@@ -1,347 +1,200 @@
-import { fetchCurrentUser, fetchAgencyById } from "./user";
-import { getCurrentUserId, setCurrentUserId, getCurrentAgencyId, setCurrentAgencyId, clearDataCache } from "../store";
-import { triggerPartialLoad } from "../events";
-import { readAccessToken } from "./client";
+import { fetchCurrentUser, fetchAgencyById } from "./user.js";
+import { revokeSession } from "./auth.js";
+import { readAccessToken } from "./client.js";
+import { getCurrentUserId, setCurrentUserId, setCurrentAgencyId, clearDataCache } from "../store.js";
+import { triggerPartialLoad, SESSION_CHANGED_EVENT, SESSION_NOTICE_EVENT } from "../events.js";
+import { SessionIdentity } from "../utils/session-identity.js";
+import { t } from "../i18n/index.js";
 
-let sessionElementsRef = null;
-let unauthorizedRedirectPending = false;
+const identity = new SessionIdentity();
+const INFO_KEYS = ["user_email", "user_name", "user_company", "user_agency_id", "user_gtfs_agency_id", "user_agency_name", "user_role"];
+let elements = null;
+let sessionNotice = null;
 
-const getUserInfo = () => ({
-  email: localStorage.getItem("user_email") || "",
-  name: localStorage.getItem("user_name") || "",
-  company: localStorage.getItem("user_company") || "",
-  agencyId: localStorage.getItem("user_agency_id") || "",
-  gtfsAgencyId: localStorage.getItem("user_gtfs_agency_id") || "",
-  agencyName: localStorage.getItem("user_agency_name") || "",
-});
-
-const persistUserInfo = ({
-  email = "",
-  name = "",
-  company = "",
-  agencyId = "",
-  gtfsAgencyId = "",
-  agencyName = "",
-} = {}) => {
-  if (email) localStorage.setItem("user_email", email);
-  if (name) localStorage.setItem("user_name", name);
-  if (company) localStorage.setItem("user_company", company);
-  if (agencyId) localStorage.setItem("user_agency_id", agencyId);
-  if (gtfsAgencyId) localStorage.setItem("user_gtfs_agency_id", gtfsAgencyId);
-  if (agencyName) localStorage.setItem("user_agency_name", agencyName);
+export const getSessionUser = () => identity.get(readAccessToken());
+export const getSessionRole = () => getSessionUser()?.role ?? null;
+export const isAuthenticated = () => Boolean(getSessionUser());
+export const getSessionNotice = () => sessionNotice;
+export const clearSessionNotice = () => { sessionNotice = null; };
+const changed = () => document.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
+const notice = key => {
+  sessionNotice = key;
+  document.dispatchEvent(new CustomEvent(SESSION_NOTICE_EVENT));
 };
 
-const clearUserData = () => {
-  localStorage.removeItem("access_token");
-  localStorage.removeItem("token_type");
-  localStorage.removeItem("cache.currentUser.id");
-  localStorage.removeItem("cache.currentUser.agencyId");
-  localStorage.removeItem("user_email");
-  localStorage.removeItem("user_name");
-  localStorage.removeItem("user_company");
-  localStorage.removeItem("user_agency_id");
-  localStorage.removeItem("user_gtfs_agency_id");
-  localStorage.removeItem("user_agency_name");
-  localStorage.removeItem("remember_email");
+const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_company") || "") => {
+  if (!elements) return;
+  const loggedIn = Boolean(user);
+  if (elements.loginButton) elements.loginButton.hidden = loggedIn;
+  if (elements.userMenu) elements.userMenu.hidden = !loggedIn;
+  if (elements.userName) elements.userName.textContent = user?.full_name || user?.email || "";
+  if (elements.userCompany) {
+    const global = user?.agency_scope === "global";
+    elements.userCompany.textContent = loggedIn ? (global ? t("session.scope.global") : company) : "";
+    elements.userCompany.hidden = !loggedIn || (!global && !company);
+    if (loggedIn && global) elements.userCompany.dataset.i18n = "session.scope.global";
+    else delete elements.userCompany.dataset.i18n;
+  }
+  if (elements.separator) elements.separator.hidden = !loggedIn || (user?.agency_scope !== "global" && !company);
+  if (elements.userEmail) elements.userEmail.textContent = user?.email || "";
+  if (elements.roleBadge) {
+    elements.roleBadge.hidden = !loggedIn;
+    if (loggedIn) {
+      elements.roleBadge.dataset.i18n = `session.role.${user.role}`;
+      elements.roleBadge.textContent = t(`session.role.${user.role}`);
+    } else {
+      elements.roleBadge.textContent = "";
+      delete elements.roleBadge.dataset.i18n;
+    }
+  }
 };
 
-const isUnauthorizedError = (error) =>
-  error?.status === 401 ||
-  error?.status === 403 ||
-  error?.message === "Could not validate credentials";
-
-export const isAuthenticated = () => {
-  const token = readAccessToken();
-  return Boolean(token && token.length > 0);
-};
+const clearIdentityInfo = () => INFO_KEYS.forEach(key => localStorage.removeItem(key));
 
 export const clearSessionState = () => {
+  identity.clear();
   clearDataCache();
-  setCurrentUserId("");
-  setCurrentAgencyId("");
-  clearUserData();
+  clearIdentityInfo();
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("token_type");
+  localStorage.removeItem("remember_email");
+  updateUI(null);
 };
 
-export const markSessionActive = () => {
-  unauthorizedRedirectPending = false;
+export const handleUnauthorizedSession = () => {
+  clearSessionState();
+  notice("session.expired");
+  changed();
+  triggerPartialLoad("login");
 };
+
+export const requireNewLogin = key => {
+  clearSessionState();
+  notice(key);
+  changed();
+  triggerPartialLoad("login");
+};
+
+export const loadSessionUserInfo = async ({ signal, notify = false } = {}) => {
+  const token = readAccessToken();
+  if (!token) return null;
+  const previous = getSessionUser();
+  const check = identity.begin(token);
+  clearIdentityInfo();
+  updateUI(null);
+  const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000);
+  const current = () => !signal?.aborted && identity.isCurrent(check, readAccessToken());
+  try {
+    const user = await fetchCurrentUser({ signal: requestSignal });
+    if (!current()) return null;
+    const verified = identity.accept(check, user, readAccessToken());
+    if (!verified) return null;
+    if (getCurrentUserId() !== verified.id || previous?.role !== verified.role || previous?.company_id !== verified.company_id) clearDataCache();
+    clearIdentityInfo();
+    setCurrentUserId(verified.id);
+    setCurrentAgencyId(verified.company_id);
+    localStorage.setItem("user_email", verified.email);
+    localStorage.setItem("user_name", verified.full_name);
+    if (verified.company_id !== null) localStorage.setItem("user_agency_id", verified.company_id);
+    updateUI(verified, "");
+    if (verified.company_id) {
+      const agency = await fetchAgencyById(verified.company_id, { signal: requestSignal });
+      if (!current()) return null;
+      const company = typeof (agency?.agency_name ?? agency?.name) === "string" ? (agency.agency_name ?? agency.name) : "";
+      localStorage.setItem("user_company", company);
+      localStorage.setItem("user_agency_name", company);
+      localStorage.setItem("user_gtfs_agency_id", typeof agency?.gtfs_agency_id === "string" ? agency.gtfs_agency_id : "");
+      updateUI(verified, company);
+    }
+    if (notify) changed();
+    return verified;
+  } catch (error) {
+    if (!current()) return null;
+    if (error?.status === 401) {
+      handleUnauthorizedSession();
+    } else {
+      identity.clear();
+      clearDataCache();
+      clearIdentityInfo();
+      updateUI(null);
+      if (notify) changed();
+    }
+    throw error;
+  }
+};
+
+export const refreshSessionUserInfo = () => loadSessionUserInfo({ notify: true });
 
 export const resolveUserId = async () => {
-  const cached = getCurrentUserId();
-  if (cached) {
-    return cached;
-  }
-
-  const user = await fetchCurrentUser();
-  const id = user?.id ?? "";
-
-  if (!id) {
-    throw new Error("Unable to resolve current user.");
-  }
-
-  setCurrentUserId(id);
+  if (!getSessionUser()) await loadSessionUserInfo();
+  const id = getSessionUser()?.id;
+  if (!id) throw new Error("Unable to resolve current user.");
   return id;
 };
 
 export const resolveAgencyId = async () => {
-  const cached = getCurrentAgencyId();
-  if (cached) {
-    return cached;
-  }
-
-  const user = await fetchCurrentUser();
-  const agencyId = user?.company_id ?? user?.agency_id ?? "";
-
-  if (!agencyId) {
-    // User may not have an agency assigned - this is not an error
-    return "";
-  }
-
-  setCurrentAgencyId(agencyId);
-  return agencyId;
+  if (!getSessionUser()) await loadSessionUserInfo();
+  return getSessionUser()?.company_id ?? "";
 };
 
-// UI State Management
-const updateUIState = (elements, loggedIn, userInfo = {}) => {
-  const { loginButton, userMenu, userNameSpan, userCompanySpan, userSeparator, userEmailSpan, dropdownEmailSpan } = elements;
-
-  if (loginButton) {
-    loginButton.hidden = loggedIn;
-  }
-
-  if (userMenu) {
-    userMenu.hidden = !loggedIn;
-  }
-
-  if (userNameSpan) {
-    userNameSpan.textContent = userInfo.name || userInfo.email || "";
-  }
-
-  // Show separator only if both name and company exist
-  const hasCompany = Boolean(userInfo.company);
-  
-  if (userSeparator) {
-    userSeparator.hidden = !hasCompany;
-  }
-
-  if (userCompanySpan) {
-    userCompanySpan.textContent = userInfo.company || "";
-    userCompanySpan.hidden = !hasCompany;
-  }
-
-  if (userEmailSpan) {
-    userEmailSpan.textContent = userInfo.email || "";
-  }
-
-  if (dropdownEmailSpan) {
-    dropdownEmailSpan.textContent = userInfo.email || "";
-  }
-};
-
-// Fetch and update user info from API
-const loadUserInfo = async (elements, email) => {
-  try {
-    const user = await fetchCurrentUser();
-    
-    // Extract basic user info
-    let userInfo = {
-      email: user?.email || email,
-      name: user?.full_name || user?.name || user?.username || email?.split("@")[0] || "",
-      company: "",
-      agencyId: "",
-      gtfsAgencyId: "",
-      agencyName: "",
-    };
-
-    // If user has a company_id, fetch the company details
-    const companyId = user?.company_id || user?.agency_id;
-    if (companyId) {
-      // Store the agency ID for filtering routes
-      setCurrentAgencyId(companyId);
-      userInfo.agencyId = String(companyId);
-      
-      try {
-        const agency = await fetchAgencyById(companyId);
-        if (agency) {
-          const agencyName = agency?.agency_name || agency?.name || "";
-          userInfo.company = agency?.name || agencyName || "";
-          userInfo.agencyName = agencyName || userInfo.company || "";
-          userInfo.gtfsAgencyId = String(agency?.gtfs_agency_id || "").trim();
-          userInfo.agencyId = String(agency?.id || companyId || "").trim();
-        }
-      } catch (agencyError) {
-        console.warn("Could not fetch agency details:", agencyError);
-      }
-    }
-
-    persistUserInfo(userInfo);
-    updateUIState(elements, true, userInfo);
-    unauthorizedRedirectPending = false;
-    
-    if (user?.id) {
-      setCurrentUserId(user.id);
-    }
-
-    return true;
-  } catch (error) {
-    console.warn("Could not fetch user details:", error);
-
-    if (isUnauthorizedError(error)) {
-      handleUnauthorizedSession();
-      return false;
-    }
-
-    const userInfo = { email, name: email?.split("@")[0] || "", company: "" };
-    persistUserInfo(userInfo);
-    updateUIState(elements, true, userInfo);
-    return true;
-  }
-};
-
-// Navigate to Login Page
-const navigateToLogin = () => {
-  triggerPartialLoad("login");
-};
-
-export const refreshSessionUserInfo = async () => {
-  if (!sessionElementsRef || !isAuthenticated()) {
-    return null;
-  }
-
-  const email = localStorage.getItem("user_email") || "";
-  const sessionIsValid = await loadUserInfo(sessionElementsRef, email);
-  if (!sessionIsValid) {
-    return null;
-  }
-
-  return getUserInfo();
-};
-
-export const handleUnauthorizedSession = () => {
-  if (unauthorizedRedirectPending) {
-    return;
-  }
-
-  unauthorizedRedirectPending = true;
+export const logoutSession = () => {
+  // Capture/start the authorized request before erasing the local credential.
+  const request = revokeSession({ signal: AbortSignal.timeout(5000) });
   clearSessionState();
-
-  if (sessionElementsRef) {
-    updateUIState(sessionElementsRef, false, {});
-  }
-
-  const nav = document.querySelector("nav");
-  if (nav) {
-    nav.hidden = true;
-  }
-
+  notice(null);
+  changed();
   triggerPartialLoad("login");
+  return request.catch(() => {
+    if (!readAccessToken()) notice("session.logout_unconfirmed");
+  });
 };
 
-// Logout Handler
-const handleLogout = (elements) => {
-  clearSessionState();
-  unauthorizedRedirectPending = false;
-  updateUIState(elements, false, {});
-  console.log("Logged out successfully.");
-  
-  // Close user menu if open
-  const dropdown = elements.userMenu?.querySelector(".user-menu-dropdown");
-  const toggle = elements.userMenu?.querySelector(".user-menu-toggle");
-  if (dropdown) {
-    dropdown.hidden = true;
-  }
-  if (toggle) {
-    toggle.setAttribute("aria-expanded", "false");
-  }
-  
-  // Redirect to login page
-  triggerPartialLoad("login");
-};
-
-// Initialize User Menu
-const initializeUserMenu = (elements) => {
-  const { userMenu } = elements;
-  if (!userMenu) return;
-
-  const toggle = userMenu.querySelector(".user-menu-toggle");
-  const dropdown = userMenu.querySelector(".user-menu-dropdown");
-
+const initializeUserMenu = () => {
+  const menu = elements.userMenu;
+  const toggle = menu?.querySelector(".user-menu-toggle");
+  const dropdown = menu?.querySelector(".user-menu-dropdown");
   if (!toggle || !dropdown) return;
-
-  // Toggle dropdown on click
-  toggle.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isExpanded = toggle.getAttribute("aria-expanded") === "true";
-    toggle.setAttribute("aria-expanded", !isExpanded);
-    dropdown.hidden = isExpanded;
+  const close = () => { dropdown.hidden = true; toggle.setAttribute("aria-expanded", "false"); };
+  toggle.addEventListener("click", event => {
+    event.stopPropagation();
+    const expanded = toggle.getAttribute("aria-expanded") === "true";
+    toggle.setAttribute("aria-expanded", String(!expanded));
+    dropdown.hidden = expanded;
   });
-
-  // Close dropdown when clicking outside
-  document.addEventListener("click", (e) => {
-    if (!userMenu.contains(e.target)) {
-      toggle.setAttribute("aria-expanded", "false");
-      dropdown.hidden = true;
-    }
-  });
-
-  // Handle dropdown actions
-  dropdown.addEventListener("click", (e) => {
-    const button = e.target.closest("button[data-action]");
-    if (!button) return;
-
-    const action = button.dataset.action;
-    
-    if (action === "logout") {
-      handleLogout(elements);
-    } else if (action === "account-settings") {
-      triggerPartialLoad("settings");
-      dropdown.hidden = true;
-      toggle.setAttribute("aria-expanded", "false");
-    }
+  document.addEventListener("click", event => { if (!menu.contains(event.target)) close(); });
+  dropdown.addEventListener("click", event => {
+    const action = event.target.closest("button[data-action]")?.dataset.action;
+    if (action === "logout") { close(); void logoutSession(); }
+    if (action === "account-settings") { close(); triggerPartialLoad("settings"); }
   });
 };
 
-// Main Initialization - renamed to avoid conflict with login page
-export const initializeSession = async (loginButton) => {
-  const userSection = document.querySelector(".user-section");
-  const userMenu = userSection?.querySelector(".user-menu");
-  const userNameSpan = userMenu?.querySelector('[data-role="user-name"]');
-  const userSeparator = userMenu?.querySelector('.user-separator');
-  const userCompanySpan = userMenu?.querySelector('[data-role="user-company"]');
-  const userEmailSpan = userMenu?.querySelector('[data-role="user-email"]');
-  const dropdownEmailSpan = userMenu?.querySelector('.dropdown-email');
-
-  const elements = {
-    loginButton,
-    userMenu,
-    userNameSpan,
-    userSeparator,
-    userCompanySpan,
-    userEmailSpan,
-    dropdownEmailSpan,
+export const initializeSession = async loginButton => {
+  const menu = document.querySelector(".user-section .user-menu");
+  elements = { loginButton, userMenu: menu,
+    userName: menu?.querySelector('[data-role="user-name"]'), userCompany: menu?.querySelector('[data-role="user-company"]'),
+    separator: menu?.querySelector(".user-separator"), userEmail: menu?.querySelector('[data-role="user-email"]'),
+    roleBadge: menu?.querySelector('[data-role="session-role"]'),
   };
-  sessionElementsRef = elements;
-
-  // Set initial UI state
-  const authenticated = isAuthenticated();
-  const userInfo = getUserInfo();
-  updateUIState(elements, authenticated, userInfo);
-
-  // Login button click handler - navigate to login page
-  loginButton?.addEventListener("click", () => {
-    navigateToLogin();
-  });
-
-  // Initialize user menu
-  initializeUserMenu(elements);
-
-  // Validate the persisted session before allowing access to protected pages.
-  if (authenticated) {
-    const sessionIsValid = await loadUserInfo(elements, userInfo.email);
-    if (!sessionIsValid) {
-      return false;
+  updateUI(null);
+  loginButton?.addEventListener("click", () => triggerPartialLoad("login"));
+  initializeUserMenu();
+  window.addEventListener("storage", async event => {
+    if (event.key !== "access_token" && event.key !== null) return;
+    identity.clear();
+    clearDataCache();
+    clearIdentityInfo();
+    updateUI(null);
+    changed();
+    if (!readAccessToken()) {
+      clearSessionState();
+      triggerPartialLoad("login");
+      return;
     }
+    try { await loadSessionUserInfo({ notify: true }); } catch { /* The retry page keeps a transient failure closed. */ }
+  });
+  if (readAccessToken()) {
+    try { await loadSessionUserInfo(); } catch { /* Navigation renders the retry/login state. */ }
   }
-
-  return authenticated;
+  return isAuthenticated();
 };

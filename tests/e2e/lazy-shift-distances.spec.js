@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
 
 test("the feasibility form loads only visible distances until distance sorting requires all rows", async ({ page }) => {
@@ -28,7 +29,7 @@ test("the feasibility form loads only visible distances until distance sorting r
     localStorage.setItem("elettra_lang", "en");
   });
   await page.route("**/auth/me", (route) =>
-    route.fulfill({ json: { id: "user", email: "local@example.invalid" } })
+    route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: "user", email: "local@example.invalid" } })
   );
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -93,3 +94,5 @@ test("the feasibility form loads only visible distances until distance sorting r
   expect(distanceRequests).not.toContain("shift-000");
   expect(shiftDetailRequests).toBe(0);
 });
+
+installIdentityAgencyFixture(test);

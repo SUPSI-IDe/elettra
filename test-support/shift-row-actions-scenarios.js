@@ -1,3 +1,4 @@
+import { installIdentityAgencyFixture } from "./identity-agency-fixture.js";
 import { test as base, expect } from '@playwright/test';
 import { translations } from '../src/i18n/translations.js';
 
@@ -27,7 +28,7 @@ const test = base.extend({
         localStorage.setItem('elettra_lang', 'en');
         localStorage.setItem('elettra.usageNotice.dismissed.v1', 'true');
       });
-      await page.route('**/auth/me', route => route.fulfill({ json: { id: 'user', email: 'shift-actions@example.invalid' } }));
+      await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: 'user', email: 'shift-actions@example.invalid' } }));
       await page.route('**/api/v1/**', async route => {
         const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
         if (method === 'GET') state.reads.push(path);
@@ -40,7 +41,8 @@ const test = base.extend({
           return route.fulfill({ status: 204 });
         }
         let json;
-        if (path.endsWith('/version')) json = { version: 'test' };
+        if (path === '/api/v1/agency/agencies/test-agency') json = { id: 'test-agency', agency_name: 'Test agency' };
+        else if (path.endsWith('/version')) json = { version: 'test' };
         else if (path.endsWith('/bus-models/')) json = [{ id: 'model', user_id: 'user', name: 'City bus' }];
         else if (/\/buses\/bus-[12]$/.test(path)) json = { id: path.split('/').at(-1), user_id: 'user', bus_model_id: 'model' };
         else if (path.endsWith('/shifts/') && method === 'GET') json = state.rows;
@@ -219,3 +221,5 @@ export const defineShiftRowActionTests = () => {
     expect(state.deletes.sort()).toEqual(['first', 'second']);
   });
 };
+
+installIdentityAgencyFixture(test);

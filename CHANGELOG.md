@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — CAPTCHA and supervision
+
+- Add CAPTCHA-aware registration and conditional login, including translated loading/error/retry states and protected runtime site-key configuration.
+- Verify session identity and role before selecting a workspace. Revoke logout sessions on the server and require login again after credential changes or expiry.
+- Add the supervisor workspace with cross-agency users, sessions, activity and saved-work filters, plus read-only inspection of saved assumptions, results and references.
+- Keep inspection independent of calculation/editing flows, clear private workspace state on identity changes, and display retained-history coverage conservatively, including after backend pruning or restore.
+- Ship together with the compatible backend CAPTCHA/supervision release. Database migration, activation and deployment follow the paired rollout runbook; release versions are selected separately.
+
 ## [1.4.5] - 2026-11-26
 
 - Organize the guide around three planning questions and link each one to its feasibility mode, scope and investment decision.
