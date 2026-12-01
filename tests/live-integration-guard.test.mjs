@@ -6,6 +6,13 @@ const valid = () => ({ run_id: runId, base_url: 'http://127.0.0.1:49321', pg_con
   ids: { run: id }, agencies: { alpha: id }, users: { owner: { id, agency_id: id, email: 'owner@integration.example.com', password: 'synthetic' } } });
 test('live integration has no implicit deployment target', () => assert.throws(() => loadManifest({}), /no deployment fallback/));
 test('accepts the explicitly owned, synthetic disposable fixture', () => assert.equal(validateManifest(valid(), runId).run_id, runId));
+test('Mailpit accepts only a separate ephemeral loopback endpoint', () => {
+  const data = { ...valid(), recovery: true, mailpit_url: 'http://127.0.0.1:49322' };
+  assert.equal(validateManifest(data, runId).mailpit_url, data.mailpit_url);
+  for (const mailpit_url of ['http://127.0.0.1:18025', 'http://127.0.0.1:55558', 'http://127.0.0.1:49321', 'https://mail.example.com', 'http://localhost:49322', 'http://u:p@127.0.0.1:49322', 'http://127.0.0.1:49322/path']) {
+    assert.throws(() => validateManifest({ ...data, mailpit_url }, runId), /Mailpit/);
+  }
+});
 for (const base_url of ['http://127.0.0.1:55558', 'http://127.0.0.1:9005', 'http://127.0.0.1:9010', 'http://127.0.0.1:5432', 'https://example.com:49321',
   'http://192.168.1.2:49321', 'http://localhost:49321', 'http://user:pass@127.0.0.1:49321', 'http://127.0.0.1:49321/path', 'http://127.0.0.1:49321?db=real']) {
   test(`rejects non-disposable HTTP target ${base_url}`, () => assert.throws(() => validateManifest({ ...valid(), base_url }, runId)));

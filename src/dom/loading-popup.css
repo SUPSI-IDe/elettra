@@ -1,0 +1,9 @@
+.monitor-loading { min-height: 10rem; }
+.monitor-loading-popup { position: fixed; inset: 0; z-index: 100; width: min(calc(100% - 2rem), 30rem); height: fit-content; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--border-light); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-lg); color: var(--text-main); }
+.monitor-loading-popup__header { padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--border-light); }
+.monitor-loading-popup__header h3 { margin: 0; font-size: var(--font-size-xl); font-weight: 600; line-height: 1.35; }
+.monitor-loading-popup__content { display: flex; min-height: 5rem; align-items: center; gap: var(--space-md); padding: var(--space-lg); }
+.monitor-loading-popup__content p { margin: 0; line-height: 1.5; }
+.monitor-loading-popup__spinner { width: 1.75rem; height: 1.75rem; flex: 0 0 auto; border: 3px solid var(--border-light); border-top-color: var(--color-brand-primary); border-radius: var(--radius-full); animation: monitor-loading-spin .8s linear infinite; }
+@keyframes monitor-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .monitor-loading-popup__spinner { animation: none; } }

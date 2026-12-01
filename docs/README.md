@@ -39,6 +39,7 @@ This repository contains the **frontend only** — a Vite-based single-page appl
 - [Frontend Structure](technical/frontend-structure.md) — Code organization, routing, page lifecycle
 - [API Integration](technical/api-integration.md) — API client, auth, pagination, error handling
 - [Turnstile Authentication](technical/turnstile.md) — Registration, conditional login, local test keys, runtime settings and verification
+- [Password recovery](password-recovery.md) — Public request/reset screens, token handling, session preservation and local Mailpit verification
 - [Configuration Defaults](technical/configuration-defaults.md) — Embedded constants and domain defaults
 - [Feasibility JSON Export](technical/feasibility-export.md) — Schema, availability, collection and reconciliation tests
 - [Internationalization](technical/i18n.md) — Translation system (en/de/fr/it)

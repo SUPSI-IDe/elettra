@@ -1,3 +1,6 @@
+import { captureRecoveryToken, isRecoveryRoute, getRecoveryRevision } from "./utils/recovery-token.js";
+import { initializeResetPassword } from "./pages/Auth/reset-password.js";
+import { initializeForgotPassword } from "./pages/Auth/forgot-password.js";
 import { initializeAddBusModel } from "./pages/Fleet/Buses/add-bus-model";
 import { initializeShiftForm } from "./pages/Fleet/Shifts/shift-form";
 import { initializeShiftPlanner } from "./pages/Fleet/Shifts/shift-planner";
@@ -70,6 +73,7 @@ const buildHash = (slug, options = {}) => {
 };
 
 const parseHash = () => {
+  captureRecoveryToken();
   const raw = location.hash.slice(1);
   if (!raw) return null;
   const qIdx = raw.indexOf("?");
@@ -162,6 +166,7 @@ export const initializeNavigation = (root = document) => {
   let currentCleanup = null;
   let currentRoute = { slug: "", options: {} };
   let currentScope = "";
+  let recoveryRevision = -1;
   const sessionScope = () => {
     const user = getSessionUser();
     return user ? `${user.id}:${user.role}:${user.company_id}` : "";
@@ -240,6 +245,12 @@ export const initializeNavigation = (root = document) => {
       case "landing":
         cleanup = initializeLanding(target, options);
         break;
+      case "reset-password":
+        cleanup = initializeResetPassword(target, options);
+        break;
+      case "forgot-password":
+        cleanup = initializeForgotPassword(target, options);
+        break;
       case "login":
         cleanup = initializeLogin(target, options);
         break;
@@ -315,7 +326,8 @@ export const initializeNavigation = (root = document) => {
     const resolvedSlug = resolveRoute(slug);
     currentScope = sessionScope();
     const redirected = resolvedSlug !== slug;
-    const routeOptions = redirected ? {} : normalizeRouteOptions(options);
+    const routeOptions = redirected || isRecoveryRoute(`#${resolvedSlug}`) ? {} : normalizeRouteOptions(options);
+    if (resolvedSlug === "reset-password") recoveryRevision = getRecoveryRevision();
 
     const route = { slug: resolvedSlug, options: routeOptions };
     currentRoute = route;
@@ -462,6 +474,7 @@ export const initializeNavigation = (root = document) => {
   document.addEventListener(SESSION_CHANGED_EVENT, () => {
     updateNavVisibility();
     if (currentScope === sessionScope()) return;
+    if (isRecoveryRoute(`#${currentRoute.slug}`)) { currentScope = sessionScope(); return; }
     runCleanup();
     container.replaceChildren();
     loadAndInitialize(currentRoute.slug, currentRoute.options, { force: true, hashAction: "replace" });
@@ -471,9 +484,9 @@ export const initializeNavigation = (root = document) => {
     const route = parseHash();
     const sameInspection = route?.slug === "supervision-detail" && currentRoute.slug === route.slug &&
       route.options.kind === currentRoute.options.kind && route.options.id === currentRoute.options.id;
-    if (route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection) &&
+    if ((route?.slug !== "reset-password" || recoveryRevision === getRecoveryRevision()) && route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection) &&
       (route.slug !== "supervision" || supervisionView(route.options.view) === supervisionView(currentRoute.options.view))) return;
-    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: route?.slug === "supervision-detail" });
+    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: ["supervision-detail", "reset-password"].includes(route?.slug) });
   });
 
   window.addEventListener("popstate", (event) => {
@@ -490,13 +503,13 @@ export const initializeNavigation = (root = document) => {
       ? { slug: fromHash.slug, options: windowRoute || fromHash.options || {} }
       : null);
     updateNavVisibility();
-    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none", force: targetRoute?.slug === "supervision-detail" });
+    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none", force: targetRoute?.slug === "supervision-detail" || (targetRoute?.slug === "reset-password" && recoveryRevision !== getRecoveryRevision()) });
   });
 
   document.addEventListener(I18N_CHANGE_EVENT, () => {
     // These forms translate their dynamic state in place. Reloading their
     // partial would discard edited fields or an in-flight authentication request.
-    if (root.querySelector('.supervision-page, .supervision-detail-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
+    if (root.querySelector('.supervision-page, .supervision-detail-page, .recovery-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
     if (!currentRoute.slug) {
       return;
     }

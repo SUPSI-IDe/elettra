@@ -1,3 +1,4 @@
+import { isRecoveryRoute } from "../utils/recovery-token.js";
 import { fetchCurrentUser, fetchAgencyById } from "./user.js";
 import { revokeSession } from "./auth.js";
 import { readAccessToken } from "./client.js";
@@ -65,7 +66,7 @@ export const handleUnauthorizedSession = () => {
   clearSessionState();
   notice("session.expired");
   changed();
-  triggerPartialLoad("login");
+  if (!isRecoveryRoute()) triggerPartialLoad("login");
 };
 
 export const requireNewLogin = key => {
@@ -188,7 +189,7 @@ export const initializeSession = async loginButton => {
     changed();
     if (!readAccessToken()) {
       clearSessionState();
-      triggerPartialLoad("login");
+      if (!isRecoveryRoute()) triggerPartialLoad("login");
       return;
     }
     try { await loadSessionUserInfo({ notify: true }); } catch { /* The retry page keeps a transient failure closed. */ }
