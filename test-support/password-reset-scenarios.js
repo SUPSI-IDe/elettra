@@ -71,6 +71,14 @@ export function registerPasswordResetTests(test, expect) {
     await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
     expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe(status === 401 ? null : "existing-credential");
   });
+  test("a stalled profile cannot delay recovery or discard edited password fields", async ({ page }) => {
+    const x = fixtures.get(page); let release; x.meWait = new Promise(resolve => { release = resolve; });
+    await page.addInitScript(() => localStorage.setItem('access_token', 'existing-credential'));
+    const navigation = page.goto(`./#reset-password?token=${proof}`);
+    await expect(page.locator('[data-form="reset-password"]')).toBeVisible();
+    await x.fill(); release(); await navigation;
+    await expect(page.locator('#reset-password')).toHaveValue(password); expect(x.posts).toEqual([]);
+  });
   test("supervisor's unrelated account survives recovery and revoked own session is cleared", async ({ page }) => {
     const x = fixtures.get(page); x.role = "supervisor";
     await page.addInitScript(() => localStorage.setItem("access_token", "existing-credential"));
@@ -92,8 +100,10 @@ export function registerPasswordResetTests(test, expect) {
   test("newly opened email replaces the proof and language changes preserve the form", async ({ page }) => {
     const x = fixtures.get(page); await x.open(); await x.fill();
     await page.locator('.language-select').selectOption("it"); await expect(page.locator("#reset-password")).toHaveValue(password);
+    await page.evaluate(() => window.addEventListener('popstate', () => { window.laterObserverHash = location.hash; }, { capture: true }));
     await page.evaluate(token => { location.hash = `reset-password?token=${token}`; }, newerProof);
     await expect(page).toHaveURL(/#reset-password$/); await expect(page.locator("#reset-password")).toHaveValue("");
+    expect(await page.evaluate(() => window.laterObserverHash)).toBe('#reset-password');
     await x.send(); await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.it["recovery.completed"]);
     expect(x.posts[0].body.token).toBe(newerProof); expect(x.posts[0].body.language).toBe("it");
   });

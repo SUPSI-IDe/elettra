@@ -35,3 +35,11 @@ test("public recovery client puts secrets only in POST body and retains safe err
     assert.ok(!url.includes("canary")); assert.ok(options.body.includes("canary"));
   }
 });
+
+test("unknown or malformed error codes never retain reflected secrets", () => {
+  for (const code of ["private-token-canary", { input: "private-token-canary" }, ["private-token-canary"]]) {
+    const error = new RecoveryApiError(400, code, { input: "private-password-canary" });
+    assert.equal(error.code, null); assert.equal(error.reason, null);
+    assert.ok(!JSON.stringify(error).includes("canary"));
+  }
+});

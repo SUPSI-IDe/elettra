@@ -11,6 +11,12 @@ export function validateManifest(data, runId) {
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || +url.port < 1024 || reserved.has(+url.port)
       || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw new Error('Only a dedicated ephemeral loopback frontend is accepted.');
   if (data.pg_container !== `elettra-integration-pg-${runId.slice(0, 12)}`) throw new Error('Unexpected integration database container.');
+  if (data.recovery) {
+    const mail = new URL(data.mailpit_url);
+    if (mail.protocol !== 'http:' || mail.hostname !== '127.0.0.1' || !mail.port || +mail.port < 1024
+        || reserved.has(+mail.port) || +mail.port === 18025 || mail.port === url.port
+        || mail.username || mail.password || mail.pathname !== '/' || mail.search || mail.hash) throw new Error('Only an owned ephemeral Mailpit target is accepted.');
+  }
   if (!data.ids || !data.agencies || !data.users) throw new Error('Missing integration fixture.');
   for (const id of [...Object.values(data.ids), ...Object.values(data.agencies)]) if (!uuid.test(id)) throw new Error('Invalid fixture UUID.');
   for (const user of Object.values(data.users)) {
@@ -31,6 +37,10 @@ export function assertOwnedDatabase(data) {
 
 export async function assertOwnedStack(data) {
   assertOwnedDatabase(data);
+  if (data.recovery) {
+    const address = execFileSync('docker', ['port', data.pg_container, '8025/tcp'], { encoding: 'utf8' }).trim();
+    if (`http://${address}` !== data.mailpit_url) throw new Error('Mailpit does not belong to this disposable stack.');
+  }
   const response = await fetch(`${data.base_url}/api/v1/__integration__/identity`, { signal: AbortSignal.timeout(5000) });
   const identity = await response.json();
   if (!response.ok || identity.run_id !== data.run_id || identity.disposable !== true || identity.external_services !== 'offline') throw new Error('The HTTP stack is not this disposable test run.');

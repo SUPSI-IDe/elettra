@@ -11,7 +11,7 @@ export function registerRecoveryRequestTests(test, expect) {
     await page.route("**/api/v1/version", route => route.fulfill({ json: { version: "test" } }));
     await page.route("**/runtime-config.json", route => route.fulfill({ json: { TURNSTILE_MODE: "local", TURNSTILE_SITE_KEY: "1x00000000000000000000AA" } }));
     await page.route("**/auth/password-reset/config", route => route.fulfill({ json: { enabled: x.enabled } }));
-    await page.route("**/auth/password-reset/request", async route => { x.posts.push({ body: route.request().postDataJSON(), authorization: route.request().headers().authorization }); if (x.wait) await x.wait; await route.fulfill(x.response); });
+    await page.route("**/auth/password-reset/request", async route => { x.posts.push({ body: route.request().postDataJSON(), authorization: route.request().headers().authorization }); if (x.wait) await x.wait; if (x.abort) return route.abort('failed'); await route.fulfill(x.response); });
     await mockTurnstile(page, { autoPass: true });
     page.on("pageerror", e => x.errors.push(e.message));
     x.open = async () => { await page.goto("./#forgot-password"); await expect(page.locator('[data-form="forgot-password"]')).toBeVisible(); await expect(page.locator('[data-form="forgot-password"] [type="submit"]')).toBeEnabled(); };
@@ -57,5 +57,42 @@ export function registerRecoveryRequestTests(test, expect) {
     await expect(page.locator('[data-form="forgot-password"] [type="submit"]')).toBeEnabled({ timeout: 4000 });
     x.response = { status: 202, json: { status: "accepted" } }; await x.send();
     await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(translations.en["recovery.accepted"]);
+  });
+  for (const [status, code, key] of [[403,"captcha_invalid","captcha.error"],[403,"captcha_expired_or_duplicate","captcha.expired"],
+    [503,"captcha_unavailable","captcha.unavailable"],[503,"password_reset_unavailable","recovery.unavailable"],[200,null,"recovery.error"],[0,null,"recovery.error"]]) {
+    test(`request failure ${code ?? status} preserves the address and obtains a fresh challenge`, async ({ page }) => {
+      const x = fixtures.get(page); x.abort = status === 0;
+      x.response = { status: status || 503, json: { detail: { code, message: "private-provider-canary" } } };
+      await x.open(); await x.send();
+      await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(translations.en[key]);
+      await expect(page.locator('#recovery-email')).toHaveValue('user@example.com');
+      await expect.poll(() => page.evaluate(() => window.captchaInstances.length)).toBeGreaterThan(1);
+      await expect(page.locator('[data-form="forgot-password"] [type="submit"]')).toBeEnabled();
+      x.abort = false; x.response = { status: 202, json: { status: "accepted" } }; await x.send();
+      await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(translations.en['recovery.accepted']);
+    });
+  }
+  test("leaving a pending request clears the popup and ignores a late receipt", async ({ page }) => {
+    const x = fixtures.get(page); let release; x.wait = new Promise(resolve => { release = resolve; });
+    await x.open(); await x.send(); await expect(page.locator('.monitor-loading-popup')).toBeVisible();
+    await page.locator('.recovery-page a[href="#login"]').click(); await expect(page.locator('.login-form')).toBeVisible(); release();
+    await expect(page.locator('.monitor-loading-popup')).toHaveCount(0);
+    await expect(page.locator('[data-role="recovery-feedback"]')).toHaveCount(0); expect(x.posts).toHaveLength(1);
+  });
+  test("a successful retry receipt survives subsequent timer ticks", async ({ page }) => {
+    const x = fixtures.get(page);
+    await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') });
+    await x.open();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    x.response = { status: 503, json: { detail: { code: 'password_reset_unavailable' } } };
+    await x.send();
+    await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(translations.en['recovery.unavailable']);
+    await expect(page.locator('[data-form="forgot-password"] [type="submit"]')).toBeEnabled();
+    x.response = { status: 202, json: { status: 'accepted' } }; await x.send();
+    await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(translations.en['recovery.accepted']);
+    await page.clock.runFor(1500);
+    await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(translations.en['recovery.accepted']);
+    await expect(page.locator('[data-form="forgot-password"]')).toBeHidden();
+    expect(x.posts).toHaveLength(2);
   });
 }

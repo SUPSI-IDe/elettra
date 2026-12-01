@@ -1,9 +1,12 @@
 import { API_ROOT } from "./client.js";
 
+const publicCodes = new Set(["password_reset_invalid", "password_reset_validation", "password_reset_unavailable", "captcha_required", "captcha_invalid", "captcha_expired_or_duplicate", "captcha_unavailable"]);
+const publicReasons = new Set(["password_mismatch", "password_policy", "password_too_long"]);
+
 export class RecoveryApiError extends Error {
   constructor(status, code, reason, retryAfter = 0) {
     super("Password recovery request failed");
-    Object.assign(this, { status, code, reason, retryAfter });
+    Object.assign(this, { status, code: publicCodes.has(code) ? code : null, reason: publicReasons.has(reason) ? reason : null, retryAfter });
   }
 }
 

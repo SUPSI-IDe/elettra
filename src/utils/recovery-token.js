@@ -26,3 +26,4 @@ export const captureRecoveryToken = () => {
 
 captureRecoveryToken();
 globalThis.window?.addEventListener("hashchange", captureRecoveryToken, { capture: true });
+globalThis.window?.addEventListener("popstate", captureRecoveryToken, { capture: true });

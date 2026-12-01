@@ -30,3 +30,52 @@ proof. Success revalidates only the credential captured at submission; the
 existing 401 handler clears it only if still current. An unrelated valid session
 or a newer login is preserved. No automatic login follows recovery. Passwords
 are compared exactly and checked against the 72 UTF-8-byte bcrypt limit.
+
+Run the permanent frontend gates within eight allowed logical CPUs:
+
+```bash
+taskset --cpu-list 0-7 npm test
+taskset --cpu-list 0-7 npm run test:e2e
+taskset --cpu-list 0-7 npm run build:local
+taskset --cpu-list 0-7 npm run test:dist
+```
+
+The source suite uses four browser workers and bundle checks use one. Recovery
+scenarios reject unexpected API requests and supply deterministic version,
+availability and CAPTCHA fixtures. The paired real-stack check has no API/SQL
+or SMTP mocks: from the backend checkout run
+`scripts/test_combined_release.py --suite recovery` with its virtualenv Python,
+optionally selecting a cached Nginx-compatible image with `--frontend-image`.
+The harness builds this frontend and starts owned temporary services, including
+Mailpit, with no connection to the existing local database or institutional SMTP.
+It reads actual captured links and completion messages for ordinary and global
+supervisor accounts on desktop/mobile. Private tokens never enter trace output
+or committed artifacts. See the backend rollout guide for migration, restricted
+roles, Mailpit setup and later authorized SMTP activation.
+
+Do not run Docker lifecycle operations or edit Vite source while browser suites
+are active. Preserve failed-run evidence and investigate network/API errors even
+if other tests pass. Production provider credentials and deployment activation
+remain separate from these local implementation checks.
+
+## Verification recorded on 2026-12-01
+
+- All 1,142 unit tests and the production build passed.
+- The complete source suite ran desktop/mobile: 1,481 passed, 72 optional cases
+  skipped, and one actual retry-receipt defect was found. A zero-delay timer
+  could replace an accepted receipt with “Try again” after a 503/202 sequence.
+- A deterministic paused-clock test reproduced that defect before the fix.
+  After the isolated fix, all 60 recovery source cases passed on desktop/mobile,
+  including provider failures, timer ticks, stalled profiles, early fragment
+  scrubbing and existing/newer-account preservation. Unaffected source cases
+  were not rerun.
+- The complete production-bundle suite then passed all 231 cases.
+- Real compiled-frontend/API/SQL regressions passed all 20 existing scenarios.
+  The dedicated recovery stack passed 6 desktop/mobile scenarios and captured
+  exactly 8 messages in owned Mailpit, with synthetic recipients only.
+
+No unexpected proxy refusals or network-change failures were accepted. Existing
+intentional save/cost-failure logs were checked against their dedicated mocks.
+The backend's `docs/password-recovery-tests.md` records SQL/API preservation and
+full-suite results. No existing local DB migration, push, release or institutional
+SMTP activation was performed.
