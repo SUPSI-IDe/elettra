@@ -9,6 +9,7 @@
     "build:local": "VITE_API_ROOT= vite build",
     "preview": "vite preview",
     "test": "node --test",
+    "test:public-agency-proxy": "node --test test-support/public-agency-proxy-check.mjs",
     "test:shift-stays": "node --test tests/shift-depot-stays.test.mjs tests/shift-stay-adjustment.test.mjs tests/shift-stay-programme.test.mjs tests/shift-translations.test.mjs",
     "test:e2e": "playwright test",
     "test:integration": "playwright test --config playwright.integration.config.js",

@@ -1,5 +1,36 @@
 limit_req_zone ${ESC}binary_remote_addr zone=network_preview_per_ip:10m rate=1r/s;
 
+# Both public agency lists share a read budget. Empty keys leave administrative
+# writes and CORS preflights to their existing backend protections.
+map ${ESC}request_method ${ESC}public_agency_read_key {
+    default "";
+    GET ${ESC}binary_remote_addr;
+    HEAD ${ESC}binary_remote_addr;
+}
+limit_req_zone ${ESC}public_agency_read_key zone=public_agency_reads:1m rate=1r/s;
+
+# Only anonymous, same-origin reads may enter the shared directory cache.
+# Origin-bearing requests bypass it to preserve the backend's CORS decisions.
+map "${ESC}http_authorization${ESC}http_cookie${ESC}http_origin" ${ESC}public_agency_cache_bypass {
+    default 1;
+    "" 0;
+}
+map ${ESC}upstream_status ${ESC}public_agency_uncacheable_status {
+    default 1;
+    200 0;
+}
+map ${ESC}status ${ESC}public_agency_response_cache_control {
+    default "no-store";
+    200 ${ESC}upstream_http_cache_control;
+}
+
+proxy_cache_path /var/cache/nginx/public-agencies
+    levels=1:2
+    keys_zone=public_agency_directory:1m
+    max_size=8m
+    inactive=1h
+    use_temp_path=off;
+
 proxy_cache_path /var/cache/nginx/network-preview
     levels=1:2
     keys_zone=network_preview_cache:10m
@@ -78,6 +109,89 @@ server {
         proxy_connect_timeout 30s;
         proxy_send_timeout 30s;
         proxy_read_timeout 30s;
+    }
+
+    # Canonical public directory, plus FastAPI's slash-redirect alias. Reject
+    # queries/methods before cache lookup, so a warm GET cannot mask bad input.
+    location ~ "^/api/v1/agency/agency-options/?${ESC}" {
+        error_page 422 = @public_agency_invalid_query;
+        error_page 405 = @public_agency_invalid_method;
+        error_page 429 = @public_agency_rate_limited;
+        if (${ESC}args != "") { return 422; }
+        if (${ESC}request_method !~ "^(GET|OPTIONS)${ESC}") { return 405; }
+
+        limit_req zone=public_agency_reads burst=20 nodelay;
+        limit_req_status 429;
+
+        proxy_cache public_agency_directory;
+        proxy_cache_methods GET;
+        proxy_cache_key ${ESC}uri;
+        proxy_cache_bypass ${ESC}public_agency_cache_bypass;
+        proxy_no_cache ${ESC}public_agency_cache_bypass ${ESC}public_agency_uncacheable_status;
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 5s;
+        proxy_cache_lock_age 5s;
+        proxy_cache_valid 200 1h;
+        proxy_hide_header Cache-Control;
+
+        proxy_pass ${API_BACKEND_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host ${ESC}http_host;
+        proxy_set_header X-Real-IP ${ESC}remote_addr;
+        proxy_set_header X-Forwarded-For ${ESC}remote_addr;
+        proxy_set_header X-Forwarded-Proto ${ESC}scheme;
+        proxy_connect_timeout 3s;
+        proxy_send_timeout 5s;
+        proxy_read_timeout 5s;
+
+        add_header X-Elettra-Cache ${ESC}upstream_cache_status always;
+        add_header Cache-Control ${ESC}public_agency_response_cache_control always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "1; mode=block" always;
+    }
+
+    # Preserve legacy pages/searches, redirects and authenticated POST on this
+    # URL. GET/HEAD consume the same budget as the new directory, without cache.
+    location ~ "^/api/v1/agency/agencies/?${ESC}" {
+        error_page 429 = @public_agency_rate_limited;
+        limit_req zone=public_agency_reads burst=20 nodelay;
+        limit_req_status 429;
+        proxy_cache off;
+
+        proxy_pass ${API_BACKEND_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host ${ESC}http_host;
+        proxy_set_header X-Real-IP ${ESC}remote_addr;
+        proxy_set_header X-Forwarded-For ${ESC}remote_addr;
+        proxy_set_header X-Forwarded-Proto ${ESC}scheme;
+        proxy_connect_timeout 30s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+    }
+
+    location @public_agency_invalid_query {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 422 '{"detail":"This endpoint does not accept query parameters."}';
+    }
+    location @public_agency_invalid_method {
+        default_type application/json;
+        add_header Allow "GET, OPTIONS" always;
+        add_header Cache-Control "no-store" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 405 '{"detail":"Method not allowed."}';
+    }
+    location @public_agency_rate_limited {
+        default_type application/json;
+        add_header Retry-After "1" always;
+        add_header Cache-Control "no-store" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 429 '{"detail":"Too many requests. Please try again later."}';
     }
 
     # Protect and share the anonymous agency-network previews. The cache key
