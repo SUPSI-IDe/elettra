@@ -60,7 +60,7 @@
 .supervision-page .monitor-filters :is(input, select) { padding: .65rem .75rem; font-size: .95rem; min-height: 2.75rem; }
 .monitor-custom-period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 36rem; gap: 1rem; margin-top: 1rem; }
 .monitor-custom-period label { display: grid; gap: .4rem; font-size: .875rem; }
-.monitor-filter-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.monitor-filter-footer { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: .75rem 1rem; margin-top: 1rem; }
 .monitor-filter-footer .monitor-period-summary { margin: 0; font-size: .85rem; color: var(--text-secondary); }
 .monitor-history-status { display: inline-block; color: var(--text-secondary); font-size: .8rem; }
 .supervision-page .monitor-agency-picker { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; }
