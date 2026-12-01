@@ -18,7 +18,7 @@ the paired backend repository under `docs/password-recovery-*.md`.
 
 The reset fragment is captured by the first entrypoint side effect, before
 session loading, router/history parsing or provider scripts. Its value lives
-only in module memory and the explicit confirmation POST body. Browser history
+only in module memory and the explicit context/confirmation POST bodies. Browser history
 is immediately replaced with `#reset-password`, with no secret state. Query
 fields never become reset route options. Reload/Back after leaving requires
 reopening the original email or requesting another link. A newly opened link
@@ -30,6 +30,13 @@ proof. Success revalidates only the credential captured at submission; the
 existing 401 handler clears it only if still current. An unrelated valid session
 or a newer login is preserved. No automatic login follows recovery. Passwords
 are compared exactly and checked against the 72 UTF-8-byte bcrypt limit.
+
+Before showing password inputs, `POST /auth/password-reset/context` verifies the
+proof and supplies the recovered account's email. The readonly `username` field
+uses `autocomplete="username"`; both password fields use `new-password`. The
+identity comes from the proof, independently of another signed-in account, and
+is not persisted in browser storage. Unavailable context can be retried; an
+invalid proof cannot expose an account or enable submission.
 
 Run the permanent frontend gates within eight allowed logical CPUs:
 

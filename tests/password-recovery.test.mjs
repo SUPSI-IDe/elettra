@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { recoveryTranslations } from "../src/i18n/password-recovery.js";
-import { requestRecovery, confirmRecovery, RecoveryApiError } from "../src/api/password-recovery.js";
+import { requestRecovery, confirmRecovery, recoveryContext, RecoveryApiError } from "../src/api/password-recovery.js";
 import { resolveRouteSlug } from "../src/utils/route-access.js";
 
 test("request route remains public for all verified and unavailable identities", () => {
@@ -25,7 +25,7 @@ test("public recovery client puts secrets only in POST body and retains safe err
     requests.push({ url, options });
     return new Response(JSON.stringify({ detail: { code: "password_reset_validation", reason: "password_policy", input: "private-input-canary" } }), { status: 422, headers: { "Retry-After": "5" } });
   });
-  for (const call of [() => requestRecovery({ email: "user@example.com", captcha_token: "private-captcha-canary", language: "it" }),
+  for (const call of [() => recoveryContext({ token: "private-token-canary" }), () => requestRecovery({ email: "user@example.com", captcha_token: "private-captcha-canary", language: "it" }),
     () => confirmRecovery({ token: "private-token-canary", new_password: "private-password-canary", confirm_password: "private-password-canary" })]) {
     await assert.rejects(call, error => error instanceof RecoveryApiError && error.reason === "password_policy" && error.retryAfter === 5 && !JSON.stringify(error).includes("canary") && !String(error).includes("canary"));
   }
@@ -34,6 +34,16 @@ test("public recovery client puts secrets only in POST body and retains safe err
     assert.equal(options.referrerPolicy, "no-referrer"); assert.equal(options.cache, "no-store");
     assert.ok(!url.includes("canary")); assert.ok(options.body.includes("canary"));
   }
+});
+
+test("context client accepts only a successful identity payload", async t => {
+  for (const payload of [{}, { email: '' }, { email: 'not-an-email' }, { email: 'a@example.com\n' }, { email: 'a'.repeat(255)+'@example.com' }]) {
+    t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(payload), { status: 200 }));
+    await assert.rejects(() => recoveryContext({ token: 'private-token-canary' }), RecoveryApiError);
+    t.mock.restoreAll();
+  }
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ email: 'verified@example.com' }), { status: 200 }));
+  assert.deepEqual(await recoveryContext({ token: 'private-token-canary' }), { email: 'verified@example.com' });
 });
 
 test("unknown or malformed error codes never retain reflected secrets", () => {

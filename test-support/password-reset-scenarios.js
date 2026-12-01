@@ -5,14 +5,15 @@ const proof = "a".repeat(43), newerProof = "b".repeat(43), password = "Changed-S
 export function registerPasswordResetTests(test, expect) {
   const fixtures = new WeakMap();
   test.beforeEach(async ({ page }) => {
-    const x = { posts: [], unexpected: [], errors: [], urls: [], meStatus: 200, role: "analyst", response: { status: 200, json: { status: "completed" } } };
+    const x = { posts: [], contexts: [], meReads: 0, unexpected: [], errors: [], urls: [], meStatus: 200, role: "analyst", response: { status: 200, json: { status: "completed" } }, contextResponse: { status: 200, json: { email: "recovered@example.com" } } };
     fixtures.set(page, x);
     await page.addInitScript(() => localStorage.setItem("elettra.usageNotice.dismissed.v1", "true"));
     for (const path of ["**/api/v1/**", "**/auth/**"]) await page.route(path, route => { x.unexpected.push(route.request().url()); return route.fulfill({ status: 500, json: { detail: "Missing test mock" } }); });
     await page.route("**/api/v1/version", route => route.fulfill({ json: { version: "test" } }));
     await page.route("**/api/v1/agency/agencies/agency-a", route => route.fulfill({ json: { id: "agency-a", agency_name: "Other agency" } }));
-    await page.route("**/auth/me", async route => { if (x.meWait) await x.meWait; return route.fulfill({ status: x.meStatus, json: x.meStatus === 200 ? { id: "other-user", role: x.role, email: "other@example.com", full_name: "Other user", company_id: x.role === "supervisor" ? null : "agency-a" } : { detail: "Unavailable" } }); });
+    await page.route("**/auth/me", async route => { x.meReads += 1; if (x.meWait) await x.meWait; return route.fulfill({ status: x.meStatus, json: x.meStatus === 200 ? { id: "other-user", role: x.role, email: "other@example.com", full_name: "Other user", company_id: x.role === "supervisor" ? null : "agency-a" } : { detail: "Unavailable" } }); });
     await page.route("**/auth/password-reset/confirm", async route => { x.posts.push({ body: route.request().postDataJSON(), authorization: route.request().headers().authorization }); if (x.wait) await x.wait; return route.fulfill(x.response); });
+    await page.route("**/auth/password-reset/context", async route => { x.contexts.push({ body: route.request().postDataJSON(), authorization: route.request().headers().authorization }); if (x.contextWait) await x.contextWait; return route.fulfill(x.contextResponse); });
     page.on("pageerror", error => x.errors.push(error.message));
     page.on("request", request => x.urls.push(request.url()));
     x.open = async (token = proof) => { await page.goto(`./#reset-password?token=${token}`); await expect(page.locator('[data-form="reset-password"]')).toBeVisible(); await expect(page).toHaveURL(/#reset-password$/); };
@@ -26,7 +27,7 @@ export function registerPasswordResetTests(test, expect) {
     const state = await x.storage(); expect(state).not.toContain(proof); expect(state).not.toContain(newerProof); expect(state).not.toContain(password);
   });
 
-  test("fragment is scrubbed before any fetch; reset POST alone contains secrets", async ({ page }) => {
+  test("fragment is scrubbed before any fetch; recovery secrets use POST bodies only", async ({ page }) => {
     const x = fixtures.get(page);
     await page.addInitScript(() => { const original = window.fetch; window.firstFetchHash = null; window.fetch = (...args) => { window.firstFetchHash ??= location.hash; return original(...args); }; });
     await x.open(); expect(await page.evaluate(() => window.firstFetchHash)).toBe("#reset-password");
@@ -34,6 +35,49 @@ export function registerPasswordResetTests(test, expect) {
     await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en["recovery.completed"]);
     expect(x.posts).toEqual([{ body: { token: proof, new_password: password, confirm_password: password, language: "en" }, authorization: undefined }]);
     await expect(page.locator('[data-form="reset-password"]')).toBeHidden();
+  });
+  test("verified recovery identity identifies the saved credential and survives password visibility toggles", async ({ page }) => {
+    const x = fixtures.get(page);
+    await page.addInitScript(() => localStorage.setItem("access_token", "different-account"));
+    await x.open();
+    const username = page.locator('#reset-username');
+    await expect(username).toHaveValue('recovered@example.com');
+    await expect(username).toHaveAttribute('autocomplete', 'username');
+    await expect(username).toHaveAttribute('readonly', '');
+    await expect(page.locator('#reset-password')).toHaveAttribute('autocomplete', 'new-password');
+    await expect(page.locator('#reset-confirmation')).toHaveAttribute('autocomplete', 'new-password');
+    await page.locator('[data-action="show-reset-password"]').click();
+    await expect(username).toHaveAttribute('type', 'email');
+    expect(x.contexts).toEqual([{ body: { token: proof }, authorization: undefined }]);
+    expect(await x.storage()).not.toContain('recovered@example.com');
+  });
+  for (const status of [400, 429, 503]) test(`identity lookup HTTP ${status} cannot expose an unverified account or submit a reset`, async ({ page }) => {
+    const x = fixtures.get(page);
+    x.contextResponse = { status, headers: { 'Retry-After': '1' }, json: { detail: { code: status === 400 ? 'password_reset_invalid' : 'password_reset_unavailable' } } };
+    await page.goto(`./#reset-password?token=${proof}`);
+    await expect(page.locator('[data-role="reset-feedback"]')).toBeVisible();
+    await expect(page.locator('[data-form="reset-password"]')).toBeHidden();
+    expect(x.posts).toEqual([]);
+    if (status === 400) {
+      await expect(page.locator('[data-action="retry-reset-context"]')).toBeHidden();
+      await expect(page.locator('[data-role="reset-feedback"]')).toHaveText(translations.en['recovery.invalid']);
+    } else {
+      x.contextResponse = { status: 200, json: { email: 'verified@example.com' } };
+      await expect(page.locator('[data-action="retry-reset-context"]')).toBeEnabled();
+      await page.locator('[data-action="retry-reset-context"]').click();
+      await expect(page.locator('#reset-username')).toHaveValue('verified@example.com');
+    }
+  });
+  test("leaving during identity lookup cannot overwrite another recovery link", async ({ page }) => {
+    const x = fixtures.get(page); let release; x.contextWait = new Promise(resolve => { release = resolve; });
+    await page.goto(`./#reset-password?token=${proof}`);
+    await expect.poll(() => x.contexts.length).toBe(1);
+    await page.locator('[data-role="reset-return"]').click();
+    await expect(page.locator('#login-email')).toBeVisible();
+    release(); x.contextWait = null;
+    await x.open(newerProof);
+    expect(x.contexts.at(-1).body).toEqual({ token: newerProof });
+    await expect(page.locator('#reset-username')).toHaveValue('recovered@example.com');
   });
   test("reload, Back and malformed links require reopening the email or a new link", async ({ page }) => {
     const x = fixtures.get(page); await x.open(); await page.reload();
@@ -74,9 +118,12 @@ export function registerPasswordResetTests(test, expect) {
   test("a stalled profile cannot delay recovery or discard edited password fields", async ({ page }) => {
     const x = fixtures.get(page); let release; x.meWait = new Promise(resolve => { release = resolve; });
     await page.addInitScript(() => localStorage.setItem('access_token', 'existing-credential'));
-    const navigation = page.goto(`./#reset-password?token=${proof}`);
+    await page.goto(`./#reset-password?token=${proof}`, { waitUntil: 'commit' });
+    // Wait for application startup, not the deliberately stalled profile/load.
+    await expect(page).toHaveURL(/#reset-password$/, { timeout: 15000 });
     await expect(page.locator('[data-form="reset-password"]')).toBeVisible();
-    await x.fill(); release(); await navigation;
+    await expect.poll(() => x.meReads).toBeGreaterThan(0);
+    await x.fill(); release();
     await expect(page.locator('#reset-password')).toHaveValue(password); expect(x.posts).toEqual([]);
   });
   test("supervisor's unrelated account survives recovery and revoked own session is cleared", async ({ page }) => {

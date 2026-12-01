@@ -24,6 +24,7 @@ const call = async (path, body, signal) => {
       Number.isSafeInteger(retry) && retry > 0 ? Math.min(retry, 86400) : 0);
   }
   const valid = path === "config" ? response.status === 200 && typeof payload?.enabled === "boolean"
+    : path === "context" ? response.status === 200 && typeof payload?.email === "string" && payload.email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(payload.email)
     : path === "request" ? response.status === 202 && payload?.status === "accepted"
       : response.status === 200 && payload?.status === "completed";
   if (!valid) throw new RecoveryApiError(502, "password_reset_unavailable");
@@ -32,4 +33,5 @@ const call = async (path, body, signal) => {
 
 export const recoveryAvailability = signal => call("config", null, signal);
 export const requestRecovery = (body, signal) => call("request", body, signal);
+export const recoveryContext = (body, signal) => call("context", body, signal);
 export const confirmRecovery = (body, signal) => call("confirm", body, signal);
