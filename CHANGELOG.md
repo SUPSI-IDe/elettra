@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.0-rc.2] - 2026-12-04
+
+- Verify the historical-model notice and copy flow alongside existing result exports and the localized guide in the production bundle. Pair with backend 1.10.0-rc.2.
+
 ## [1.5.0-rc.1] - 2026-12-04
 
 - Identify saved feasibility and annual analyses calculated with a superseded consumption model. Start a separate copy using the current model while preserving the original results.

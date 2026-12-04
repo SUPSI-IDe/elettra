@@ -16,6 +16,14 @@ export function registerYearlyExportAcceptance(test, expect) {
     test(`annual JSON acceptance through the application: ${uniform ? 'uniform buses' : 'mixed batteries and diesel heating'}`, async ({ page, baseURL }) => {
       const heating = uniform ? 'default' : 'diesel';
       const { analysis, busModel } = annualExportFixture({ uniform, heating, rate: uniform ? 0 : .04 });
+      const savedForecasts = analysis.features.results.shiftResults.map(shift => {
+        const result = shift.scenarioResults[0];
+        return {
+          id: result.predRunId, shift_id: shift.shiftId, bus_model_id: busModel.id,
+          yearly_analysis_id: analysis.id, prediction_stack: 'vecto-g3', model_name: 'g3-export-test',
+          status: 'completed',
+        };
+      });
       const unexpected = [], errors = [], writes = [];
       const origin = browserApplicationOrigin(baseURL);
       await page.context().route('**/*', route => {
@@ -69,7 +77,15 @@ export function registerYearlyExportAcceptance(test, expect) {
           return route.fulfill({ json: { schema_version: 1, runs: [], weather_inputs: {} } });
         }
         if (path === '/api/v1/user/bus-models/bus-1') return route.fulfill({ json: busModel });
-        if (path === '/api/v1/simulation/prediction-runs/') return route.fulfill({ json: [] });
+        if (request.method() === 'GET' && path === '/api/v1/simulation/prediction-default') {
+          return route.fulfill({ json: { prediction_stack: 'vecto-g3', model_name: 'g3-export-test' } });
+        }
+        if (request.method() === 'GET' && path === '/api/v1/simulation/prediction-runs/'
+          && url.searchParams.get('yearly_analysis_id') === analysis.id) {
+          return route.fulfill({ json: [] });
+        }
+        const savedForecast = savedForecasts.find(forecast => path === `/api/v1/simulation/prediction-runs/${forecast.id}`);
+        if (request.method() === 'GET' && savedForecast) return route.fulfill({ json: savedForecast });
         if (path === '/api/v1/user/shifts/') return route.fulfill({ json: analysis.features.config.fixedConfiguration.shifts.map(shift => ({
           id: shift.shiftId, name: shift.shiftName, structure: [], gtfs_datasets: analysis.features.gtfs_provenance.shifts[shift.shiftId],
         })) });

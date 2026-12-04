@@ -1287,7 +1287,7 @@ export const initializeSimulationRuns = async (
       const prefill = await buildEvaluationCopyPrefill(run);
       triggerPartialLoad("add-simulation", { prefill });
     } catch (error) {
-      setFlashMessage(section, error?.message || t("simulation.duplicate_load_failed"));
+      setFlashMessage(section, t(error?.translationKey ?? "simulation.duplicate_load_failed"));
     }
   };
 
