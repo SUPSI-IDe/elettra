@@ -1,3 +1,5 @@
+import { loadCurrentPredictionModel, loadSavedSizingModelEvidence } from "../shared/saved-prediction-model.js";
+import { summarizePredictionModels } from "../../../utils/prediction-model-provenance.js";
 import "../evaluation-dialogs.css";
 import "./create-yearly-analysis.css";
 import { createYearlyDialogs } from "./yearly-dialogs";
@@ -126,6 +128,10 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
   const dialogs = createYearlyDialogs(section);
   cleanups.push(() => dialogs.dispose());
   const prefill = options.prefill ?? {};
+  const copiedScenarios = options.copyWithCurrentModel ? prefill.scenarios : null;
+  const submitBtn = form?.querySelector('[type="submit"]');
+  let submitting = false;
+  if (options.copyWithCurrentModel && submitBtn) submitBtn.disabled = true;
   if (nameInput && prefill.name) nameInput.value = text(prefill.name);
 
   let feasibleRuns = [];
@@ -285,6 +291,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
 
   const readScenarios = () =>
     scenarioRows.map((row) => ({
+      ...(row.scenarioId ? { scenarioId: row.scenarioId } : {}),
       label: text(row?.label).trim(),
       temperature: Number(row?.temperature ?? 0),
       occurrences: Math.max(0, Number(row?.occurrences ?? 0)),
@@ -297,11 +304,11 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     updateTotalOcc();
   };
 
-  const renderClusterScenarios = (clusters) => {
+  const renderClusterScenarios = (clusters, { preserveOrder = false } = {}) => {
     if (!scenariosTbody || !Array.isArray(clusters) || !clusters.length) return;
-    scenarioRows = [...clusters]
-      .sort((a, b) => a.temperature - b.temperature)
-      .map((cluster, index) => ({
+    const ordered = preserveOrder ? clusters : [...clusters].sort((a, b) => a.temperature - b.temperature);
+    scenarioRows = ordered.map((cluster, index) => ({
+        ...(cluster.scenarioId ? { scenarioId: cluster.scenarioId } : {}),
         label: text(cluster.label || t("yearly_analysis.cluster_label", { index: index + 1 })).trim(),
         temperature: Number.isFinite(cluster.temperature) ? cluster.temperature : 0,
         occurrences: Number.isFinite(cluster.occurrences) ? cluster.occurrences : 0,
@@ -354,8 +361,22 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     }
     renderScenariosPlaceholder(t("yearly_analysis.loading_temperature_clusters"));
     try {
-      const reference = await fetchYearlyWeatherReference(run.id);
+      const reference = copiedScenarios && prefill.weatherSeriesId
+        ? {
+            ...prefill.weatherReference,
+            weather_temperature_series_id: prefill.weatherSeriesId,
+          }
+        : await fetchYearlyWeatherReference(run.id);
       if (version !== weatherRequestVersion) return;
+      if (copiedScenarios?.length) {
+        weatherReference = { ...reference, runId: text(run.id) };
+        if (weatherReferenceNote && reference.depot_name) {
+          weatherReferenceNote.textContent = t("yearly_analysis.weather_reference", { depot: reference.depot_name });
+          weatherReferenceNote.hidden = false;
+        }
+        renderClusterScenarios(copiedScenarios, { preserveOrder: true });
+        return;
+      }
       const loc = {lat: reference.latitude, lon: reference.longitude};
       let payload = await fetchWeatherTemperatureClusters({ latitude: loc.lat, longitude: loc.lon });
       if (version !== weatherRequestVersion) return;
@@ -399,7 +420,13 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     const meta = resolvedNames[id] ?? {};
     const feasOcc = toFiniteNumber(meta.predParams?.occupancy_percent) ?? 50;
 
-    const matchOption = [...occupancySelect.options].find((o) => Number(o.value) === feasOcc);
+    const copiedOccupancy = prefill.occupancyPercent == null ? null : toFiniteNumber(prefill.occupancyPercent);
+    const occupancy = options.copyWithCurrentModel ? (copiedOccupancy ?? feasOcc) : feasOcc;
+    let matchOption = [...occupancySelect.options].find((o) => Number(o.value) === occupancy);
+    if (!matchOption && options.copyWithCurrentModel && copiedOccupancy != null) {
+      matchOption = new Option(`${copiedOccupancy}%`, String(copiedOccupancy));
+      occupancySelect.add(matchOption);
+    }
     if (matchOption) {
       occupancySelect.value = matchOption.value;
     } else {
@@ -498,7 +525,15 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     setFeedback(t("yearly_analysis.loading_evaluations"), "info");
     try {
       const run = await hydrateRunForSelection(summaryRun);
+      if (options.copyWithCurrentModel) {
+        const current = await loadCurrentPredictionModel();
+        const evidence = current ? await loadSavedSizingModelEvidence(run) : [];
+        if (summarizePredictionModels(evidence, current) !== "current") {
+          throw new Error(t("simulation.prediction_model_annual_sizing_failed"));
+        }
+      }
       if (version !== runSelectionVersion) return;
+      if (submitBtn) submitBtn.disabled = false;
       const option = Array.from(baseSelect?.options ?? []).find(
         (candidate) => candidate.value === id
       );
@@ -529,6 +564,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || submitBtn?.disabled) return;
     setFeedback("");
 
     const analysisName = text(nameInput?.value).trim();
@@ -575,21 +611,24 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     const totalOcc = scenarios.reduce((s, sc) => s + sc.occurrences, 0);
     if (totalOcc === 0) { alert(t("yearly_analysis.total_occurrences_zero")); return; }
 
-    if (!await dialogs.confirm({
+    if (submitting) return;
+    submitting = true;
+    const confirmed = await dialogs.confirm({
       name: analysisName, shiftCount: shiftIds.length,
       scenarioCount: scenarios.length, depot: weatherReference.depot_name,
-    })) return;
+    });
+    if (!confirmed) { submitting = false; return; }
 
     const chosenOccupancy = toFiniteNumber(occupancySelect?.value) ?? 50;
 
     const pp = saveMeta.predParams ?? {};
+    const quantiles = options.copyWithCurrentModel ? prefill.quantiles ?? pp.quantiles : pp.quantiles;
     const basePredParams = {
       occupancy_percent: chosenOccupancy,
-      auxiliary_heating_type: pp.auxiliary_heating_type || "default",
-      quantiles: Array.isArray(pp.quantiles) && pp.quantiles.length ? pp.quantiles : DEFAULT_PREDICTION_QUANTILES,
+      auxiliary_heating_type: (options.copyWithCurrentModel ? prefill.heatingType : null) ?? pp.auxiliary_heating_type ?? "default",
+      quantiles: Array.isArray(quantiles) && quantiles.length ? quantiles : DEFAULT_PREDICTION_QUANTILES,
     };
 
-    const submitBtn = form?.querySelector('[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
 
     try {
@@ -606,6 +645,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
           operating_assumptions: fixedConfiguration.operatingAssumptions,
           occupancy_percent: basePredParams.occupancy_percent,
           auxiliary_heating_type: basePredParams.auxiliary_heating_type,
+          quantiles: basePredParams.quantiles,
           fixedConfiguration,
           weather_reference: weatherReference,
         },
@@ -630,6 +670,11 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         name: analysisName,
         optimization_run_id: text(baseRun.id) || null,
         weather_temperature_series_id: weatherReference.weather_temperature_series_id,
+        ...(options.copyWithCurrentModel ? {
+          weather_cluster_k: prefill.weatherClusterK ?? undefined,
+          weather_cluster_start_time: prefill.weatherClusterStartTime ?? undefined,
+          weather_cluster_end_time: prefill.weatherClusterEndTime ?? undefined,
+        } : {}),
         features,
       });
 
@@ -699,6 +744,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       setFeedback(err?.message ?? t("yearly_analysis.failed"));
     } finally {
       hideProgress();
+      submitting = false;
       if (submitBtn) submitBtn.disabled = false;
     }
   };
@@ -740,7 +786,12 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
           run?.yearly_eligible !== false
         );
       });
-      feasibleRuns = candidateRuns;
+      feasibleRuns = options.copyWithCurrentModel
+        ? candidateRuns.filter((run) => text(run.id) === text(prefill.optimizationRunId))
+        : candidateRuns;
+      if (options.copyWithCurrentModel && !feasibleRuns.length) {
+        setFeedback(t("simulation.prediction_model_annual_sizing_failed"));
+      }
       resolvedNames = Object.fromEntries(
         feasibleRuns.map((run) => {
           const busModelId = resolveBusModelId(run);
@@ -758,6 +809,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
 
       // Populate dropdown
       if (baseSelect) {
+        if (options.copyWithCurrentModel) baseSelect.disabled = true;
         baseSelect.innerHTML = "";
         if (!feasibleRuns.length) {
           const o = document.createElement("option");

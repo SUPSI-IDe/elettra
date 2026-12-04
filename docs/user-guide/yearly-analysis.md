@@ -245,8 +245,10 @@ fields, units and version differences.
 - [Comparison and Export](comparison-and-export.md) — Compare two saved yearly analyses
 - [Feasibility Results](simulation-results.md) — Return to the fixed technical design
 
+To update an annual analysis, choose **Create a copy with the current model**. If the underlying sizing used an older model, confirm the new sizing first and then the annual scenarios. The original annual analysis stays available.
+
 ---
 
-> Reference versions: Frontend v1.4.5 · Backend v1.9.0
+> Reference versions: Frontend v1.5.0-rc.1 · Backend v1.10.0-rc.1
 >
-> Last updated: 2026-11-26
+> Last updated: 2026-12-04

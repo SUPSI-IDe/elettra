@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.0-rc.1] - 2026-12-04
+
+- Identify saved feasibility and annual analyses calculated with a superseded consumption model. Start a separate copy using the current model while preserving the original results.
+
 ## [1.4.5] - 2026-11-26
 
 - Organize the guide around three planning questions and link each one to its feasibility mode, scope and investment decision.

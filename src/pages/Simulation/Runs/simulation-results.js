@@ -1,3 +1,7 @@
+import { buildEvaluationCopyPrefill } from "./simulation-runs.js";
+import { createPredictionModelNotice } from "../shared/prediction-model-notice.js";
+import { loadCurrentPredictionModel, loadSavedSizingModelEvidence } from "../shared/saved-prediction-model.js";
+import { summarizePredictionModels } from "../../../utils/prediction-model-provenance.js";
 import {
   applyUsableSocWindow,
   resolveUsableSocFraction,
@@ -30,7 +34,7 @@ import {
   fetchEconomicDefaults,
   fetchOptimizationRun,
   resolveOptimizationBasis,
-  resolveFeasibilityExportPredictions,
+  resolveSavedPredictionRuns,
   fetchPredictionRunPredictions,
   resolvePredictionRuns,
 } from "../../../api/simulation";
@@ -8998,6 +9002,8 @@ export const initializeSimulationResults = (root = document, options = {}) => {
   if (!section) return null;
 
   const cleanupHandlers = [];
+  const annualCopyFeedback = section.querySelector('[data-role="annual-copy-sizing-failed"]');
+  if (options.annualCopySizingFailed && annualCopyFeedback) annualCopyFeedback.hidden = false;
   const informationBar = section.querySelector('[data-role="results-information-bar"]');
   const handleInformationToggleClick = (event) => {
     const toggle = event.target.closest?.(".results-information-toggle");
@@ -9052,6 +9058,24 @@ export const initializeSimulationResults = (root = document, options = {}) => {
   let loadedPredictionRuns = [];
   const loadedDesigns = new Map();
   let disposed = false;
+  const renderPredictionModelNotice = createPredictionModelNotice(section);
+  const currentPredictionModel = loadCurrentPredictionModel();
+
+  const updatePredictionModelNotice = async (run, predictions) => {
+    renderPredictionModelNotice("unavailable");
+    const current = await currentPredictionModel;
+    if (!current || disposed || loadedOptimizationRun !== run) return;
+    const evidence = await loadSavedSizingModelEvidence(run, predictions);
+    if (disposed || loadedOptimizationRun !== run) return;
+    const status = summarizePredictionModels(evidence, current);
+    renderPredictionModelNotice(status, run?.input_params ? async () => {
+      const prefill = await buildEvaluationCopyPrefill(run, { useCurrentModel: true });
+      if (!disposed && loadedOptimizationRun === run) {
+        triggerPartialLoad("add-simulation", { prefill, copyWithCurrentModel: true });
+      }
+    } : null);
+  };
+
   const stationNameRequests = new Map();
   const chargingInfo = section.querySelector('[data-role="charging-info"]');
 
@@ -9160,7 +9184,7 @@ export const initializeSimulationResults = (root = document, options = {}) => {
         currentBusModel: { ...options.busModelData, id: options.busModelId },
         shiftNamesById: new Map(availableShiftTabs.map(row => [row.id, row.shiftName])),
         fetchRun: fetchOptimizationRun, lookupBasis: resolveOptimizationBasis,
-        resolvePredictions: resolveFeasibilityExportPredictions, signal: controller.signal });
+        resolvePredictions: resolveSavedPredictionRuns, signal: controller.signal });
       if (disposed || controller.signal.aborted || !section.isConnected) return;
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
@@ -10071,6 +10095,7 @@ export const initializeSimulationResults = (root = document, options = {}) => {
     void mountAnalysisGtfs(section, design.run);
     void mountHvacAssumptions(section, design.run?.id);
     loadedPredictionRuns = design.predictionRuns;
+    void updatePredictionModelNotice(design.run, design.predictionRuns);
     options.runId = runId;
     options.simulationName = resolveSimulationName(design.run, options);
     efficiencyState.status = "done";
@@ -10175,6 +10200,7 @@ export const initializeSimulationResults = (root = document, options = {}) => {
         );
       }
       loadedPredictionRuns = predictionRuns;
+      void updatePredictionModelNotice(optimizationRun, predictionRuns);
       loadedDesigns.set(optimizationRun.id, { run: optimizationRun, predictionRuns });
 
       const inputShiftIds = Array.isArray(optimizationRun?.input_params?.shift_ids)
@@ -10246,6 +10272,7 @@ export const initializeSimulationResults = (root = document, options = {}) => {
 
   return () => {
     disposed = true;
+    renderPredictionModelNotice("unavailable");
     exportController?.abort();
     ++shiftRefreshSeq;
     if (costVariableRefreshTimer) {

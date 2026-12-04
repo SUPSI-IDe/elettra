@@ -1,0 +1,25 @@
+.prediction-model-notice:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-lg);
+  background: var(--badge-warning-bg);
+  color: var(--badge-warning-text);
+}
+
+.prediction-model-notice p {
+  margin: 0;
+}
+
+.prediction-model-notice [data-role="prediction-model-message"] {
+  flex: 1 1 18rem;
+  font-weight: 600;
+}
+
+.prediction-model-notice [data-role="prediction-model-feedback"] {
+  flex-basis: 100%;
+}

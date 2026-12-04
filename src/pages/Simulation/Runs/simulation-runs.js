@@ -1,5 +1,5 @@
 import { t } from "../../../i18n";
-import { resolveCopiedBatteryPacks, copiedPredictionParams } from '../../../utils/evaluation-duplication';
+import { resolveCopiedBatteryPacks, copiedPredictionParams, retainedEvaluationSettings } from '../../../utils/evaluation-duplication';
 import { basisOutcome, pairedFeasibility, evaluationStatus } from "../../../utils/paired-feasibility";
 import "./simulation-runs.css";
 import "../shared/state-indicator.css";
@@ -11,6 +11,7 @@ import {
   updateOptimizationRun,
   deleteOptimizationRun,
   resolvePredictionRuns,
+  resolveSavedPredictionRuns,
   fetchAllYearlyAnalyses,
 } from "../../../api/simulation";
 import { isBlockedDeleteError } from "../../../api/delete-response";
@@ -31,6 +32,7 @@ import { triggerPartialLoad } from "../../../events";
 import { resolveBusModelDisplayName, textContent } from "../../../ui-helpers";
 import { initializeRenameDialog } from "../../../dom/rename-dialog";
 import { renderEntityRowActions } from "../../../dom/entity-details";
+import { savedSizingPredictionIds } from "../../../utils/prediction-model-provenance.js";
 import { appendCopyNameSuffix } from "../../../utils/copy-name";
 import {
   getOptimizationRunDisplayName,
@@ -824,6 +826,74 @@ const getSelectedIdsFrom = (table) =>
     .map((input) => input.closest("tr")?.dataset?.id)
     .filter(Boolean);
 
+export async function buildEvaluationCopyPrefill(run, { useCurrentModel = false } = {}) {
+  const fail = (translationKey) => Object.assign(new Error(t(translationKey)), { translationKey });
+  if (!run?.input_params) throw fail("simulation.duplicate_load_failed");
+
+  let source = run;
+  let predictionParams;
+  try {
+    const referenceIds = Object.values(run.input_params.reference_prediction_run_ids ?? {});
+    const predictionIds = referenceIds.length ? referenceIds
+      : useCurrentModel ? savedSizingPredictionIds(run) : resolvePredictionRunIds(run);
+    const { byId, missing } = await resolvePredictionRuns(predictionIds);
+    if (useCurrentModel && missing.length) {
+      const { runs } = await resolveSavedPredictionRuns(missing);
+      for (const prediction of runs) byId.set(String(prediction.id), prediction);
+    }
+    const predictions = predictionIds.map(id => byId.get(String(id)));
+    if (predictions.some(prediction => !prediction)) throw new Error("Missing source prediction");
+    if (predictions.length && resolveShiftIds(run).some(id => !predictions.some(prediction => text(prediction.shift_id) === id))) {
+      throw new Error("Missing source prediction for a selected shift");
+    }
+    if (new Set(predictions.map(prediction => prediction.bus_model_id).filter(Boolean)).size > 1) {
+      throw new Error("Multiple source bus models cannot be represented by this form");
+    }
+    source = { ...run, _resolved_prediction_runs: predictions, _resolved_prediction_run: predictions[0] };
+    predictionParams = copiedPredictionParams(predictions, run.input_params.prediction_params, { useCurrentModel });
+    if (useCurrentModel && !predictions.length
+      && (resolveExternalTemp(source) == null || resolveOccupancyPercent(source) == null || !resolveHeatingType(source))) {
+      throw new Error("Source operating conditions could not be determined");
+    }
+  } catch (error) {
+    console.warn("Unable to preserve source prediction settings", error);
+    throw fail("simulation.duplicate_predictions_unavailable");
+  }
+
+  let existingNames;
+  try { existingNames = (await fetchAllOptimizationRuns()).map(item => resolveRunName(item)); }
+  catch { throw fail("simulation.duplicate_load_failed"); }
+  return {
+    name: appendCopyNameSuffix(
+      resolveRunName(source) ||
+        getOptimizationRunDisplayName(source, resolveShiftLabel(source)),
+      t("common.copy_name_suffix"),
+      existingNames,
+    ),
+    shiftIds: resolveShiftIds(source),
+    optimizationMode: resolveRunMode(source) || "battery_only",
+    consumptionBasis: source.input_params?.consumption_basis || "mean",
+    externalTempCelsius: resolveExternalTemp(source) ?? -5,
+    occupancyPercent: resolveOccupancyPercent(source) ?? 50,
+    heatingType: normalizeHeatingTypeForPrefill(resolveHeatingType(source)),
+    usableSocPercent: resolveUsableSocPercent(source),
+    busModelId: source.input_params.bus_model_id ?? source._resolved_prediction_run?.bus_model_id ?? resolveBusModelId(source),
+    batteryCostPerKwh: resolveBatteryCostPerKwh(source),
+    batterySizingMode: resolveBatterySizingMode(source) || "per_bus",
+    fixedBatteryPacks: resolveCopiedBatteryPacks(source),
+    inputParams: useCurrentModel ? {
+      ...retainedEvaluationSettings(source.input_params),
+      min_soc: source.input_params.min_soc,
+      max_soc: source.input_params.max_soc,
+      service_weekday: source.input_params.service_weekday,
+    } : source.input_params,
+    predictionParams,
+    chargingStations: resolveChargingStations(source),
+    dailyCycle: source.input_params?.daily_cycle ?? false,
+    depotPeakShaving: source.input_params?.depot_peak_shaving ?? false,
+  };
+}
+
 export const initializeSimulationRuns = async (
   root = document,
   options = {}
@@ -1210,82 +1280,15 @@ export const initializeSimulationRuns = async (
   );
 
   const duplicateRun = async (runId) => {
-    const run = allRuns.find((r) => text(r?.id) === runId);
+    let run = allRuns.find((candidate) => text(candidate?.id) === runId);
     if (!run) return;
-
-    // The list endpoint is lightweight and does not include
-    // `input_params`/`results`; if the detail has not been hydrated yet
-    // for this row, fetch it now so the duplicate prefill carries over
-    // the original simulation parameters.
-    if (!run?.input_params) {
-      try {
-        const detail = await fetchOptimizationRun(text(run.id));
-        if (detail && typeof detail === "object") {
-          Object.assign(run, detail);
-        }
-      } catch (error) {
-        console.warn("Failed to load detail for duplication", error);
-        setFlashMessage(section, t('simulation.duplicate_load_failed'));
-        return;
-      }
-    }
-
-    if (!run.input_params) {
-      setFlashMessage(section, t('simulation.duplicate_load_failed'));
-      return;
-    }
-
-    let predictionParams;
     try {
-      const referenceIds = Object.values(run.input_params.reference_prediction_run_ids ?? {});
-      const predictionIds = referenceIds.length ? referenceIds : resolvePredictionRunIds(run);
-      const { byId } = await resolvePredictionRuns(predictionIds);
-      const predictions = predictionIds.map(id => byId.get(String(id)));
-      if (predictions.some(prediction => !prediction)) throw new Error('Missing source prediction');
-      if (predictions.length && resolveShiftIds(run).some(id => !predictions.some(prediction => text(prediction.shift_id) === id))) {
-        throw new Error('Missing source prediction for a selected shift');
-      }
-      if (new Set(predictions.map(prediction => prediction.bus_model_id).filter(Boolean)).size > 1) {
-        throw new Error('Multiple source bus models cannot be represented by this form');
-      }
-      run._resolved_prediction_runs = predictions;
-      if (predictions.length) run._resolved_prediction_run = predictions[0];
-      predictionParams = copiedPredictionParams(predictions, run.input_params.prediction_params);
+      if (!run.input_params) run = { ...run, ...(await fetchOptimizationRun(runId)) };
+      const prefill = await buildEvaluationCopyPrefill(run);
+      triggerPartialLoad("add-simulation", { prefill });
     } catch (error) {
-      console.warn('Unable to preserve source prediction settings', error);
-      setFlashMessage(section, t('simulation.duplicate_predictions_unavailable'));
-      return;
+      setFlashMessage(section, error?.message || t("simulation.duplicate_load_failed"));
     }
-
-    let existingNames;
-    try { existingNames = (await fetchAllOptimizationRuns()).map(item => resolveRunName(item)); }
-    catch (error) { setFlashMessage(section, t('simulation.duplicate_load_failed')); return; }
-    triggerPartialLoad("add-simulation", {
-      prefill: {
-        name: appendCopyNameSuffix(
-          resolveRunName(run) ||
-            getOptimizationRunDisplayName(run, resolveShiftLabel(run)),
-          t("common.copy_name_suffix"),
-          existingNames,
-        ),
-        shiftIds: resolveShiftIds(run),
-        optimizationMode: resolveRunMode(run) || "battery_only",
-        consumptionBasis: run.input_params?.consumption_basis || "mean",
-        externalTempCelsius: resolveExternalTemp(run) ?? -5,
-        occupancyPercent: resolveOccupancyPercent(run) ?? 50,
-        heatingType: normalizeHeatingTypeForPrefill(resolveHeatingType(run)),
-        usableSocPercent: resolveUsableSocPercent(run),
-        busModelId: run.input_params.bus_model_id ?? run._resolved_prediction_run?.bus_model_id ?? resolveBusModelId(run),
-        batteryCostPerKwh: resolveBatteryCostPerKwh(run),
-        batterySizingMode: resolveBatterySizingMode(run) || "per_bus",
-        fixedBatteryPacks: resolveCopiedBatteryPacks(run),
-        inputParams: run.input_params,
-        predictionParams,
-        chargingStations: resolveChargingStations(run),
-        dailyCycle: run.input_params?.daily_cycle ?? false,
-        depotPeakShaving: run.input_params?.depot_peak_shaving ?? false,
-      },
-    });
   };
 
   const deleteRuns = async (ids, trigger = deleteButton) => {

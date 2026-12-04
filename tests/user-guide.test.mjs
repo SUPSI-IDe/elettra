@@ -185,7 +185,7 @@ test("the guide baseline follows the frontend version and exposes a valid update
   assert.equal(Number.isNaN(Date.parse(GUIDE_UPDATED_AT)), false);
   assert.deepEqual(
     SUPPORTED_GUIDE_LANGUAGES.map((language) => guideContent[language].ui.updatedValue),
-    ["26 November 2026", "26. November 2026", "26 novembre 2026", "26 novembre 2026"],
+    ["4 December 2026", "4. Dezember 2026", "4 décembre 2026", "4 dicembre 2026"],
   );
 });
 

@@ -388,6 +388,9 @@ export const initializeAddSimulation = async (
   if (!section) return null;
 
   const cleanupHandlers = [];
+  const annualCopy = options.annualCopy;
+  const copyStep = section.querySelector('[data-role="current-model-copy-step"]');
+  if (annualCopy && copyStep) copyStep.hidden = false;
   const copiedSettings = retainedEvaluationSettings(options.prefill?.inputParams);
   let duplicationError = false;
   let duplicationErrorMessage = "";
@@ -1593,6 +1596,15 @@ export const initializeAddSimulation = async (
       optimizationMode
     );
 
+    if (annualCopy && (
+      busModelId !== options.prefill.busModelId
+      || selectedShiftIds.length !== options.prefill.shiftIds.length
+      || options.prefill.shiftIds.some((id) => !selectedShiftIds.includes(id))
+    )) {
+      setFeedback(section, t("simulation.prediction_model_annual_keep_fleet"));
+      return;
+    }
+
     const predictionParams = {
       ...options.prefill?.predictionParams,
       external_temp_celsius: externalTemp,
@@ -1691,11 +1703,23 @@ export const initializeAddSimulation = async (
 
       hideProgress();
 
-      if (resultIndex >= 0) {
+      const annualBasis = options.prefill?.consumptionBasis === "aggregate_q95" ? "aggregate_q95" : "mean";
+      const annualBaseId = basisRunIds[annualBasis];
+      const annualBaseRun = completedRuns[runIds.indexOf(annualBaseId)];
+      const canStartAnnualCopy = annualCopy
+        && annualBaseRun?.results?.integrity_audit?.yearly_eligible === true
+        && annualBaseRun.results.electrification_feasible === true;
+      if (canStartAnnualCopy) {
+        triggerPartialLoad("create-yearly-analysis", { prefill: {
+          ...annualCopy,
+          optimizationRunId: annualBaseId,
+        }, copyWithCurrentModel: true });
+      } else if (resultIndex >= 0) {
         triggerPartialLoad("simulation-results", {
           runId: runIds[resultIndex],
           simulationName: completedRuns[resultIndex]?.name || name,
           busModelId,
+          annualCopySizingFailed: Boolean(annualCopy),
         });
       } else {
         triggerPartialLoad("simulation-runs", {

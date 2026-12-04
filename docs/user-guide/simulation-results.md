@@ -318,8 +318,10 @@ scenario as an annual average.
 - [Yearly Analysis](yearly-analysis.md) — Reuse the verified design across annual weather scenarios
 - [Feasibility Evaluation](feasibility-evaluation.md) — Revise assumptions and run a new evaluation
 
+On results calculated with an older consumption model, **Create a copy with the current model** opens a separate evaluation with the original inputs. Confirm the settings to calculate new results. The original evaluation stays available.
+
 ---
 
-> Reference versions: Frontend v1.4.5 · Backend v1.9.0
+> Reference versions: Frontend v1.5.0-rc.1 · Backend v1.10.0-rc.1
 >
-> Last updated: 2026-11-26
+> Last updated: 2026-12-04
