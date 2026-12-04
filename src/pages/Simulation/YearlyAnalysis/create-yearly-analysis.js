@@ -114,6 +114,11 @@ const basisLabelKeys = {
   configured: "simulation.feasibility_basis_configured",
 };
 
+const scenarioHelpKeys = {
+  mean: "yearly_analysis.basis_mean_help",
+  aggregate_q95: "yearly_analysis.basis_q95_help",
+};
+
 const sizingIssue = (run) => {
   if (!["completed", "done"].includes(run?.status)) return "yearly_analysis.basis_unavailable";
   if (resolveElectrificationFeasible(run) && resolveOptimizedPacks(run.results?.battery_results) != null) return null;
@@ -137,6 +142,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
   const nameInput = section.querySelector("#ya-analysis-name");
   const baseSelect = section.querySelector('[data-role="base-run-select"]');
   const basisSelect = section.querySelector('[data-role="sizing-basis-select"]');
+  const scenarioHelp = section.querySelector("#ya-scenario-help");
   const configSummary = section.querySelector('[data-role="config-summary"]');
   const configSummaryBody = section.querySelector(
     '[data-role="config-summary-body"]'
@@ -485,6 +491,9 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
 
   const resetSelection = () => {
     selectedRun = null;
+    scenarioHelp.hidden = true;
+    scenarioHelp.textContent = "";
+    delete scenarioHelp.dataset.i18n;
     submitBtn.disabled = true;
     weatherRequestVersion++;
     weatherReference = null;
@@ -499,6 +508,12 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     const version = resetSelection();
     const design = designs.get(basisSelect.value);
     if (!design || sizingIssue(design)) return;
+    const helpKey = scenarioHelpKeys[basisSelect.value];
+    if (helpKey) {
+      scenarioHelp.dataset.i18n = helpKey;
+      scenarioHelp.textContent = t(helpKey);
+      scenarioHelp.hidden = false;
+    }
     setFeedback(t("yearly_analysis.loading_evaluations"), "info");
     try {
       const run = await hydrateRunForSelection(design);

@@ -14,6 +14,17 @@ import { translations } from "../src/i18n/translations.js";
 const readProjectFile = (path) =>
   readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("the yearly guide uses the scenario question and choices shown in the form", () => {
+  for (const language of SUPPORTED_GUIDE_LANGUAGES) {
+    const setup = guideContent[language].sections.flatMap(section => section.items)
+      .find(item => item.id === "yearly-start");
+    for (const key of ["sizing_basis", "basis_mean", "basis_q95"]) {
+      const label = translations[language][`yearly_analysis.${key}`];
+      assert.ok(label && setup.text.includes(label), `${language}: ${key}`);
+    }
+  }
+});
+
 test("the landing page links to the public user guide", async () => {
   const landing = await readProjectFile("src/pages/Auth/landing.html");
   assert.equal(landing.match(/href="\.\/guide\/"/g)?.length, 1);

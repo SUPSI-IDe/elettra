@@ -57,12 +57,13 @@
 
             <div class="form-group">
               <label for="ya-sizing-basis">
-                <span data-i18n="yearly_analysis.sizing_basis">Sizing basis</span>
+                <span data-i18n="yearly_analysis.sizing_basis">How would you like to account for uncertainty in predicted consumption?</span>
                 <span class="required-mark">*</span>
               </label>
-              <select id="ya-sizing-basis" name="sizing_basis" data-role="sizing-basis-select" required disabled>
+              <select id="ya-sizing-basis" name="sizing_basis" data-role="sizing-basis-select" aria-describedby="ya-scenario-help" required disabled>
                 <option value="" data-i18n="yearly_analysis.select_evaluation_placeholder">Select a feasibility evaluation…</option>
               </select>
+              <p id="ya-scenario-help" class="helper-text" hidden></p>
             </div>
 
             <div class="ya-config-table-wrapper" data-role="config-summary" hidden>

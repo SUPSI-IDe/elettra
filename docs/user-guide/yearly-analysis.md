@@ -20,8 +20,13 @@ The current result page separates two questions:
 Open **Simulations → Yearly analyses** and select **New**.
 
 1. **Select an eligible feasibility design.** Enter a **Name** and first
-   choose the source under **Feasibility evaluation**. Then, under **Sizing
-   basis**, choose **Mean consumption** or **High consumption (Q95)**.
+   choose the source under **Feasibility evaluation**. Then answer
+   **How would you like to account for uncertainty in predicted consumption?**
+
+   - **Mean scenario** uses the design sized for mean predicted consumption.
+   - **Conservative scenario (Q95)** uses the design sized for the 95th
+     percentile of predicted consumption.
+
    A variant must be completed, feasible and eligible for yearly analysis,
    with a recorded battery-pack count. Unavailable, infeasible or otherwise
    ineligible options are disabled.
@@ -199,9 +204,9 @@ of a specific depot requires project data.
 ### Duplicate a saved analysis
 
 Choose **Duplicate** on the source row to open a new-analysis form with the
-source feasibility evaluation, original sizing and occupancy already selected,
-including when copying an older analysis. Review the inherited inputs before
-starting the new calculation.
+source feasibility evaluation, original consumption scenario and occupancy
+already selected, including when copying an older analysis. Review the
+inherited inputs before starting the new calculation.
 
 The editable proposed name uses the first available suffix in the original
 name family: `_copy`, `_copy_1`, `_copy_2`, and so on. ELETTRA checks all list
@@ -251,6 +256,6 @@ To update an annual analysis, choose **Create a copy with the current model**. I
 
 ---
 
-> Reference versions: Frontend v1.5.0-rc.3 · Backend v1.10.0-rc.2
+> Reference versions: Frontend v1.5.0-rc.4 · Backend v1.10.0-rc.2
 >
 > Last updated: 2026-12-04

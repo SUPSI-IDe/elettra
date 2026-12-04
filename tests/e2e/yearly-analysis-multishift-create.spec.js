@@ -298,11 +298,14 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
   const baseSelect = page.locator('[data-role="base-run-select"]');
   const basisSelect = page.locator('[data-role="sizing-basis-select"]');
   const selectedConfig = page.locator('[data-role="config-summary-body"]');
+  await expect(basisSelect).toHaveAccessibleName(/How would you like to account for uncertainty in predicted consumption/);
   await expect(basisSelect).toBeDisabled();
   expect(await baseSelect.locator('option[value]:not([value=""])').evaluateAll(options =>
     options.map(option => option.value))).toEqual([mean.id]);
   await baseSelect.selectOption(mean.id);
   await expect(basisSelect).toHaveValue("mean");
+  await expect(basisSelect.locator("option:checked")).toHaveText("Mean scenario");
+  await expect(basisSelect).toHaveAccessibleDescription("Uses the configuration sized for mean predicted consumption.");
   await expect(selectedConfig).toContainText("8 / 12");
   await expect(page.locator('[data-role="scenarios-body"] tr')).toHaveCount(2);
   expect(selectionLoads).toEqual({
@@ -318,6 +321,8 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
     expect([...detailRequests].sort()).toEqual([mean.id, q95.id].sort());
     await basisSelect.selectOption("aggregate_q95");
     await expect(baseSelect).toHaveValue(mean.id);
+    await expect(basisSelect.locator("option:checked")).toHaveText("Conservative scenario (Q95)");
+    await expect(basisSelect).toHaveAccessibleDescription("Uses the configuration sized for the 95th percentile of predicted consumption.");
     await expect(selectedConfig).toContainText("10 / 14");
     await expect(page.locator('[data-role="scenarios-body"] tr')).toHaveCount(2);
   }
