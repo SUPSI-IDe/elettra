@@ -45,13 +45,23 @@
 
             <div class="form-group">
               <label for="ya-base-run">
-                <span data-i18n="yearly_analysis.simulation_field">Simulation</span>
+                <span data-i18n="yearly_analysis.feasibility_evaluation">Feasibility evaluation</span>
                 <span class="required-mark">*</span>
               </label>
-              <select id="ya-base-run" name="optimization_run_id" data-role="base-run-select" required>
+              <select id="ya-base-run" name="evaluation" data-role="base-run-select" required>
                 <option value="" disabled selected data-i18n="yearly_analysis.loading_evaluations">
                   Loading evaluations…
                 </option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="ya-sizing-basis">
+                <span data-i18n="yearly_analysis.sizing_basis">Sizing basis</span>
+                <span class="required-mark">*</span>
+              </label>
+              <select id="ya-sizing-basis" name="sizing_basis" data-role="sizing-basis-select" required disabled>
+                <option value="" data-i18n="yearly_analysis.select_evaluation_placeholder">Select a feasibility evaluation…</option>
               </select>
             </div>
 

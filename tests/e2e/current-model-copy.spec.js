@@ -43,11 +43,24 @@ const prediction = (id, identity, extra = {}) => ({
   ...extra,
 });
 
-async function mockApp(page, { language = "it", annualModel = g2, baseModel = g2 } = {}) {
-  const sizingId = "old-sizing";
+function pairedSizing(ids, identity, referenceId, meanPacks, q95Packs) {
+  const basisSummary = { status: "completed", electrification_feasible: true, verification_status: "verified" };
+  const basisSummaries = { mean: basisSummary, aggregate_q95: basisSummary };
+  const member = (basis, packs) => {
+    const run = sizing(ids[basis], identity, referenceId, packs, basis);
+    run.input_params.basis_run_ids = ids;
+    run.input_params.paired_basis_role = basis === "mean" ? "primary" : "comparison";
+    run.basis_summaries = basisSummaries;
+    return run;
+  };
+  return { mean: member("mean", meanPacks), aggregate_q95: member("aggregate_q95", q95Packs) };
+}
+
+async function mockApp(page, { language = "it", annualModel = g2, baseModel = g2, annualBasis = "mean" } = {}) {
+  const oldBasisIds = { mean: "old-sizing", aggregate_q95: "old-q95" };
   const basisIds = { mean: "new-sizing", aggregate_q95: "new-q95" };
-  const source = sizing(sizingId, baseModel, "old-reference", 12);
-  const newlySized = sizing(basisIds.mean, g3, "new-reference", 14);
+  const source = pairedSizing(oldBasisIds, baseModel, "old-reference", 12, 13);
+  const newlySized = pairedSizing(basisIds, g3, "new-reference", 14, 15);
   const annualForecasts = scenarios.map((item) =>
     prediction(`old-${item.scenarioId}`, annualModel, {
       external_temp_celsius: item.temperature, occupancy_percent: 42,
@@ -55,7 +68,7 @@ async function mockApp(page, { language = "it", annualModel = g2, baseModel = g2
     })
   );
   const savedAnnual = {
-    id: "old-annual", name: "Annual baseline", optimization_run_id: sizingId,
+    id: "old-annual", name: "Annual baseline", optimization_run_id: oldBasisIds[annualBasis],
     weather_temperature_series_id: "old-weather-series", weather_cluster_k: 2,
     weather_cluster_start_time: "08:00:00", weather_cluster_end_time: "18:00:00",
     features: {
@@ -101,12 +114,12 @@ async function mockApp(page, { language = "it", annualModel = g2, baseModel = g2
     else if (path.endsWith("/prediction-runs/new-reference")) json = prediction("new-reference", g3);
     else if (path.endsWith("/optimization-runs/") && method === "POST") {
       json = { optimization_run_id: basisIds.mean, basis_run_ids: basisIds };
-    } else if (path.endsWith("/optimization-runs/")) json = readNewSizing() ? [source, newlySized] : [source];
-    else if (path.endsWith(`/optimization-runs/${sizingId}`)) json = source;
-    else if (path.endsWith(`/optimization-runs/${basisIds.mean}`)) json = newlySized;
-    else if (path.endsWith(`/optimization-runs/${basisIds.aggregate_q95}`)) {
-      json = sizing(basisIds.aggregate_q95, g3, "new-reference", 15, "aggregate_q95");
-    } else if (path.endsWith("/yearly-analysis/") && method === "GET") json = [savedAnnual];
+    } else if (path.endsWith("/optimization-runs/")) json = readNewSizing() ? [source.mean, newlySized.mean] : [source.mean];
+    else if (path.endsWith(`/optimization-runs/${oldBasisIds.mean}`)) json = source.mean;
+    else if (path.endsWith(`/optimization-runs/${oldBasisIds.aggregate_q95}`)) json = source.aggregate_q95;
+    else if (path.endsWith(`/optimization-runs/${basisIds.mean}`)) json = newlySized.mean;
+    else if (path.endsWith(`/optimization-runs/${basisIds.aggregate_q95}`)) json = newlySized.aggregate_q95;
+    else if (path.endsWith("/yearly-analysis/") && method === "GET") json = [savedAnnual];
     else if (path.endsWith("/yearly-analysis/") && method === "POST") {
       newAnnual = { ...body, id: "new-annual" };
       json = newAnnual;
@@ -155,8 +168,11 @@ test("a G2 sizing copy starts new forecasts with the current backend default", a
   expect(writes.some((entry) => entry.path.endsWith("/old-sizing"))).toBe(false);
 });
 
-test("a G2 annual copy recalculates sizing before submitting the original annual scenarios", async ({ page }) => {
-  const writes = await mockApp(page);
+for (const annualBasis of ["mean", "aggregate_q95"]) {
+  test(`a G2 annual copy recalculates ${annualBasis} sizing before submitting the original scenarios`, async ({ page }) => {
+  const writes = await mockApp(page, { annualBasis });
+  const selectedSizingId = annualBasis === "mean" ? "new-sizing" : "new-q95";
+  const selectedPacks = annualBasis === "mean" ? 14 : 15;
   await page.goto("./#yearly-analysis-runs");
   await page.locator('tr[data-id="old-annual"] [data-row-action="details"]').click();
   const warning = page.locator('[data-role="prediction-model-notice"]');
@@ -168,6 +184,8 @@ test("a G2 annual copy recalculates sizing before submitting the original annual
   await submit(page, "add-simulation", "evaluation-confirm");
 
   await expect(page.locator('[data-role="base-run-select"]')).toHaveValue("new-sizing");
+  await expect(page.locator('[data-role="base-run-select"]')).toBeDisabled();
+  await expect(page.locator('[data-role="sizing-basis-select"]')).toHaveValue(annualBasis);
   await expect(page.locator('[data-role="occupancy-select"]')).toHaveValue("42");
   await expect(page.locator('[data-role="scenarios-body"]')).toContainText("-4.7");
   await submit(page, "create-yearly-analysis", "yearly-confirm");
@@ -176,7 +194,7 @@ test("a G2 annual copy recalculates sizing before submitting the original annual
 
   const created = writes.find((entry) => entry.path.endsWith("/yearly-analysis/")).body;
   expect(created).toMatchObject({
-    optimization_run_id: "new-sizing",
+    optimization_run_id: selectedSizingId,
     weather_temperature_series_id: "old-weather-series",
     weather_cluster_k: 2, weather_cluster_start_time: "08:00:00", weather_cluster_end_time: "18:00:00",
     features: { scenarios, config: { occupancy_percent: 42 } },
@@ -184,13 +202,14 @@ test("a G2 annual copy recalculates sizing before submitting the original annual
   const annualForecast = writes.find((entry) => entry.path.endsWith("/yearly-prediction-runs/")).body;
   expect(annualForecast).toMatchObject({
     yearly_analysis_id: "new-annual", occupancy_percent: 42,
-    assignments: [{ shift_id: "shift", num_battery_packs: 14 }],
+    assignments: [{ shift_id: "shift", num_battery_packs: selectedPacks }],
     scenarios: scenarios.map(({ scenarioId, temperature }) => ({ scenario_id: scenarioId, external_temp_celsius: temperature })),
   });
   expect(annualForecast).not.toHaveProperty("model_name");
   expect(annualForecast).not.toHaveProperty("prediction_stack");
-  expect(writes.some((entry) => /\/old-(annual|sizing)$/.test(entry.path))).toBe(false);
+  expect(writes.some((entry) => /\/old-(annual|sizing|q95)$/.test(entry.path))).toBe(false);
 });
+}
 
 test("a current annual forecast with old sizing shows mixed provenance", async ({ page }) => {
   await mockApp(page, { annualModel: g3, language: "fr" });

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.0-rc.3] - 2026-12-04
+
+- Choose a feasibility evaluation and its mean or Q95 sizing separately when starting a yearly analysis. The form identifies ineligible designs and preselects the original sizing when copying an analysis. Pair with backend 1.10.0-rc.2.
+
 ## [1.5.0-rc.2] - 2026-12-04
 
 - Verify the historical-model notice and copy flow alongside existing result exports and the localized guide in the production bundle. Pair with backend 1.10.0-rc.2.

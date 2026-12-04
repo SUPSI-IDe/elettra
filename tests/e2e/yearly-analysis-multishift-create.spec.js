@@ -12,6 +12,85 @@ const battery = (name, packs) => ({
   physical_feasible: true,
 });
 
+const optimizationRun = (id, basis, packs, options = {}) => {
+  const { basisIds, feasible = true, yearlyEligible = true } = options;
+  return {
+    id,
+    user_id: "user-1",
+    name: "Worst-case feasibility",
+    status: "completed",
+    input_params: {
+      mode: "joint",
+      bus_model_id: "bus-1",
+      shift_ids: ["morning", "evening"],
+      prediction_run_ids: ["base-prediction"],
+      ...(basis && { consumption_basis: basis }),
+      ...(basisIds && {
+        basis_run_ids: basisIds,
+        paired_basis_role: basis === "mean" ? "primary" : "comparison",
+      }),
+      min_soc: 0.2,
+      max_soc: 0.9,
+      charging_stations: [{
+        stop_id: "depot", stop_name: "Depot", num_slots: 3, max_power_per_slot_kw: 150,
+      }],
+    },
+    results: {
+      integrity_audit: { yearly_eligible: yearlyEligible },
+      electrification_feasible: feasible,
+      battery_results: feasible ? {
+        morning: battery("Morning stored name", packs[0]),
+        evening: battery("Evening stored name", packs[1]),
+      } : {},
+      installed_chargers: {
+        depot: { stop_name: "Depot", num_slots: 2, max_power_per_slot_kw: 150 },
+      },
+      per_bus_summary: [
+        { shift_id: "morning", charging_sessions: [] },
+        { shift_id: "evening", charging_sessions: [] },
+      ],
+    },
+  };
+};
+
+const runSummary = (run, comparison) => {
+  const base = {
+    id: run.id,
+    user_id: run.user_id,
+    name: run.name,
+    status: run.status,
+    bus_model_id: run.input_params.bus_model_id,
+    consumption_basis: run.input_params.consumption_basis,
+    electrification_feasible: run.results.electrification_feasible,
+    yearly_eligible: run.results.integrity_audit.yearly_eligible,
+  };
+  const basisSummary = ({ status, results }) => ({
+    status,
+    electrification_feasible: results.electrification_feasible,
+    verification_status: results.electrification_feasible ? "verified" : "infeasible",
+  });
+  return comparison ? { ...base, basis_summaries: {
+    mean: basisSummary(run), aggregate_q95: basisSummary(comparison),
+  } } : base;
+};
+
+async function openCreationForm(page) {
+  await page.goto("./");
+  await page.evaluate(async () => {
+    localStorage.setItem("access_token", "test-token");
+    const { setCurrentUserId } = await import("/elettra/src/store.js");
+    setCurrentUserId("user-1");
+    const template = await fetch(
+      "/elettra/src/pages/Simulation/YearlyAnalysis/create-yearly-analysis.html",
+    ).then((response) => response.text());
+    document.body.innerHTML = template;
+    const { initializeCreateYearlyAnalysis } = await import(
+      "/elettra/src/pages/Simulation/YearlyAnalysis/create-yearly-analysis.js"
+    );
+    window.__yearlyCleanup = await initializeCreateYearlyAnalysis(document);
+  });
+}
+
 const completedPrediction = (id, shiftId, temperature, energy, distance) => ({
   id,
   shift_id: shiftId,
@@ -44,6 +123,14 @@ const completedPrediction = (id, shiftId, temperature, energy, distance) => ({
 
 for (const failure of [false, true]) {
 test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async ({ page }) => {
+  const selectedRunId = failure ? "base-run" : "q95-run";
+  const selectedPacks = failure ? [8, 12] : [10, 14];
+  const basisIds = { mean: "base-run", aggregate_q95: "q95-run" };
+  const mean = optimizationRun(basisIds.mean, failure ? null : "mean", [8, 12], {
+    basisIds: failure ? undefined : basisIds,
+  });
+  const q95 = failure ? null : optimizationRun(basisIds.aggregate_q95, "aggregate_q95", [10, 14], { basisIds });
+  const detailRequests = [];
   const predictionRuns = {
     "cold-evening": completedPrediction("cold-evening", "evening", -5, 80, 40),
     "cold-morning": completedPrediction("cold-morning", "morning", -5, 120, 60),
@@ -54,7 +141,6 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
   let initialCreateBody = null;
   let savedPatch = null;
   const selectionLoads = {
-    optimization: 0,
     busModel: 0,
     shifts: 0,
     prediction: 0,
@@ -66,58 +152,19 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const method = request.method();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
 
     if (method === "GET" && path === "/api/v1/simulation/optimization-runs/") {
-      await route.fulfill({ json: [{
-        id: "base-run",
-        user_id: "user-1",
-        status: "completed",
-        electrification_feasible: true,
-        yearly_eligible: true,
-        bus_model_id: "bus-1",
-        name: "Worst-case feasibility",
-      }] });
+      expect(url.searchParams.get("include_basis_variants")).not.toBe("true");
+      await route.fulfill({ json: [runSummary(mean, q95)] });
       return;
     }
 
-    if (method === "GET" && path === "/api/v1/simulation/optimization-runs/base-run") {
-      selectionLoads.optimization += 1;
-      await route.fulfill({ json: {
-        id: "base-run",
-        user_id: "user-1",
-        name: "Worst-case feasibility",
-        status: "completed",
-        input_params: {
-          mode: "joint",
-          bus_model_id: "bus-1",
-          shift_ids: ["morning", "evening"],
-          prediction_run_ids: ["base-prediction"],
-          min_soc: 0.2,
-          max_soc: 0.9,
-          charging_stations: [{
-            stop_id: "depot",
-            stop_name: "Depot",
-            num_slots: 3,
-            max_power_per_slot_kw: 150,
-          }],
-        },
-        results: {
-          integrity_audit: { yearly_eligible: true },
-          electrification_feasible: true,
-          battery_results: {
-            morning: battery("Morning stored name", 8),
-            evening: battery("Evening stored name", 12),
-          },
-          installed_chargers: {
-            depot: { stop_name: "Depot", num_slots: 2, max_power_per_slot_kw: 150 },
-          },
-          per_bus_summary: [
-            { shift_id: "morning", charging_sessions: [] },
-            { shift_id: "evening", charging_sessions: [] },
-          ],
-        },
-      } });
+    const run = [mean, q95].find((item) => item && path.endsWith(`/optimization-runs/${item.id}`));
+    if (method === "GET" && run) {
+      detailRequests.push(run.id);
+      await route.fulfill({ json: run });
       return;
     }
 
@@ -165,7 +212,7 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
     }
 
     if (method === "GET" && path === "/api/v1/yearly-analysis/weather-reference") {
-      expect(new URL(request.url()).searchParams.get('optimization_run_id')).toBe('base-run');
+      expect([mean.id, q95?.id]).toContain(url.searchParams.get("optimization_run_id"));
       await route.fulfill({json: {latitude: 47.2, longitude: 9.3, depot_name: 'Arrival depot B',
         weather_temperature_series_id: 'series-arrival-b', resolution: 'arrival-depot:b'}});
       return;
@@ -239,36 +286,41 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
     await route.fulfill({ status: 404, json: { detail: `Unused test route: ${method} ${path}` } });
   });
 
-  await page.goto("./");
-  await page.evaluate(async () => {
-    localStorage.setItem("access_token", "test-token");
-    const { setCurrentUserId } = await import("/elettra/src/store.js");
-    setCurrentUserId("user-1");
-    const template = await fetch(
-      "/elettra/src/pages/Simulation/YearlyAnalysis/create-yearly-analysis.html",
-    ).then((response) => response.text());
-    document.body.innerHTML = template;
-    const { initializeCreateYearlyAnalysis } = await import(
-      "/elettra/src/pages/Simulation/YearlyAnalysis/create-yearly-analysis.js"
-    );
-    window.__yearlyCleanup = await initializeCreateYearlyAnalysis(document);
-  });
+  await openCreationForm(page);
 
+  expect(detailRequests).toEqual([]);
   expect(selectionLoads).toEqual({
-    optimization: 0,
     busModel: 0,
     shifts: 0,
     prediction: 0,
   });
 
-  await page.locator('[data-role="base-run-select"]').selectOption("base-run");
+  const baseSelect = page.locator('[data-role="base-run-select"]');
+  const basisSelect = page.locator('[data-role="sizing-basis-select"]');
+  const selectedConfig = page.locator('[data-role="config-summary-body"]');
+  await expect(basisSelect).toBeDisabled();
+  expect(await baseSelect.locator('option[value]:not([value=""])').evaluateAll(options =>
+    options.map(option => option.value))).toEqual([mean.id]);
+  await baseSelect.selectOption(mean.id);
+  await expect(basisSelect).toHaveValue("mean");
+  await expect(selectedConfig).toContainText("8 / 12");
   await expect(page.locator('[data-role="scenarios-body"] tr')).toHaveCount(2);
   expect(selectionLoads).toEqual({
-    optimization: 1,
     busModel: 1,
     shifts: 2,
     prediction: 1,
   });
+  if (failure) {
+    await expect(basisSelect.locator('option[value="aggregate_q95"]')).toBeDisabled();
+  } else {
+    await expect(basisSelect.locator('option[value="mean"]')).toBeEnabled();
+    await expect(basisSelect.locator('option[value="aggregate_q95"]')).toBeEnabled();
+    expect([...detailRequests].sort()).toEqual([mean.id, q95.id].sort());
+    await basisSelect.selectOption("aggregate_q95");
+    await expect(baseSelect).toHaveValue(mean.id);
+    await expect(selectedConfig).toContainText("10 / 14");
+    await expect(page.locator('[data-role="scenarios-body"] tr')).toHaveCount(2);
+  }
   await page.locator("#ya-analysis-name").fill("Multi-shift annual analysis");
   const submit = page.locator('button[type="submit"]');
   await submit.click();
@@ -307,13 +359,14 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
 
   await expect(progress).not.toBeVisible();
 
+  expect(initialCreateBody.optimization_run_id).toBe(selectedRunId);
   expect(initialCreateBody.features.config.fixedConfiguration).toMatchObject({
     fixed: true,
     mode: "joint",
     busModelId: "bus-1",
     shiftIds: ["morning", "evening"],
     soc: { minFraction: 0.2, maxFraction: 0.9 },
-    battery: { decision: "optimized", packs: 12, nominalKwh: 600 },
+    battery: { decision: "optimized", packs: selectedPacks[1], nominalKwh: selectedPacks[1] * 50 },
     infrastructure: { scope: "shared", decision: "optimized" },
   });
   expect(initialCreateBody.features.meta.shifts).toEqual([
@@ -327,8 +380,8 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
 
   expect(predictionRequests).toHaveLength(1);
   expect(predictionRequests[0].assignments).toEqual([
-    { shift_id: "morning", num_battery_packs: 8 },
-    { shift_id: "evening", num_battery_packs: 12 },
+    { shift_id: "morning", num_battery_packs: selectedPacks[0] },
+    { shift_id: "evening", num_battery_packs: selectedPacks[1] },
   ]);
   expect(predictionRequests[0].scenarios).toEqual([
     { scenario_id: "cluster-1", external_temp_celsius: -5 },
@@ -364,6 +417,83 @@ test(`annual forecast in one request: ${failure ? "failure" : "success"}`, async
 });
 
 }
+
+test("annual sizing offers the eligible bases within each evaluation", async ({ page }) => {
+  const q95OnlyPair = { mean: "infeasible-mean", aggregate_q95: "feasible-q95" };
+  const meanOnlyPair = { mean: "feasible-mean", aggregate_q95: "ineligible-q95" };
+  const infeasibleMean = optimizationRun(q95OnlyPair.mean, "mean", [], {
+    basisIds: q95OnlyPair, feasible: false, yearlyEligible: false,
+  });
+  const feasibleQ95 = optimizationRun(q95OnlyPair.aggregate_q95, "aggregate_q95", [11, 15], {
+    basisIds: q95OnlyPair,
+  });
+  const feasibleMean = optimizationRun(meanOnlyPair.mean, "mean", [9, 13], { basisIds: meanOnlyPair });
+  const ineligibleQ95 = optimizationRun(meanOnlyPair.aggregate_q95, "aggregate_q95", [11, 15], {
+    basisIds: meanOnlyPair, yearlyEligible: false,
+  });
+  const historicalQ95 = optimizationRun("historical-q95", "aggregate_q95", [12, 16]);
+  const runs = [infeasibleMean, feasibleQ95, feasibleMean, ineligibleQ95, historicalQ95];
+  const requestedRunIds = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path.endsWith("/optimization-runs/")) {
+      expect(url.searchParams.get("include_basis_variants")).not.toBe("true");
+      return route.fulfill({ json: [
+        runSummary(infeasibleMean, feasibleQ95),
+        runSummary(feasibleMean, ineligibleQ95),
+        runSummary(historicalQ95),
+      ] });
+    }
+    const run = runs.find(({ id }) => path.endsWith(`/optimization-runs/${id}`));
+    if (run) {
+      requestedRunIds.push(run.id);
+      return route.fulfill({ json: run });
+    }
+    if (path.endsWith("/weather-reference")) {
+      return route.fulfill({ json: {
+        latitude: 47.2, longitude: 9.3, weather_temperature_series_id: "series-arrival-b",
+      } });
+    }
+    if (path.endsWith("/weather-temperature-clusters/")) {
+      return route.fulfill({ json: { clusters: [
+        { label: "Cold", centroid_daily_avg_temp: -5, occurrences: 100 },
+        { label: "Warm", centroid_daily_avg_temp: 20, occurrences: 265 },
+      ] } });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await openCreationForm(page);
+  const baseSelect = page.locator('[data-role="base-run-select"]');
+  const basisSelect = page.locator('[data-role="sizing-basis-select"]');
+  const meanOption = basisSelect.locator('option[value="mean"]');
+  const q95Option = basisSelect.locator('option[value="aggregate_q95"]');
+  const config = page.locator('[data-role="config-summary-body"]');
+  await expect(page.locator('button[type="submit"]')).toBeDisabled();
+  expect(await baseSelect.locator('option[value]:not([value=""])').evaluateAll(options =>
+    options.map(option => option.value))).toEqual([infeasibleMean.id, feasibleMean.id, historicalQ95.id]);
+
+  await baseSelect.selectOption(infeasibleMean.id);
+  await expect(basisSelect).toHaveValue("aggregate_q95");
+  await expect(config).toContainText("11 / 15");
+  await expect(meanOption).toBeDisabled();
+  await expect(q95Option).toHaveJSProperty("disabled", false);
+
+  await baseSelect.selectOption(feasibleMean.id);
+  await expect(basisSelect).toHaveValue("mean");
+  await expect(config).toContainText("9 / 13");
+  await expect(meanOption).toHaveJSProperty("disabled", false);
+  await expect(q95Option).toBeDisabled();
+  expect(requestedRunIds).toContain(ineligibleQ95.id);
+
+  await baseSelect.selectOption(historicalQ95.id);
+  await expect(basisSelect).toHaveValue("aggregate_q95");
+  await expect(config).toContainText("12 / 16");
+  await expect(meanOption).toBeDisabled();
+  await expect(q95Option).toHaveJSProperty("disabled", false);
+});
 
 test.afterEach(async ({ page }) => {
   await page.evaluate(() => window.__yearlyCleanup?.());

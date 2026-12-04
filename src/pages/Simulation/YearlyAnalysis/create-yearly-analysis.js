@@ -29,6 +29,8 @@ import {
   MODE_LABEL_KEYS,
 } from "./yearly-analysis-store";
 import { extractShiftDistanceKm } from "../../../utils/shift-distance";
+import { resolveFeasibilityDemandBasis } from "../../../utils/feasibility-demand-basis.js";
+import { evaluationStatus } from "../../../utils/paired-feasibility.js";
 import { getOptimizationRunDisplayName } from "../../../utils/optimization-run";
 import {
   buildFixedYearlyConfiguration,
@@ -105,6 +107,25 @@ const resolveBusModelId = (run = {}) =>
       ""
   ).trim();
 
+const basisLabelKeys = {
+  mean: "yearly_analysis.basis_mean",
+  aggregate_q95: "yearly_analysis.basis_q95",
+  q50: "simulation.feasibility_basis_q50",
+  configured: "simulation.feasibility_basis_configured",
+};
+
+const sizingIssue = (run) => {
+  if (!["completed", "done"].includes(run?.status)) return "yearly_analysis.basis_unavailable";
+  if (resolveElectrificationFeasible(run) && resolveOptimizedPacks(run.results?.battery_results) != null) return null;
+  const infeasible = run.results?.electrification_feasible === false
+    && evaluationStatus({ ...run, basis_summaries: null }).state === "completed";
+  return infeasible ? "yearly_analysis.basis_infeasible" : "yearly_analysis.basis_unavailable";
+};
+
+const loadDesign = (summary) => summary?.input_params && summary?.results
+  ? Promise.resolve(summary)
+  : fetchOptimizationRun(summary.id);
+
 // ── Main initializer ─────────────────────────────────────────────────
 
 export const initializeCreateYearlyAnalysis = async (root = document, options = {}) => {
@@ -115,6 +136,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
   const form = section.querySelector("form");
   const nameInput = section.querySelector("#ya-analysis-name");
   const baseSelect = section.querySelector('[data-role="base-run-select"]');
+  const basisSelect = section.querySelector('[data-role="sizing-basis-select"]');
   const configSummary = section.querySelector('[data-role="config-summary"]');
   const configSummaryBody = section.querySelector(
     '[data-role="config-summary-body"]'
@@ -131,11 +153,13 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
   const copiedScenarios = options.copyWithCurrentModel ? prefill.scenarios : null;
   const submitBtn = form?.querySelector('[type="submit"]');
   let submitting = false;
-  if (options.copyWithCurrentModel && submitBtn) submitBtn.disabled = true;
+  submitBtn.disabled = true;
   if (nameInput && prefill.name) nameInput.value = text(prefill.name);
 
-  let feasibleRuns = [];
-  let resolvedNames = {};
+  let evaluations = [];
+  let designs = new Map();
+  let selectedRun = null;
+  const resolvedNames = {};
   let modelsById = {};
   const shiftMap = new Map();
   const runDetailPromises = new Map();
@@ -177,24 +201,12 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     return modelDetailPromises.get(id);
   };
 
-  const hydrateRunForSelection = async (summaryRun) => {
-    const id = text(summaryRun?.id).trim();
+  const hydrateRunForSelection = async (run) => {
+    const id = text(run?.id).trim();
     if (!id) throw new Error(t("yearly_analysis.select_feasibility"));
     if (runDetailPromises.has(id)) return runDetailPromises.get(id);
 
     const pending = (async () => {
-      const run =
-        summaryRun?.results && summaryRun?.input_params
-          ? summaryRun
-          : { ...summaryRun, ...(await fetchOptimizationRun(id)) };
-
-      if (
-        resolveElectrificationFeasible(run) !== true ||
-        resolveOptimizedPacks(run?.results?.battery_results ?? {}) == null
-      ) {
-        throw new Error(t("yearly_analysis.no_feasible_evaluations"));
-      }
-
       const shiftIds = resolveShiftIds(run);
       const busModelId = resolveBusModelId(run);
       const predictionIds = run?.input_params?.prediction_run_ids ?? [];
@@ -260,9 +272,6 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         predParams,
         sizingTemp: predParams.external_temp_celsius ?? null,
       };
-      feasibleRuns = feasibleRuns.map((candidate) =>
-        text(candidate?.id) === id ? run : candidate
-      );
       return run;
     })().catch((error) => {
       runDetailPromises.delete(id);
@@ -474,57 +483,25 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     setOccupancyFromRun(run);
   };
 
-  const formatRunOptionLabel = (run) => {
-    const id = text(run?.id);
-    const meta = resolvedNames[id] ?? {};
-    const date = run?.created_at
-      ? new Date(run.created_at).toLocaleDateString()
-      : "";
-    const parts = [
-      getOptimizationRunDisplayName(run, meta.shiftLabel),
-      date,
-      meta.modelLabel,
-    ];
-
-    if (run?.results && run?.input_params) {
-      const fixedConfiguration = buildFixedYearlyConfiguration(run, {
-        shiftNamesById: meta.shiftNamesById ?? {},
-        packSizeKwh: meta.packSizeKwh,
-      });
-      const selectedSizes = [
-        ...new Set(
-          fixedConfiguration.shifts
-            .map((shift) => shift.battery?.selectedPacks)
-            .filter((value) => value != null)
-        ),
-      ];
-      const packs = selectedSizes.join(" / ");
-      const kwh = fixedConfiguration.battery.uniform
-        ? fixedConfiguration.battery.nominalKwh
-        : null;
-      parts.push(
-        packs ? t("yearly_analysis.packs_value", { count: packs }) : "",
-        kwh != null ? `${Math.round(kwh)} kWh` : "",
-        meta.sizingTemp != null ? `@ ${meta.sizingTemp} °C` : ""
-      );
-    }
-
-    return parts.filter(Boolean).join(" · ");
+  const resetSelection = () => {
+    selectedRun = null;
+    submitBtn.disabled = true;
+    weatherRequestVersion++;
+    weatherReference = null;
+    if (weatherReferenceNote) weatherReferenceNote.hidden = true;
+    if (occupancyNote) occupancyNote.hidden = true;
+    renderConfigSummary(null);
+    renderScenariosPlaceholder(t("yearly_analysis.select_evaluation_for_scenarios"));
+    return ++runSelectionVersion;
   };
 
-  const handleRunChange = async () => {
-    const version = ++runSelectionVersion;
-    const id = baseSelect?.value ?? "";
-    const summaryRun = feasibleRuns.find((r) => text(r.id) === id);
-    renderConfigSummary(null);
-    if (!summaryRun) {
-      renderScenariosPlaceholder(t("yearly_analysis.select_evaluation_for_scenarios"));
-      return;
-    }
-
+  const handleBasisChange = async () => {
+    const version = resetSelection();
+    const design = designs.get(basisSelect.value);
+    if (!design || sizingIssue(design)) return;
     setFeedback(t("yearly_analysis.loading_evaluations"), "info");
     try {
-      const run = await hydrateRunForSelection(summaryRun);
+      const run = await hydrateRunForSelection(design);
       if (options.copyWithCurrentModel) {
         const current = await loadCurrentPredictionModel();
         const evidence = current ? await loadSavedSizingModelEvidence(run) : [];
@@ -533,26 +510,77 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         }
       }
       if (version !== runSelectionVersion) return;
-      if (submitBtn) submitBtn.disabled = false;
-      const option = Array.from(baseSelect?.options ?? []).find(
-        (candidate) => candidate.value === id
-      );
-      if (option) option.textContent = formatRunOptionLabel(run);
       setFeedback("");
       renderConfigSummary(run);
-      void loadClustersForRun(run);
+      await loadClustersForRun(run);
+      if (version !== runSelectionVersion || weatherReference?.runId !== text(run.id)) return;
+      selectedRun = run;
+      submitBtn.disabled = false;
     } catch (error) {
-      if (version !== runSelectionVersion) return;
-      setFeedback(
-        error?.message ?? t("yearly_analysis.failed_load_simulations")
-      );
-      renderScenariosPlaceholder(
-        t("yearly_analysis.select_evaluation_for_scenarios")
-      );
+      if (version === runSelectionVersion) setFeedback(error?.message ?? t("yearly_analysis.failed_load_simulations"));
     }
   };
 
-  if (baseSelect) { baseSelect.addEventListener("change", handleRunChange); cleanups.push(() => baseSelect.removeEventListener("change", handleRunChange)); }
+  const loadEvaluation = async (preferredRunId) => {
+    const version = resetSelection();
+    designs = new Map();
+    basisSelect.replaceChildren(new Option(t("yearly_analysis.loading_evaluations"), ""));
+    basisSelect.disabled = true;
+    const summary = evaluations.find((item) => text(item.id) === baseSelect.value);
+    if (!summary) return;
+    try {
+      const primary = await loadDesign(summary);
+      if (version !== runSelectionVersion) return;
+      const primaryBasis = resolveFeasibilityDemandBasis(primary.input_params);
+      const records = new Map([[primaryBasis, primary]]);
+      const companionId = primary.input_params?.basis_run_ids?.aggregate_q95;
+      if (companionId && companionId !== primary.id) {
+        const companion = await fetchOptimizationRun(companionId).catch(() => null);
+        if (version !== runSelectionVersion) return;
+        if (companion?.id === companionId && resolveFeasibilityDemandBasis(companion.input_params) === "aggregate_q95") {
+          records.set("aggregate_q95", companion);
+        }
+      }
+      designs = records;
+      basisSelect.replaceChildren();
+      const keys = [...new Set(["mean", "aggregate_q95", primaryBasis])];
+      let chosen = "";
+      for (const key of keys) {
+        const design = designs.get(key);
+        const issue = sizingIssue(design);
+        const label = t(basisLabelKeys[key]);
+        const option = new Option(issue ? `${label} — ${t(issue)}` : label, key);
+        option.disabled = Boolean(issue);
+        basisSelect.add(option);
+        if (!issue && !chosen && (!preferredRunId || text(design.id) === preferredRunId)) chosen = key;
+      }
+      basisSelect.disabled = ![...basisSelect.options].some((item) => !item.disabled);
+      if (!chosen) {
+        const placeholder = new Option(t("yearly_analysis.select_basis"), "");
+        placeholder.disabled = true;
+        basisSelect.prepend(placeholder);
+        basisSelect.value = "";
+        setFeedback(t("yearly_analysis.select_feasibility"));
+        return;
+      }
+      basisSelect.value = chosen;
+      await handleBasisChange();
+    } catch (error) {
+      if (version !== runSelectionVersion) return;
+      basisSelect.replaceChildren(new Option(t("yearly_analysis.basis_unavailable"), ""));
+      setFeedback(error?.message ?? t("yearly_analysis.failed_load_simulations"));
+    }
+  };
+
+  const handleEvaluationChange = () => loadEvaluation();
+  baseSelect.addEventListener("change", handleEvaluationChange);
+  basisSelect.addEventListener("change", handleBasisChange);
+  cleanups.push(() => {
+    runSelectionVersion++;
+    weatherRequestVersion++;
+    baseSelect.removeEventListener("change", handleEvaluationChange);
+    basisSelect.removeEventListener("change", handleBasisChange);
+  });
 
   section.querySelectorAll('[data-action="cancel"]').forEach((btn) => {
     const h = () => triggerPartialLoad("yearly-analysis-runs");
@@ -570,16 +598,8 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     const analysisName = text(nameInput?.value).trim();
     if (!analysisName) { alert(t("yearly_analysis.enter_name")); nameInput?.focus(); return; }
 
-    const runId = baseSelect?.value ?? "";
-    const summaryRun = feasibleRuns.find((r) => text(r.id) === runId);
-    if (!summaryRun) { alert(t("yearly_analysis.select_feasibility")); baseSelect?.focus(); return; }
-    let baseRun;
-    try {
-      baseRun = await hydrateRunForSelection(summaryRun);
-    } catch (error) {
-      setFeedback(error?.message ?? t("yearly_analysis.failed_load_simulations"));
-      return;
-    }
+    const baseRun = selectedRun;
+    if (!baseRun) return;
 
     const ip = baseRun.input_params ?? {};
     const shiftIds = resolveShiftIds(baseRun);
@@ -762,7 +782,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         throw new Error("Unable to resolve current user.");
       }
       const [allRuns, models] = await Promise.all([
-        fetchAllOptimizationRuns({ includeBasisVariants: true }),
+        fetchAllOptimizationRuns(),
         fetchAllBusModels({ userId: currentUserId }),
       ]);
 
@@ -774,79 +794,44 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         userModels.filter((model) => model?.id).map((model) => [text(model.id), model])
       );
 
-      // First pass: cheap server-side filter using fields available on
-      // the lightweight list response (status, electrification_feasible).
-      const candidateRuns = allRuns.filter((run) => {
-        const runUserId = text(run?.user_id ?? run?.userId ?? "").trim();
-        if (currentUserId && runUserId && runUserId !== currentUserId) return false;
-        const status = text(run?.status ?? "").trim().toLowerCase();
-        if (status !== "completed" && status !== "done") return false;
-        return (
-          run?.electrification_feasible === true &&
-          run?.yearly_eligible !== false
-        );
+      // The normal list returns one entry per evaluation, including paired designs.
+      evaluations = allRuns.filter((run) => {
+        if (run.user_id && currentUserId !== text(run.user_id)) return false;
+        const variants = run.basis_summaries ? Object.values(run.basis_summaries) : [run];
+        return variants.some((variant) => ["completed", "done"].includes(variant?.status)
+          && variant.electrification_feasible === true && variant.yearly_eligible !== false);
       });
-      feasibleRuns = options.copyWithCurrentModel
-        ? candidateRuns.filter((run) => text(run.id) === text(prefill.optimizationRunId))
-        : candidateRuns;
-      if (options.copyWithCurrentModel && !feasibleRuns.length) {
-        setFeedback(t("simulation.prediction_model_annual_sizing_failed"));
+      const preferredId = text(prefill.optimizationRunId);
+      let primaryId = preferredId;
+      if (preferredId && !evaluations.some((run) => text(run.id) === preferredId)) {
+        const saved = await fetchOptimizationRun(preferredId);
+        primaryId = text(saved.input_params?.basis_source_run_id ?? saved.input_params?.basis_run_ids?.mean ?? preferredId);
       }
-      resolvedNames = Object.fromEntries(
-        feasibleRuns.map((run) => {
-          const busModelId = resolveBusModelId(run);
-          const busModel = modelsById[busModelId];
-          return [
-            text(run.id),
-            {
-              modelLabel: busModel
-                ? resolveBusModelDisplayName(busModel) || busModelId.slice(0, 8)
-                : busModelId.slice(0, 8),
-            },
-          ];
-        })
-      );
-
-      // Populate dropdown
-      if (baseSelect) {
-        if (options.copyWithCurrentModel) baseSelect.disabled = true;
-        baseSelect.innerHTML = "";
-        if (!feasibleRuns.length) {
-          const o = document.createElement("option");
-          o.value = ""; o.disabled = true; o.selected = true;
-          o.textContent = t("yearly_analysis.no_feasible_evaluations");
-          baseSelect.appendChild(o);
-        } else {
-          const placeholder = document.createElement("option");
-          placeholder.value = ""; placeholder.disabled = true; placeholder.selected = true;
-          placeholder.textContent = t("yearly_analysis.select_evaluation_placeholder");
-          baseSelect.appendChild(placeholder);
-
-          for (const run of feasibleRuns) {
-            const id = text(run.id);
-            const o = document.createElement("option");
-            o.value = id;
-            o.textContent = formatRunOptionLabel(run);
-            baseSelect.appendChild(o);
-          }
-
-          const prefillRunId = text(prefill.optimizationRunId).trim();
-          if (
-            prefillRunId &&
-            Array.from(baseSelect.options).some((option) => option.value === prefillRunId)
-          ) {
-            baseSelect.value = prefillRunId;
-            await handleRunChange();
-            const prefillOccupancy = text(prefill.occupancyPercent).trim();
-            if (
-              occupancySelect &&
-              Array.from(occupancySelect.options).some(
-                (option) => option.value === prefillOccupancy,
-              )
-            ) {
-              occupancySelect.value = prefillOccupancy;
-            }
-          }
+      if (options.copyWithCurrentModel) {
+        evaluations = evaluations.filter((item) => text(item.id) === primaryId);
+        baseSelect.disabled = true;
+        if (!evaluations.length) setFeedback(t("simulation.prediction_model_annual_sizing_failed"));
+      }
+      const placeholderKey = evaluations.length
+        ? "yearly_analysis.select_evaluation_placeholder" : "yearly_analysis.no_feasible_evaluations";
+      const placeholder = new Option(t(placeholderKey), "", true, true);
+      placeholder.disabled = true;
+      baseSelect.replaceChildren(placeholder);
+      for (const run of evaluations) {
+        const bus = modelsById[resolveBusModelId(run)];
+        const label = [
+          getOptimizationRunDisplayName(run) || text(run.id).slice(0, 8),
+          run.created_at && new Date(run.created_at).toLocaleDateString(),
+          bus && resolveBusModelDisplayName(bus),
+        ].filter(Boolean).join(" · ");
+        baseSelect.add(new Option(label, text(run.id)));
+      }
+      if (primaryId && evaluations.some((run) => text(run.id) === primaryId)) {
+        baseSelect.value = primaryId;
+        await loadEvaluation(preferredId);
+        const occupancy = text(prefill.occupancyPercent).trim();
+        if (selectedRun && [...occupancySelect.options].some((item) => item.value === occupancy)) {
+          occupancySelect.value = occupancy;
         }
       }
     } catch (err) {
