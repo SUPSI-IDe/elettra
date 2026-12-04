@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.0] - 2026-12-04
+
+- Identify saved analyses using a superseded consumption model and offer to calculate a separate copy with the current model.
+- Select the mean or conservative (Q95) consumption scenario when creating a yearly analysis and preserve the original choice when copying. Pair with backend 1.10.0.
+
 ## [1.5.0-rc.4] - 2026-12-04
 
 - Explain the mean and conservative (Q95) consumption scenarios when choosing a configuration for yearly analysis. Update the four-language guide. Pair with backend 1.10.0-rc.2.

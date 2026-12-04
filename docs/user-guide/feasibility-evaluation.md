@@ -233,6 +233,6 @@ records.
 
 ---
 
-> Reference versions: Frontend v1.5.0-rc.4 · Backend v1.10.0-rc.2
+> Reference versions: Frontend v1.5.0 · Backend v1.10.0
 >
 > Last updated: 2026-12-04
