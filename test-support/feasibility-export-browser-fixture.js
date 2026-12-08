@@ -61,6 +61,9 @@ export async function mountFeasibilityExport(page, baseURL, { mode = 'joint', la
     if (request.method() !== 'GET') { unexpected.push(`${request.method()} ${path}`); return route.fulfill({ status: 500, json: {} }); }
     if (path === '/api/v1/agency/agencies/test-agency') return route.fulfill({json:{id:'test-agency',agency_name:'Test agency'}});
     if (path === '/api/v1/version') return route.fulfill({ json: { version: 'feasibility-export-test' } });
+    if (path === '/api/v1/simulation/prediction-default') {
+      return route.fulfill({ json: { prediction_stack: 'vecto-g3', model_name: 'g3-export-test' } });
+    }
     const run = runs.find(row => path === `/api/v1/simulation/optimization-runs/${row.id}`);
     if (run) return route.fulfill(await runResponse?.(run, requests) ?? { json: run });
     if (/\/optimization-runs\/[^/]+\/basis\/(mean|aggregate_q95)$/.test(path)) {

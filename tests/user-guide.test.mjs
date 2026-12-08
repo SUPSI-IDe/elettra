@@ -14,6 +14,17 @@ import { translations } from "../src/i18n/translations.js";
 const readProjectFile = (path) =>
   readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("the yearly guide uses the scenario question and choices shown in the form", () => {
+  for (const language of SUPPORTED_GUIDE_LANGUAGES) {
+    const setup = guideContent[language].sections.flatMap(section => section.items)
+      .find(item => item.id === "yearly-start");
+    for (const key of ["sizing_basis", "basis_mean", "basis_q95"]) {
+      const label = translations[language][`yearly_analysis.${key}`];
+      assert.ok(label && setup.text.includes(label), `${language}: ${key}`);
+    }
+  }
+});
+
 test("the landing page links to the public user guide", async () => {
   const landing = await readProjectFile("src/pages/Auth/landing.html");
   assert.equal(landing.match(/href="\.\/guide\/"/g)?.length, 1);
@@ -185,7 +196,7 @@ test("the guide baseline follows the frontend version and exposes a valid update
   assert.equal(Number.isNaN(Date.parse(GUIDE_UPDATED_AT)), false);
   assert.deepEqual(
     SUPPORTED_GUIDE_LANGUAGES.map((language) => guideContent[language].ui.updatedValue),
-    ["27 November 2026", "27. November 2026", "27 novembre 2026", "27 novembre 2026"],
+    ["4 December 2026", "4. Dezember 2026", "4 décembre 2026", "4 dicembre 2026"],
   );
 });
 

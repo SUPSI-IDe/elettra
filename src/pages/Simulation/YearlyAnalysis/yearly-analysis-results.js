@@ -1,3 +1,11 @@
+import { buildEvaluationCopyPrefill } from "../Runs/simulation-runs.js";
+import { createPredictionModelNotice } from "../shared/prediction-model-notice.js";
+import { loadCurrentPredictionModel, loadSavedSizingModelEvidence } from "../shared/saved-prediction-model.js";
+import { savedYearlyCopySettings } from "../../../utils/yearly-analysis-duplication.js";
+import {
+  savedYearlyModelEvidence, savedYearlyPredictionIds, summarizePredictionModels,
+} from "../../../utils/prediction-model-provenance.js";
+import { appendCopyNameSuffix } from "../../../utils/copy-name.js";
 import { mountHvacAssumptions } from "../shared/hvac-assumptions.js";
 import { formatNumber } from "../../../utils/number-format.js";
 import { mountAnalysisGtfs } from "../../../utils/analysis-gtfs.js";
@@ -13,6 +21,8 @@ import { triggerPartialLoad } from "../../../events";
 import { textContent, toText } from "../../../ui-helpers";
 import {
   fetchYearlyAnalysis,
+  fetchAllYearlyAnalyses,
+  resolveSavedPredictionRuns,
   fetchYearlyEnergyUncertainty,
   updateYearlyAnalysis,
   fetchYearlyAnalysisCosts,
@@ -4573,6 +4583,8 @@ export const initializeYearlyAnalysisResults = async (root = document, options =
   if (!section) return null;
 
   const cleanups = [];
+  const renderPredictionModelNotice = createPredictionModelNotice(section);
+  cleanups.push(() => renderPredictionModelNotice("unavailable"));
   const informationBar = section.querySelector('[data-role="results-information-bar"]');
   const handleInformationToggleClick = (event) => {
     const toggle = event.target.closest?.(".results-information-toggle");
@@ -5234,6 +5246,53 @@ export const initializeYearlyAnalysisResults = async (root = document, options =
     }
   };
 
+  const loadPredictionModelNotice = async () => {
+    const current = await loadCurrentPredictionModel();
+    if (!current || !section.isConnected) return;
+
+    const forecastIds = savedYearlyPredictionIds(features);
+    const linked = analysisPredictionRuns.filter((run) => forecastIds.includes(run.id));
+    const loadedIds = new Set(linked.map((run) => run.id));
+    const missing = forecastIds.filter((id) => !loadedIds.has(id));
+    const [sizingEvidence, extra] = await Promise.all([
+      loadSavedSizingModelEvidence(optimizationRun),
+      resolveSavedPredictionRuns(missing),
+    ]);
+    if (!section.isConnected) return;
+    const forecasts = [...linked, ...extra.runs];
+    const status = summarizePredictionModels([...savedYearlyModelEvidence(features, forecasts), ...sizingEvidence], current);
+    const sizingIsCurrent = summarizePredictionModels(sizingEvidence, current) === "current";
+    const sizingResults = optimizationRun?.results;
+    const sizingIsEligible = sizingResults?.integrity_audit?.yearly_eligible === true
+      && (sizingResults.electrification_feasible
+        ?? sizingResults.electrification_summary?.status === "feasible");
+    const onCopy = optimizationRun?.input_params ? async () => {
+      const annualSettings = savedYearlyCopySettings(analysis, forecasts);
+      if (!annualSettings) {
+        const translationKey = "simulation.prediction_model_annual_settings_unavailable";
+        throw Object.assign(new Error(t(translationKey)), { translationKey });
+      }
+      const existingNames = (await fetchAllYearlyAnalyses()).map((item) => item.name);
+      const annualCopy = {
+        ...annualSettings,
+        name: appendCopyNameSuffix(analysisName, t("common.copy_name_suffix"), existingNames),
+      };
+      if (!section.isConnected) return;
+      if (sizingIsCurrent && sizingIsEligible) {
+        triggerPartialLoad("create-yearly-analysis", { prefill: {
+          ...annualCopy, optimizationRunId: optimizationRun.id,
+        }, copyWithCurrentModel: true });
+        return;
+      }
+
+      const prefill = await buildEvaluationCopyPrefill(optimizationRun, { useCurrentModel: true });
+      if (section.isConnected) triggerPartialLoad("add-simulation", {
+        prefill, copyWithCurrentModel: true, annualCopy,
+      });
+    } : null;
+    renderPredictionModelNotice(status, onCopy);
+  };
+
   /* ── Wire cost variable sliders ─────────────────────────── */
   const wireSliders = () => {
     const busLengthM = toFiniteNumber(busModelData?.bus_length_m);
@@ -5504,6 +5563,7 @@ export const initializeYearlyAnalysisResults = async (root = document, options =
 
   /* ── Initial render and data loading ─────────────────────── */
   await loadDeps();
+  void loadPredictionModelNotice();
 
   // Analyses saved before the physical-configuration or physical-fleet
   // snapshots were introduced recover them from their source feasibility

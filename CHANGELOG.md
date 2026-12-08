@@ -8,6 +8,27 @@
 - Keep inspection independent of calculation/editing flows, clear private workspace state on identity changes, and display retained-history coverage conservatively, including after backend pruning or restore.
 - Ship together with the compatible backend CAPTCHA/supervision release. Database migration, activation and deployment follow the paired rollout runbook; release versions are selected separately.
 
+## [1.5.0] - 2026-12-04
+
+- Identify saved analyses using a superseded consumption model and offer to calculate a separate copy with the current model.
+- Select the mean or conservative (Q95) consumption scenario when creating a yearly analysis and preserve the original choice when copying. Pair with backend 1.10.0.
+
+## [1.5.0-rc.4] - 2026-12-04
+
+- Explain the mean and conservative (Q95) consumption scenarios when choosing a configuration for yearly analysis. Update the four-language guide. Pair with backend 1.10.0-rc.2.
+
+## [1.5.0-rc.3] - 2026-12-04
+
+- Choose a feasibility evaluation and its mean or Q95 sizing separately when starting a yearly analysis. The form identifies ineligible designs and preselects the original sizing when copying an analysis. Pair with backend 1.10.0-rc.2.
+
+## [1.5.0-rc.2] - 2026-12-04
+
+- Verify the historical-model notice and copy flow alongside existing result exports and the localized guide in the production bundle. Pair with backend 1.10.0-rc.2.
+
+## [1.5.0-rc.1] - 2026-12-04
+
+- Identify saved feasibility and annual analyses calculated with a superseded consumption model. Start a separate copy using the current model while preserving the original results.
+
 ## [1.4.5] - 2026-11-26
 
 - Organize the guide around three planning questions and link each one to its feasibility mode, scope and investment decision.

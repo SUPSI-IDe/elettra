@@ -22,9 +22,18 @@
       <div data-role="hvac-assumptions" hidden></div>
       <div class="gtfs-analysis-context" data-role="analysis-gtfs" aria-label="GTFS" hidden></div>
     </div>
+    <div class="prediction-model-notice" data-role="prediction-model-notice" hidden>
+      <p data-role="prediction-model-message" role="status"></p>
+      <button type="button" class="result-header-action" data-action="copy-current-model" data-i18n="simulation.prediction_model_copy">Create a copy with the current model</button>
+      <p data-role="prediction-model-feedback" role="alert" hidden></p>
+    </div>
   </header>
 
   <main class="results-main">
+    <p class="form-feedback" data-role="annual-copy-sizing-failed"
+      data-i18n="simulation.prediction_model_annual_sizing_failed" role="status" hidden>
+      The annual copy requires a feasible recalculation of its source evaluation.
+    </p>
     <!-- Result content -->
     <div
       class="results-tab-panels"

@@ -23,6 +23,15 @@ import {
 
 const SIMULATION_PATH = `${API_ROOT}/api/v1/simulation`;
 
+export const fetchPredictionDefault = async () => {
+  const response = await fetch(`${SIMULATION_PATH}/prediction-default`, {
+    headers: authHeaders(),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Unable to load the current prediction model");
+  return response.json();
+};
+
 export const resolveOptimizationBasis = async (runId, basis, { start = false, signal } = {}) => {
   if (!runId || !["mean", "aggregate_q95"].includes(basis)) throw new Error("Invalid optimization basis");
   const response = await fetch(`${SIMULATION_PATH}/optimization-runs/${encodeURIComponent(runId)}/basis/${basis}`, {
@@ -537,9 +546,9 @@ const predictionRunIndex = createPredictionRunIndex({
   fetchAll: fetchPredictionRuns,
 });
 
-// Export needs exact saved IDs, including forecasts older than the bounded history list.
+// Fetch exact saved IDs, including forecasts older than the bounded history list.
 // Keep these requests independent from the UI's shared index so cancellation is local.
-export const resolveFeasibilityExportPredictions = async (ids, { signal } = {}) => {
+export const resolveSavedPredictionRuns = async (ids, { signal } = {}) => {
   const wanted = [...new Set(ids.map(String))];
   const found = new Map(), errors = [];
   let next = 0;
@@ -1025,7 +1034,15 @@ export const fetchYearlyWeatherReference = async (optimizationRunId) => {
   return payload;
 };
 
-export const createYearlyAnalysis = async ({ name, optimization_run_id = null, features = {}, weather_temperature_series_id = null } = {}) => {
+export const createYearlyAnalysis = async ({
+  name,
+  optimization_run_id = null,
+  features = {},
+  weather_temperature_series_id = null,
+  weather_cluster_k,
+  weather_cluster_start_time,
+  weather_cluster_end_time,
+} = {}) => {
   if (!name) throw new Error("Yearly analysis name is required.");
 
   const headers = {
@@ -1033,7 +1050,7 @@ export const createYearlyAnalysis = async ({ name, optimization_run_id = null, f
     "Content-Type": "application/json",
   };
 
-  const body = { name, features };
+  const body = { name, features, weather_cluster_k, weather_cluster_start_time, weather_cluster_end_time };
   if (weather_temperature_series_id) body.weather_temperature_series_id = weather_temperature_series_id;
   if (optimization_run_id) body.optimization_run_id = optimization_run_id;
 

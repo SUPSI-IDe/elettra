@@ -34,8 +34,13 @@ export function resolveCopiedBatteryPacks(run = {}) {
 
 // All selected shifts must share the conditions representable by this form.
 // Do not silently use the first shift when a historical run has mixed settings.
-export function copiedPredictionParams(predictions = [], savedParams) {
-  if (savedParams) return { ...savedParams };
+export function copiedPredictionParams(predictions = [], savedParams, { useCurrentModel = false } = {}) {
+  const currentModelSettings = ({
+    external_temp_celsius, occupancy_percent, auxiliary_heating_type, quantiles,
+  }) => Object.fromEntries(Object.entries({
+    external_temp_celsius, occupancy_percent, auxiliary_heating_type, quantiles,
+  }).filter(([, value]) => value !== undefined));
+  if (savedParams && !useCurrentModel) return { ...savedParams };
   const configs = predictions.map(prediction => Object.fromEntries(Object.entries({
     model_name: prediction.model_name,
     prediction_stack: prediction.prediction_stack,
@@ -43,9 +48,12 @@ export function copiedPredictionParams(predictions = [], savedParams) {
     occupancy_percent: prediction.occupancy_percent == null ? undefined : Number(prediction.occupancy_percent),
     auxiliary_heating_type: prediction.auxiliary_heating_type,
     quantiles: prediction.contextual_parameters?.quantiles,
-  }).filter(([, value]) => value !== undefined)));
+  }).filter(([, value]) => value !== undefined)))
+    .map(config => useCurrentModel ? currentModelSettings(config) : config);
   if (configs.some(config => JSON.stringify(config) !== JSON.stringify(configs[0]))) {
     throw new Error('The selected shifts have different prediction settings.');
   }
-  return configs[0] ?? {};
+  return useCurrentModel
+    ? { ...currentModelSettings(savedParams ?? {}), ...configs[0] }
+    : configs[0] ?? {};
 }

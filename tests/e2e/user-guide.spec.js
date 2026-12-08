@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import {
   GUIDE_BACKEND_BASELINE_VERSION,
   GUIDE_BASELINE_VERSION,
+  GUIDE_UPDATED_AT,
+  SUPPORTED_GUIDE_LANGUAGES,
   guideContent,
 } from "../../guide/content.js";
 
@@ -379,12 +381,13 @@ test("reference versions and the localized update date appear only in the guide 
   await expect(page.locator(".guide-meta")).toHaveCount(1);
   await expect(page.locator('header .guide-screenshot-note, .guide-hero .guide-screenshot-note, [data-guide-ui="screenshotNote"]')).toHaveCount(0);
 
-  for (const [language, date] of Object.entries({
-    en: "27 November 2026",
-    de: "27. November 2026",
-    fr: "27 novembre 2026",
-    it: "27 novembre 2026",
-  })) {
+  const updateDate = new Date(`${GUIDE_UPDATED_AT} UTC`);
+  const localizedDate = (language) => new Intl.DateTimeFormat(language === "en" ? "en-GB" : language, {
+    day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  }).format(updateDate);
+
+  for (const language of SUPPORTED_GUIDE_LANGUAGES) {
+    const date = localizedDate(language);
     await page.locator("#guide-language").selectOption(language);
     await expect(footerMetadata.locator("dt")).toHaveText([
       guideContent[language].ui.baselineLabel,
@@ -397,10 +400,11 @@ test("reference versions and the localized update date appear only in the guide 
     }
   }
 
+  await page.locator("#guide-language").selectOption("it");
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".guide-header")).toBeHidden();
   await expect(footerMetadata.getByText(versions, { exact: true })).toBeVisible();
-  await expect(footerMetadata.getByText("27 novembre 2026", { exact: true })).toBeVisible();
+  await expect(footerMetadata.getByText(localizedDate("it"), { exact: true })).toBeVisible();
 });
 
 

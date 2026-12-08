@@ -1,9 +1,8 @@
 # Yearly Analysis
 
-A yearly analysis keeps the bus, battery, and charging design selected by a
-completed feasibility evaluation fixed and applies it to representative
-temperature scenarios. It does not resize the battery, redesign charging, or
-repeat the technical feasibility decision.
+A yearly analysis applies the selected design from a completed feasibility
+evaluation to representative temperature scenarios. It uses the same buses,
+batteries and charging design for every scenario.
 
 The current result page separates two questions:
 
@@ -20,10 +19,17 @@ The current result page separates two questions:
 
 Open **Simulations → Yearly analyses** and select **New**.
 
-1. **Select an eligible feasibility design.** Enter a **Name** and select a
-   completed, feasible, eligible evaluation in **Simulation**. It must have a
-   recorded battery-pack count. When both Mean and Aggregate Q95 are eligible,
-   select the intended saved variant.
+1. **Select an eligible feasibility design.** Enter a **Name** and first
+   choose the source under **Feasibility evaluation**. Then answer
+   **How would you like to account for uncertainty in predicted consumption?**
+
+   - **Mean scenario** uses the design sized for mean predicted consumption.
+   - **Conservative scenario (Q95)** uses the design sized for the 95th
+     percentile of predicted consumption.
+
+   A variant must be completed, feasible and eligible for yearly analysis,
+   with a recorded battery-pack count. Unavailable, infeasible or otherwise
+   ineligible options are disabled.
 2. **Review the inputs.** Check the inherited vehicle blocks, optimization
    mode, sizing temperature, pack counts and capacities. A multi-block
    evaluation can carry different batteries for different blocks. Set
@@ -198,7 +204,8 @@ of a specific depot requires project data.
 ### Duplicate a saved analysis
 
 Choose **Duplicate** on the source row to open a new-analysis form with the
-source feasibility evaluation and occupancy already selected. Review the
+source feasibility evaluation, original consumption scenario and occupancy
+already selected, including when copying an older analysis. Review the
 inherited inputs before starting the new calculation.
 
 The editable proposed name uses the first available suffix in the original
@@ -245,8 +252,10 @@ fields, units and version differences.
 - [Comparison and Export](comparison-and-export.md) — Compare two saved yearly analyses
 - [Feasibility Results](simulation-results.md) — Return to the fixed technical design
 
+To update an annual analysis, choose **Create a copy with the current model**. If the underlying sizing used an older model, confirm the new sizing first and then the annual scenarios. The original annual analysis stays available.
+
 ---
 
-> Reference versions: Frontend v1.4.5 · Backend v1.9.0
+> Reference versions: Frontend v1.5.0 · Backend v1.10.0
 >
-> Last updated: 2026-11-27
+> Last updated: 2026-12-04
