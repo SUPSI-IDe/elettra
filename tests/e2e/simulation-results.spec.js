@@ -66,6 +66,9 @@ test("feasibility efficiency loading uses the shared popup visual language", asy
 });
 
 test("feasibility results render every supported heating type", async ({ page }) => {
+  await page.route("**/api/v1/simulation/prediction-default", (route) => route.fulfill({
+    json: { prediction_stack: "vecto-g3", model_name: "test-current-model" },
+  }));
   await page.goto("./");
 
   const heatingLabels = await page.evaluate(async () => {
