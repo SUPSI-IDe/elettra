@@ -459,7 +459,7 @@ export const guideContent = {
           {
             id: "registration",
             title: "Sign in or create an account",
-            text: "Enter your display name and email, then choose your first transport company. The CARTO preview uses the latest available GTFS edition. Its simplified routes are indicative and help you identify the right company.",
+            text: "Enter your username and email, then choose your first transport company. The CARTO preview uses the latest available GTFS edition. Its simplified routes are indicative and help you identify the right company.",
           },
           {
             id: "registration-security",
@@ -737,7 +737,7 @@ export const guideContent = {
           {
             id: "registration",
             title: "Anmelden oder Konto erstellen",
-            text: "Geben Sie Ihren Anzeigenamen und Ihre E-Mail-Adresse ein und wählen Sie Ihr erstes Transportunternehmen aus. Die CARTO-Vorschau verwendet die neueste verfügbare GTFS-Ausgabe. Die vereinfachten Linien dienen zur Orientierung bei der Auswahl.",
+            text: "Geben Sie Ihren Benutzernamen und Ihre E-Mail-Adresse ein und wählen Sie Ihr erstes Transportunternehmen aus. Die CARTO-Vorschau verwendet die neueste verfügbare GTFS-Ausgabe. Die vereinfachten Linien dienen zur Orientierung bei der Auswahl.",
           },
           {
             id: "registration-security",
@@ -998,7 +998,7 @@ export const guideContent = {
         title: "Compte, langue et navigation",
         intro: "Le guide est public, mais les données de flotte et les analyses nécessitent un compte ELETTRA.",
         items: [
-          { id: "registration", title: "Se connecter ou créer un compte", text: "Saisissez votre nom affiché et votre adresse e-mail, puis choisissez votre première entreprise de transport. L’aperçu CARTO utilise la dernière édition GTFS disponible. La carte indicative et ses tracés simplifiés vous aident à identifier l’entreprise." },
+          { id: "registration", title: "Se connecter ou créer un compte", text: "Saisissez votre nom d’utilisateur et votre adresse e-mail, puis choisissez votre première entreprise de transport. L’aperçu CARTO utilise la dernière édition GTFS disponible. La carte indicative et ses tracés simplifiés vous aident à identifier l’entreprise." },
           {
             id: "registration-security",
             title: "Effectuer la vérification de sécurité à l’inscription",
@@ -1249,7 +1249,7 @@ export const guideContent = {
         title: "Account, lingua e navigazione",
         intro: "La guida è pubblica, ma i dati della flotta e le analisi richiedono un account ELETTRA.",
         items: [
-          { id: "registration", title: "Accedere o creare un account", text: "Inserisci il nome visualizzato e l’indirizzo email, poi scegli la tua prima azienda di trasporto. L’anteprima CARTO usa l’ultima edizione GTFS disponibile. La mappa è indicativa e mostra percorsi semplificati per aiutarti a riconoscere l’azienda." },
+          { id: "registration", title: "Accedere o creare un account", text: "Inserisci il nome utente e l’indirizzo email, poi scegli la tua prima azienda di trasporto. L’anteprima CARTO usa l’ultima edizione GTFS disponibile. La mappa è indicativa e mostra percorsi semplificati per aiutarti a riconoscere l’azienda." },
           {
             id: "registration-security",
             title: "Completare la verifica di sicurezza alla registrazione",

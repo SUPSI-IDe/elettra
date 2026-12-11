@@ -11,7 +11,7 @@
   <main class="settings-content account-settings-content">
     <section class="settings-card" aria-labelledby="settings-profile-title">
       <div class="settings-card-header">
-        <h2 id="settings-profile-title" class="card-title" data-i18n="settings.profile_title">Profile</h2>
+        <h2 id="settings-profile-title" class="card-title" data-i18n="account.display_name">Username</h2>
       </div>
 
       <form data-form="profile-settings" novalidate>
@@ -27,13 +27,11 @@
           <strong data-i18n="session.scope.global">Global supervision</strong>
           <span data-i18n="session.scope.global_description">This supervisor account has no agency affiliation.</span>
         </p>
-        <div class="form-group">
-          <label for="settings-name" data-i18n="account.display_name">Display name</label>
-          <input type="text" id="settings-name" name="full_name" required autocomplete="nickname" />
-        </div>
-
-        <div class="form-actions">
-          <button type="submit" data-i18n="settings.profile_submit">Save display name</button>
+        <div class="settings-name-row">
+          <input type="text" id="settings-name" name="full_name" required autocomplete="nickname" aria-labelledby="settings-profile-title" />
+          <div class="form-actions">
+            <button type="submit" data-i18n="settings.profile_submit">Edit</button>
+          </div>
         </div>
       </form>
     </section>

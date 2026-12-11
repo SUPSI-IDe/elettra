@@ -24,7 +24,7 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
     expect(posts).toEqual(['/auth/'+api+'/context']);
     await expect(form.locator('[name=email]')).toHaveValue('recipient@example.com');
     if (slug !== 'confirm-email-change') {
-      const displayName = form.getByLabel('Display name', {exact:true});
+      const displayName = form.getByLabel('Username', {exact:true});
       await expect(displayName).toHaveValue('Recipient');
       await displayName.fill('  mrossi  ');
       await form.locator('[name=new_password]').fill('Recipient-Pass8!');

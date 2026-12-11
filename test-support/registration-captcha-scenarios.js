@@ -46,7 +46,7 @@ export function registerRegistrationCaptchaTests(test, expect) {
       }
     });
     fixture.fill = async () => {
-      await page.getByLabel("Display name", {exact:true}).fill("  mrossi  ");
+      await page.getByLabel("Username", {exact:true}).fill("  mrossi  ");
       await page.locator("#register-email").fill("new@example.com");
       await page.locator("#register-agency").fill("Trasporti");
       await page.locator('[data-role="agency-list"] .autocomplete-item').filter({ hasText: agency.agency_name }).click();

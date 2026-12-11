@@ -133,12 +133,12 @@ test('Account settings show name, verified email change and password in order', 
   const company = { ...first, agency_name: 'Lugano-Ponte Tresa Ersatzverkehr' };
   state.items = [company];
   await page.goto('./#settings');
-  const profile = page.getByRole('region',{name:'Profile',exact:true});
+  const profile = page.getByRole('region',{name:'Username',exact:true});
   const password = page.getByRole('region',{name:'Password',exact:true});
   const email = page.getByRole('region',{name:/^Change email address/});
   await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
   await expect(profile.getByRole('textbox')).toHaveCount(1);
-  await expect(profile.getByLabel('Display name',{exact:true})).toHaveValue(state.user.full_name);
+  await expect(profile.getByLabel('Username',{exact:true})).toHaveValue(state.user.full_name);
   await expect(email.getByText(state.user.email,{exact:true})).toBeVisible();
   await expect(page.locator('input[type=email]')).toHaveCount(1);
   const selector = page.getByRole('combobox',{name:'Active company'});
@@ -151,7 +151,7 @@ test('Account settings show name, verified email change and password in order', 
   const verify = email.getByRole('button',{name:'Send verification link'});
   await expect(verify).toBeVisible();
   const color = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
-  const save = profile.getByRole('button',{name:'Save display name'});
+  const save = profile.getByRole('button',{name:'Edit'});
   await expect(save).toBeEnabled();
   await expect.poll(async () => (await color(verify)) === (await color(save))).toBe(true);
   expect(await color(verify)).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
@@ -178,10 +178,10 @@ test('Saving a name and requesting an email change use independent forms', async
     return route.fulfill({status:202,json:{status:'accepted'}});
   });
   await page.goto('./#settings');
-  const profile = page.getByRole('region', {name:'Profile',exact:true});
+  const profile = page.getByRole('region', {name:'Username',exact:true});
   const email = page.getByRole('region', {name:/^Change email address/});
-  await profile.getByLabel('Display name', {exact:true}).fill('Updated name');
-  await profile.getByRole('button', {name:'Save display name'}).click();
+  await profile.getByLabel('Username', {exact:true}).fill('Updated name');
+  await profile.getByRole('button', {name:'Edit'}).click();
   await expect(page.locator('.user-name')).toHaveText('Updated name');
   expect(names).toEqual([{full_name:'Updated name'}]);
   expect(changes).toEqual([]);

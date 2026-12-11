@@ -111,3 +111,18 @@
 @media (width <= 700px) {
   .settings-company-picker { grid-template-columns: 1fr; }
 }
+
+.settings-name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.settings-name-row input {
+  min-width: 0;
+}
+
+.settings-name-row .form-actions {
+  margin-top: 0;
+}
