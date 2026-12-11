@@ -659,17 +659,6 @@ body {
   border-top: 1px solid var(--border-light);
 }
 
-.dropdown-user-info {
-  padding: var(--space-sm) var(--space-md);
-  background-color: var(--bg-subtle);
-}
-
-.dropdown-email {
-  overflow-wrap: anywhere;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-}
-
 /* `nav` carries the `popover` attribute at every width so the drawer below
    --bp-drawer needs no markup swap. That attribute brings UA styles with it —
    `position: fixed`, `inset: 0`, `margin: auto`, `border: solid`, `padding`,
@@ -3448,7 +3437,6 @@ table input[type="checkbox"] {
     margin-right: 0;
   }
 
-  .dropdown-user-info,
   .user-menu-dropdown button {
     padding-inline: var(--space-sm);
   }

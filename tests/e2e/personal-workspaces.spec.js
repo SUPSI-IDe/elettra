@@ -135,7 +135,7 @@ test('Account settings show name, verified email change and password in order', 
   await page.goto('./#settings');
   const profile = page.getByRole('region',{name:'Profile',exact:true});
   const password = page.getByRole('region',{name:'Password',exact:true});
-  const email = page.getByRole('region',{name:'Change email address',exact:true});
+  const email = page.getByRole('region',{name:/^Change email address/});
   await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
   await expect(profile.getByRole('textbox')).toHaveCount(1);
   await expect(profile.getByLabel('Display name',{exact:true})).toHaveValue(state.user.full_name);
@@ -179,7 +179,7 @@ test('Saving a name and requesting an email change use independent forms', async
   });
   await page.goto('./#settings');
   const profile = page.getByRole('region', {name:'Profile',exact:true});
-  const email = page.getByRole('region', {name:'Change email address',exact:true});
+  const email = page.getByRole('region', {name:/^Change email address/});
   await profile.getByLabel('Display name', {exact:true}).fill('Updated name');
   await profile.getByRole('button', {name:'Save display name'}).click();
   await expect(page.locator('.user-name')).toHaveText('Updated name');
@@ -206,7 +206,7 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   await expect(page.getByRole('link',{name:'Manage companies'})).toHaveCount(0);
   await expect(page.locator('#settings-add-company')).toHaveCount(0);
   await page.getByText(state.user.full_name, {exact:true}).click();
-  await expect(page.locator('.dropdown-user-info')).toHaveText(state.user.email);
+  await expect(page.locator('.user-menu-dropdown')).not.toContainText(state.user.email);
   const trigger = await page.locator('.user-menu-toggle').boundingBox();
   const dropdown = await page.locator('.user-menu-dropdown').boundingBox();
   expect(Math.abs(dropdown.width - trigger.width)).toBeLessThan(1);

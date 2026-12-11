@@ -82,6 +82,8 @@
         </button>
         <div class="header-spacer"></div>
 
+        <select id="workspace-selector" aria-label="Active company" data-i18n-aria-label="workspace.active" hidden></select>
+
         <div class="user-section">
           <button class="login" data-action="login" data-i18n="header.login">Login</button>
           <div class="user-menu" hidden>
@@ -101,10 +103,6 @@
             </button>
             <span class="workspace-error" data-role="workspace-error" role="alert" data-i18n="workspace.switch_failed" hidden></span>
             <div id="account-menu-dropdown" class="user-menu-dropdown" hidden>
-              <div class="dropdown-user-info">
-                <span class="dropdown-email" data-role="user-email"></span>
-              </div>
-              <hr />
               <button data-action="account-settings" data-i18n="header.account_settings">Account Settings</button>
               <button data-action="my-companies" data-i18n="workspace.companies" hidden>My companies</button>
               <hr />
@@ -113,13 +111,7 @@
           </div>
         </div>
 
-        <select id="workspace-selector" aria-label="Active company" data-i18n-aria-label="workspace.active" hidden></select>
-
         <div class="language-section">
-          <svg aria-hidden="true" class="language-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-          </svg>
           <select class="language-select" aria-label="Select language" data-i18n-aria-label="common.select_language" disabled>
             <option value="en">EN</option>
             <option value="de">DE</option>

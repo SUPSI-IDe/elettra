@@ -49,7 +49,6 @@ const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_
     else delete elements.userCompany.dataset.i18n;
   }
   if (elements.separator) elements.separator.hidden = elements.userCompany?.hidden ?? true;
-  if (elements.userEmail) elements.userEmail.textContent = user?.email || "";
 };
 
 const clearIdentityInfo = () => INFO_KEYS.forEach(key => localStorage.removeItem(key));
@@ -206,7 +205,7 @@ export const initializeSession = async loginButton => {
   const menu = document.querySelector(".user-section .user-menu");
   elements = { loginButton, userMenu: menu,
     userName: menu?.querySelector('[data-role="user-name"]'), userCompany: menu?.querySelector('[data-role="user-company"]'),
-    separator: menu?.querySelector(".user-separator"), userEmail: menu?.querySelector('[data-role="user-email"]'),
+    separator: menu?.querySelector(".user-separator"),
     myCompanies: menu?.querySelector('[data-action="my-companies"]'),
   };
   updateUI(null);

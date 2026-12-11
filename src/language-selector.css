@@ -4,11 +4,6 @@
   gap: var(--space-2xs, 0.375rem);
 }
 
-.language-icon {
-  color: var(--dark-gray, #666);
-  flex-shrink: 0;
-}
-
 .language-select {
   height: 2rem;
   width: 3.5rem;

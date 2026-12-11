@@ -40,11 +40,10 @@
 
     <section class="settings-card" aria-labelledby="settings-email-title">
       <div class="settings-card-header">
-        <h2 id="settings-email-title" class="card-title" data-i18n="verification.change_request">Change email address</h2>
-        <p class="settings-current-email" hidden>
-          <span data-i18n="verification.current_email">Current email address</span>
-          <strong data-role="current-email"></strong>
-        </p>
+        <h2 id="settings-email-title" class="card-title">
+          <span data-i18n="verification.change_request">Change email address</span>
+          <span class="settings-current-email" hidden>(<span data-i18n="verification.current_email">current address</span> <span data-role="current-email"></span>)</span>
+        </h2>
       </div>
       <form data-form="email-change" method="post" inert>
         <div class="settings-grid">
