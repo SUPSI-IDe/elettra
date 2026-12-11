@@ -58,9 +58,10 @@ try {
   await expect(page.locator('#workspace-selector')).toBeVisible();
   await page.goto(origin+'/elettra/#settings');
   const card = page.getByRole('region',{name:'My companies'});
-  await card.getByRole('combobox').selectOption(second);
+  await card.getByRole('combobox').click();
+  await card.locator('[role=option][data-agency-id="'+second+'"]').click();
   await card.getByRole('button',{name:'Add company'}).click();
-  await expect(card.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('table',{name:'Linked companies'}).locator('tbody tr')).toHaveCount(2);
   const choices = page.locator('#workspace-selector');
   const other = await choices.locator('option').evaluateAll(items=>items.find(i=>!i.selected).value);
   await Promise.all([page.waitForEvent('load'), choices.selectOption(other)]);

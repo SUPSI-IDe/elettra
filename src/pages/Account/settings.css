@@ -1,4 +1,4 @@
-.settings-content {
+.settings-page .settings-content {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--layout-gap);
@@ -50,8 +50,8 @@
 }
 
 
-@media (width <= 1080px) {
-  .settings-content {
+@media (width <= 900px) {
+  .settings-page .settings-content {
     grid-template-columns: 1fr;
   }
 }
@@ -66,22 +66,60 @@
   display: none;
 }
 
-.settings-workspaces ul {
-  list-style: none;
-  margin: 0 0 var(--space-lg);
-  padding: 0;
+.settings-companies-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
 }
-.settings-workspaces li {
+.settings-companies-table th,
+.settings-companies-table td {
+  text-align: start;
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--border-light);
+  overflow-wrap: anywhere;
+}
+.settings-companies-table th { background: var(--bg-subtle); }
+.settings-company-name {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding: var(--space-xs) 0;
-  border-bottom: 1px solid var(--border-light);
+  gap: var(--space-sm);
 }
-.settings-workspaces li span {
+.settings-company-name small { color: var(--text-secondary); }
+.settings-form[data-form="email-change"] {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border-light);
+}
+.settings-form h3 { margin: 0; }
+.settings-workspaces { grid-column: 1 / -1; }
+.settings-company-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--layout-gap);
+}
+.settings-company-picker .agency-network-preview { min-height: 0; }
+.settings-company-picker .agency-network-preview[data-state="idle"] { display: none; }
+.settings-company-picker [role="option"][data-gtfs-id]::after {
+  content: attr(data-gtfs-id);
+  margin-inline-start: var(--space-xs);
   font-size: var(--font-size-sm);
-  color: var(--brand-teal);
+  color: var(--text-secondary);
 }
-.settings-workspaces select { width: 100%; }
-.settings-workspaces[hidden], .settings-workspaces [hidden] { display: none; }
+.settings-company-picker .input-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-sm);
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text-secondary);
+}
+.settings-company-picker input[role="combobox"] { width: 100%; padding-inline-start: 2.4rem; }
+.settings-grid > .form-group, .settings-grid input { min-width: 0; }
+.settings-workspaces[hidden], .settings-workspaces [hidden],
+.settings-companies-table[hidden] { display: none; }
+
+@media (width <= 700px) {
+  .settings-company-picker { grid-template-columns: 1fr; }
+}

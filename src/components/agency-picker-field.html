@@ -1,0 +1,28 @@
+<div class="input-wrapper autocomplete-wrapper">
+  <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M3 21h18"/>
+    <path d="M9 21V8l-6 3v10"/>
+    <path d="M9 3h6v18H9z"/>
+    <path d="M15 21V8l6 3v10"/>
+  </svg>
+  <input
+    type="text"
+    id="AGENCY_INPUT_ID"
+    name="agency_name"
+    required
+    autocomplete="off"
+    role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="AGENCY_INPUT_ID-options"
+    aria-describedby="AGENCY_INPUT_ID-status"
+    data-agency-id="" disabled
+    data-i18n-placeholder="workspace.search_company"
+  />
+  <input type="hidden" name="agency_id" id="AGENCY_INPUT_ID-id" />
+  <div class="autocomplete-dropdown" data-role="agency-dropdown" hidden>
+    <ul id="AGENCY_INPUT_ID-options" class="autocomplete-list" data-role="agency-list" role="listbox" data-i18n-aria-label="register.agency" aria-label="Agency"></ul>
+  </div>
+</div>
+<div id="AGENCY_INPUT_ID-status" class="agency-directory-status" data-role="agency-directory-status" hidden>
+  <span class="agency-directory-spinner" data-role="agency-directory-spinner" role="status" hidden></span>
+  <span data-role="agency-directory-message" role="status" aria-live="polite"></span>
+  <button type="button" class="list-secondary-action" data-role="agency-directory-retry" data-i18n="register.agency_retry" hidden>Try again</button>
+</div>

@@ -102,7 +102,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
       await expect(page.locator('[data-role="user-company"]')).toHaveText(translations.en["session.scope.global"]);
       await state.openSettings();
       await expect(page.locator('[data-role="settings-scope"]')).toBeVisible();
-      await expect(page.locator("#settings-agency")).toBeHidden();
+      await expect(page.locator(".settings-companies-table")).toBeHidden();
       await page.setViewportSize({ width: 320, height: 900 });
       for (const lang of ["it", "fr", "de", "en"]) {
         await page.locator(".language-select").selectOption(lang);
@@ -236,15 +236,15 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await page.goto("./#supervision");
     await expect(page.locator(".supervision-page")).toBeVisible();
     await state.openSettings();
-    await expect(page.locator("#settings-agency")).toBeDisabled();
-    await expect(page.locator("#settings-agency")).toHaveAttribute("readonly", "");
+    await expect(page.locator(".settings-companies-table tbody tr")).toHaveCount(globalScope ? 0 : 1);
+    await expect(page.locator(".settings-companies-table input, .settings-companies-table button")).toHaveCount(0);
     await page.locator("#settings-name").fill("Updated name");
     await page.locator('[data-form="profile-settings"] button[type="submit"]').click();
     await expect(page.locator('[data-role="profile-feedback"]')).toHaveText(translations.en["settings.profile_success"]);
     await expect(page.locator(".user-name")).toHaveText("Updated name");
     expect(state.requests.find(request => request.method === "PUT" && request.path === "/auth/me").body).toEqual({full_name: "Updated name"});
     expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("session-test-1");
-    await expect(page.locator("#settings-agency")).toBeDisabled();
+    await expect(page.locator(".settings-companies-table tbody tr")).toHaveCount(globalScope ? 0 : 1);
   });
 
   test("email change requests keep the current address and credential until confirmation", async ({ page }) => {

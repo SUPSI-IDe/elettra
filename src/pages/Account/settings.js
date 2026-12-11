@@ -1,7 +1,7 @@
 import "./settings.css";
 import { verificationRequest } from "../../api/email-verification.js";
 import { getCurrentLang } from "../../i18n/index.js";
-import { initializeCompanySettings } from "./workspace-settings.js";
+import { initializeCompanySettings, renderLinkedCompanies } from "./workspace-settings.js";
 import { currentWorkspace } from "../../workspace-context.js";
 import {
   changePassword,
@@ -21,12 +21,6 @@ import { t } from "../../i18n";
 import { toggleFormDisabled, updateFeedback } from "../../ui-helpers";
 import { meetsPasswordMinimumLength } from "../../utils/password-policy";
 
-const setSettingsDisabled = (form, disabled) => {
-  toggleFormDisabled(form, disabled);
-  const agency = form?.querySelector("#settings-agency");
-  if (agency) agency.disabled = true;
-};
-
 const isUnauthorizedError = (error) => error?.status === 401;
 
 const resolveDisplayName = (user) =>
@@ -38,7 +32,6 @@ const resolveDisplayName = (user) =>
 const resolveAgencyName = async (user) => {
   if (user.agency_scope === "global") return "";
   const companyId = user.company_id;
-  if (currentWorkspace()?.owner === user.id) return currentWorkspace().items.find(item => item.agency_id === companyId)?.agency_name ?? "";
   const cachedAgencyName =
     localStorage.getItem("user_company") ||
     localStorage.getItem("user_agency_name") ||
@@ -62,7 +55,6 @@ const resolveAgencyName = async (user) => {
 
 const fillForms = async (section, user) => {
   const profileForm = section.querySelector('[data-form="profile-settings"]');
-  const agencyInput = profileForm?.querySelector("#settings-agency");
 
   if (profileForm) {
     const nameInput = profileForm.querySelector("#settings-name");
@@ -77,9 +69,14 @@ const fillForms = async (section, user) => {
     }
   }
 
-  if (agencyInput) {
-    agencyInput.closest(".form-group").hidden = user.agency_scope === "global";
-    agencyInput.value = await resolveAgencyName(user);
+  if (user.agency_scope !== "global") {
+    const context = currentWorkspace();
+    if (context?.owner === user.id) {
+      renderLinkedCompanies(section, context.items, context.active.id);
+    } else {
+      const agencyName = await resolveAgencyName(user);
+      if (agencyName) renderLinkedCompanies(section, [{ agency_name: agencyName }]);
+    }
   }
   const scope = section.querySelector('[data-role="settings-scope"]');
   if (scope) scope.hidden = user.agency_scope !== "global";
@@ -109,22 +106,19 @@ export const initializeSettings = async (root = document) => {
     profileForm.removeEventListener("submit", handleProfileSubmit);
     passwordForm.removeEventListener("submit", handlePasswordSubmit);
   };
-  setSettingsDisabled(profileForm, true);
-  setSettingsDisabled(passwordForm, true);
+  toggleFormDisabled(profileForm, true);
+  toggleFormDisabled(passwordForm, true);
 
   try {
     currentUser = normalizeSessionUser(await fetchCurrentUser({ signal: controller.signal }));
     if (!active()) return () => controller.abort();
     await fillForms(section, currentUser);
     if (active() && currentWorkspace()?.owner === currentUser.id && currentUser.role !== 'supervisor') {
-      const label = section.querySelector('label[for="settings-agency"]');
-      label.dataset.i18n = "workspace.primary";
-      label.textContent = t("workspace.primary");
       initializeCompanySettings(section, currentUser, token, controller.signal);
     }
     if (!active()) return () => controller.abort();
-    setSettingsDisabled(profileForm, false);
-    setSettingsDisabled(passwordForm, false);
+    toggleFormDisabled(profileForm, false);
+    toggleFormDisabled(passwordForm, false);
   } catch (error) {
     if (!active()) return () => controller.abort();
     if (isUnauthorizedError(error)) {
@@ -177,7 +171,7 @@ export const initializeSettings = async (root = document) => {
     }
 
     updateFeedback(profileFeedback, t("settings.profile_saving"), "info");
-    setSettingsDisabled(profileForm, true);
+    toggleFormDisabled(profileForm, true);
 
     try {
       const updated = await updateCurrentUser({
@@ -206,7 +200,7 @@ export const initializeSettings = async (root = document) => {
         "error"
       );
     } finally {
-      if (active()) setSettingsDisabled(profileForm, false);
+      if (active()) toggleFormDisabled(profileForm, false);
     }
   };
 
@@ -233,7 +227,7 @@ export const initializeSettings = async (root = document) => {
     }
 
     updateFeedback(passwordFeedback, t("settings.password_saving"), "info");
-    setSettingsDisabled(passwordForm, true);
+    toggleFormDisabled(passwordForm, true);
 
     try {
       await changePassword(currentPassword, newPassword, { signal: controller.signal });
@@ -253,7 +247,7 @@ export const initializeSettings = async (root = document) => {
         "error"
       );
     } finally {
-      if (active()) setSettingsDisabled(passwordForm, false);
+      if (active()) toggleFormDisabled(passwordForm, false);
     }
   };
 

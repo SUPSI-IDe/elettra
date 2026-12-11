@@ -1,103 +1,90 @@
 import { addWorkspace, listWorkspaces } from '../../api/workspaces.js';
 import { loadPublicAgencies } from '../../api/public-agencies.js';
 import { readAccessToken } from '../../api/client.js';
+import { initializeAgencyPicker } from '../../components/agency-picker.js';
 import { bindWorkspace, currentWorkspace, workspaceSignal } from '../../workspace-context.js';
 import { renderWorkspaceSelector } from '../../workspace-switcher.js';
 import { t } from '../../i18n/index.js';
 import { updateFeedback } from '../../ui-helpers.js';
 
+export function renderLinkedCompanies(section, companies, activeId) {
+  const table = section.querySelector('.settings-companies-table');
+  const rows = companies.map(company => {
+    const row = document.createElement('tr');
+    const name = document.createElement('div');
+    name.className = 'settings-company-name';
+    name.textContent = company.agency_name;
+    if (activeId && company.id === activeId) {
+      const badge = document.createElement('small');
+      badge.dataset.i18n = 'workspace.active';
+      badge.textContent = t('workspace.active');
+      name.append(badge);
+    }
+    row.insertCell().append(name);
+    return row;
+  });
+  table.tBodies[0].replaceChildren(...rows);
+  table.hidden = false;
+}
+
 export function initializeCompanySettings(section, user, token, pageSignal) {
   const card = section.querySelector('.settings-workspaces');
-  const list = card.querySelector('[data-role="owned-companies"]');
   const form = card.querySelector('form');
-  const select = form.querySelector('select');
   const submit = form.querySelector('[type="submit"]');
-  const retry = form.querySelector('[data-action="retry-companies"]');
-  const feedback = card.querySelector('[role="status"]');
+  const feedback = form.querySelector('[data-role="company-feedback"]');
   const signal = AbortSignal.any([pageSignal, workspaceSignal()]);
   const active = () => !signal.aborted && card.isConnected && readAccessToken() === token && currentWorkspace()?.owner === user.id;
-  let directory = [];
-  let busy = false;
+  let selectedId = '';
+  let saving = false;
 
-  function renderOwned() {
-    const context = currentWorkspace();
-    const rows = context.items.map(item => {
-      const li = document.createElement('li');
-      li.textContent = item.agency_name;
-      if (item.id === context.active.id) {
-        const badge = document.createElement('span');
-        badge.textContent = t('workspace.active');
-        li.append(badge);
-      }
-      return li;
-    });
-    list.replaceChildren(...rows);
+  function updateCompanies(payload) {
+    const context = bindWorkspace(user, token, payload);
+    renderLinkedCompanies(section, context.items, context.active.id);
+    renderWorkspaceSelector(user);
   }
 
-  function renderOptions() {
-    const owned = new Set(currentWorkspace().items.map(item => item.agency_id));
-    const available = directory.filter(agency => !owned.has(agency.id));
-    select.replaceChildren(new Option(t(available.length ? 'workspace.choose' : 'workspace.all_added'), ''),
-      ...available.map(agency => new Option(`${agency.agency_name} (${agency.gtfs_agency_id})`, agency.id)));
-    select.disabled = !available.length;
-    submit.disabled = true;
-  }
-
-  async function load() {
-    if (!active() || busy) return;
-    busy = true;
-    retry.hidden = true;
-    select.disabled = submit.disabled = true;
-    updateFeedback(feedback, '');
-    card.setAttribute('aria-busy', 'true');
-    try {
-      const [owned, agencies] = await Promise.all([
-        listWorkspaces(AbortSignal.any([signal, AbortSignal.timeout(8000)])), loadPublicAgencies({ signal }),
+  const picker = initializeAgencyPicker(card, {
+    async loadAgencies({ signal }) {
+      const [owned, directory] = await Promise.all([
+        listWorkspaces(AbortSignal.any([signal, AbortSignal.timeout(8000)])),
+        loadPublicAgencies({ signal }),
       ]);
-      if (!active()) return;
-      bindWorkspace(user, token, owned);
-      directory = agencies;
-      renderOwned();
-      renderWorkspaceSelector(user);
-      renderOptions();
-    } catch {
-      if (active()) {
-        retry.hidden = false;
-        updateFeedback(feedback, t('workspace.list_failed'), 'error');
-      }
-    } finally {
-      busy = false;
-      card.removeAttribute('aria-busy');
-    }
-  }
-
-  select.addEventListener('change', () => { submit.disabled = !select.value || busy; }, { signal });
-  retry.addEventListener('click', load, { signal });
+      if (active()) updateCompanies(owned);
+      return directory;
+    },
+    includeAgency: agency => !currentWorkspace().items.some(item => item.agency_id === agency.id),
+    emptyKey: 'workspace.all_added',
+    onChange(id) {
+      selectedId = id;
+      submit.disabled = saving || !id;
+    },
+  });
+  signal.addEventListener('abort', () => picker.destroy(), { once: true });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (busy || !active() || !select.value) return;
-    busy = true;
-    select.disabled = submit.disabled = true;
+    if (saving || !active() || !selectedId) return;
+    saving = true;
+    submit.disabled = true;
+    picker.syncDisabled(true);
     updateFeedback(feedback, '');
     try {
-      const added = await addWorkspace(select.value, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
+      const added = await addWorkspace(selectedId, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
       if (!active()) return;
       const context = currentWorkspace();
       const rows = [...context.items.filter(item => item.id !== added.id), added]
         .sort((a,b) => a.agency_name.localeCompare(b.agency_name));
-      bindWorkspace(user, token, { workspaces: rows, default_workspace_id: context.active.id });
-      renderOwned();
-      renderWorkspaceSelector(user);
-      renderOptions();
+      updateCompanies({ workspaces: rows, default_workspace_id: context.active.id });
+      picker.reset();
       updateFeedback(feedback, t('workspace.added', { company:added.agency_name }), 'success');
     } catch {
+      if (active()) updateFeedback(feedback, t('workspace.add_failed'), 'error');
+    } finally {
+      saving = false;
       if (active()) {
-        select.disabled = submit.disabled = false;
-        updateFeedback(feedback, t('workspace.add_failed'), 'error');
+        picker.syncDisabled(false);
+        submit.disabled = !selectedId;
       }
-    } finally { busy = false; }
+    }
   }, { signal });
   card.hidden = false;
-  renderOwned();
-  void load();
 }

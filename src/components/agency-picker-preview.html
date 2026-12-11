@@ -1,0 +1,27 @@
+<div class="agency-network-preview__state" data-preview-state="idle"></div>
+<div class="agency-network-preview__state" data-preview-state="loading" hidden>
+  <span class="agency-network-preview__loader" aria-hidden="true"></span>
+  <p data-i18n="register.network_preview_loading">Loading network…</p>
+</div>
+<div class="agency-network-preview__map" data-preview-state="ready" hidden>
+  <div
+    class="agency-network-preview__canvas"
+    data-role="agency-network-preview-map"
+  ></div>
+  <p data-role="agency-network-preview-summary"></p>
+  <p
+    class="agency-network-preview__disclaimer"
+    data-i18n="register.network_preview_disclaimer"
+  >This map is indicative: routes are simplified and may not match every detail.</p>
+  <div
+    class="agency-network-preview__routes"
+    data-role="agency-network-preview-routes"
+    aria-hidden="true"
+  ></div>
+</div>
+<div class="agency-network-preview__state" data-preview-state="empty" hidden>
+  <p data-i18n="register.network_preview_empty">No line preview is available for this company.</p>
+</div>
+<div class="agency-network-preview__state" data-preview-state="error" hidden>
+  <p data-i18n="register.network_preview_error">The network preview is temporarily unavailable.</p>
+</div>

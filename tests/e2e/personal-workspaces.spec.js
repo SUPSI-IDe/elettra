@@ -29,6 +29,9 @@ async function setup(context) {
       json:{workspaces:state.items,default_workspace_id:state.preferred}});
     if(path==='/api/v1/agency/agency-options') return route.fulfill({ status:state.catalogStatus,
       json:{schema_version:1,items:[first,second,third].map((x,i)=>({id:x.agency_id,agency_name:x.agency_name,gtfs_agency_id:'GTFS'+i}))}});
+    if(path==='/api/v1/agency/agencies/'+third.agency_id+'/network-preview') return route.fulfill({json:{
+      agency_id:third.agency_id, agency_name:third.agency_name, lines:[],
+    }});
     if(path==='/api/v1/workspaces' && request.method()==='POST') {
       state.additions.push({ body:request.postDataJSON(), auth:request.headers().authorization, header });
       if(state.addStatus===200 && !state.items.includes(third)) state.items.push(third);
@@ -125,31 +128,69 @@ test('unavailable workspace directory blocks business views while preserving the
 });
 
 
+test('Profile shows the first linked company and the email action, alongside Password on desktop', async ({page,context,isMobile}) => {
+  const state = await setup(context);
+  state.items = [first];
+  await page.goto('./#settings');
+  const profile = page.getByRole('region',{name:'Profile',exact:true});
+  const password = page.getByRole('region',{name:'Password',exact:true});
+  const table = profile.getByRole('table',{name:'Linked companies'});
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await expect(table.getByRole('cell')).toContainText(first.agency_name);
+  await expect(table.locator('input,button,select')).toHaveCount(0);
+  const verify = profile.getByRole('button',{name:'Send verification link'});
+  await expect(verify).toBeVisible();
+  const color = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
+  const background = await color(verify);
+  expect(background).toBe(await color(profile.getByRole('button',{name:'Save profile'})));
+  expect(background).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
+  const left = await profile.boundingBox(), right = await password.boundingBox();
+  if (isMobile) expect(right.y).toBeGreaterThanOrEqual(left.y+left.height-1);
+  else {
+    expect(Math.abs(right.y-left.y)).toBeLessThan(2);
+    expect(right.x).toBeGreaterThanOrEqual(left.x+left.width-1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(state.unexpected).toEqual([]);
+});
+
 test('Settings adds a personal company, handles a retry and preserves the active workspace',async({page,context})=>{
   const state=await setup(context);
   state.user.role='viewer';
   state.catalogStatus=503;
   await page.goto('./#settings');
   const card=page.getByRole('region',{name:'My companies'});
-  await expect(card.getByRole('listitem')).toHaveCount(2);
-  await expect(card.getByRole('status')).toContainText('Could not load');
+  const rows=page.getByRole('table',{name:'Linked companies'}).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Alpha Transit');
+  await expect(card.locator('[data-role=agency-directory-message]')).toContainText('temporarily unavailable');
   state.catalogStatus=200;
-  await card.getByRole('button',{name:'Retry'}).click();
+  await card.getByRole('button',{name:'Try again'}).click();
   const select=card.getByRole('combobox',{name:'Company to add'});
   await expect(select).toBeEnabled();
-  await expect(select.locator('option')).toHaveCount(2);
-  await select.selectOption(third.agency_id);
-  state.addStatus=503;
+  await select.fill('Alpha');
+  await expect(card.getByRole('option')).toHaveCount(0);
   const add=card.getByRole('button',{name:'Add company'});
+  await expect(add).toBeDisabled();
+  await select.fill('gtfs2');
+  await expect(card.getByRole('option')).toHaveText(['Gamma Transit']);
+  await select.press('ArrowDown');
+  await select.press('Enter');
+  await expect(card.locator('[data-role=agency-network-preview]')).toHaveAttribute('data-state','empty');
+  await select.fill('Unlisted company');
+  await expect(add).toBeDisabled();
+  await select.fill('gamma');
+  await card.getByRole('option',{name:'Gamma Transit'}).click();
+  state.addStatus=503;
   await add.click();
-  await expect(card.getByRole('status')).toContainText('Could not confirm');
-  await expect(select).toHaveValue(third.agency_id);
+  await expect(card.locator('[data-role=company-feedback]')).toContainText('Could not confirm');
+  await expect(select).toHaveValue(third.agency_name);
   // A concurrent tab may have already added the company before the retry.
   state.items.push(third);
   state.addStatus=200;
   await add.click();
-  await expect(card.getByRole('status')).toHaveText('Gamma Transit has been added.');
-  await expect(card.getByRole('listitem')).toHaveCount(3);
+  await expect(card.locator('[data-role=company-feedback]')).toHaveText('Gamma Transit has been added.');
+  await expect(rows).toHaveCount(3);
   await expect(select).toBeDisabled();
   await expect(page.locator('#workspace-selector option')).toHaveCount(3);
   await expect(page.locator('#workspace-selector')).toHaveValue(first.id);
@@ -157,7 +198,7 @@ test('Settings adds a personal company, handles a retry and preserves the active
   expect(state.additions).toHaveLength(2);
   for (const req of state.additions) expect(req).toEqual({body:{agency_id:third.agency_id},auth:'Bearer workspace-token',header:undefined});
   await page.reload();
-  await expect(card.getByRole('listitem')).toHaveCount(3);
+  await expect(rows).toHaveCount(3);
   await expect(select).toBeDisabled();
   expect(state.unexpected).toEqual([]);
 });

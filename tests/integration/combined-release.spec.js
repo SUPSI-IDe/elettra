@@ -293,7 +293,7 @@ test('global supervisor profile and preserved historical analysis use no account
   await expect(page.locator('[data-role="user-company"]')).toHaveText('Global supervision');
   await page.locator('.user-menu-toggle').click();await page.locator('[data-action="account-settings"]').click();
   await expect(page.locator('#settings-name')).toBeEnabled();
-  await expect(page.locator('#settings-agency')).toBeHidden();await expect(page.locator('[data-role="settings-scope"]')).toBeVisible();
+  await expect(page.locator('.settings-companies-table')).toBeHidden();await expect(page.locator('[data-role="settings-scope"]')).toBeVisible();
   try {
     await page.locator('#settings-name').fill('Global monitored supervisor');
     await page.locator('[data-form="profile-settings"] button[type="submit"]').click();

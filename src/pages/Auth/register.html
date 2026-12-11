@@ -71,33 +71,7 @@
 
           <div class="form-group">
             <label for="register-agency" data-i18n="verification.first_company">First company</label>
-            <div class="input-wrapper autocomplete-wrapper">
-              <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M3 21h18"/>
-                <path d="M9 21V8l-6 3v10"/>
-                <path d="M9 3h6v18H9z"/>
-                <path d="M15 21V8l6 3v10"/>
-              </svg>
-              <input
-                type="text"
-                id="register-agency"
-                name="agency_name"
-                required
-                autocomplete="off"
-                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="register-agency-options"
-                aria-describedby="register-agency-status"
-                data-agency-id=""
-              />
-              <input type="hidden" name="agency_id" id="register-agency-id" />
-              <div class="autocomplete-dropdown" data-role="agency-dropdown" hidden>
-                <ul id="register-agency-options" class="autocomplete-list" data-role="agency-list" role="listbox" data-i18n-aria-label="register.agency" aria-label="Agency"></ul>
-              </div>
-            </div>
-            <div id="register-agency-status" class="agency-directory-status" data-role="agency-directory-status" hidden>
-              <span class="agency-directory-spinner" data-role="agency-directory-spinner" role="status" hidden></span>
-              <span data-role="agency-directory-message" role="status" aria-live="polite"></span>
-              <button type="button" class="list-secondary-action" data-role="agency-directory-retry" data-i18n="register.agency_retry" hidden>Try again</button>
-            </div>
+            <div data-agency-input="register-agency"></div>
           </div>
 
           <div class="auth-captcha" data-role="register-captcha" role="group" aria-label="Security verification" data-i18n-aria-label="captcha.label"></div>
@@ -126,33 +100,6 @@
         data-state="idle"
         aria-live="polite"
       >
-        <div class="agency-network-preview__state" data-preview-state="idle"></div>
-        <div class="agency-network-preview__state" data-preview-state="loading" hidden>
-          <span class="agency-network-preview__loader" aria-hidden="true"></span>
-          <p data-i18n="register.network_preview_loading">Loading network…</p>
-        </div>
-        <div class="agency-network-preview__map" data-preview-state="ready" hidden>
-          <div
-            class="agency-network-preview__canvas"
-            data-role="agency-network-preview-map"
-          ></div>
-          <p data-role="agency-network-preview-summary"></p>
-          <p
-            class="agency-network-preview__disclaimer"
-            data-i18n="register.network_preview_disclaimer"
-          >This map is indicative: routes are simplified and may not match every detail.</p>
-          <div
-            class="agency-network-preview__routes"
-            data-role="agency-network-preview-routes"
-            aria-hidden="true"
-          ></div>
-        </div>
-        <div class="agency-network-preview__state" data-preview-state="empty" hidden>
-          <p data-i18n="register.network_preview_empty">No line preview is available for this company.</p>
-        </div>
-        <div class="agency-network-preview__state" data-preview-state="error" hidden>
-          <p data-i18n="register.network_preview_error">The network preview is temporarily unavailable.</p>
-        </div>
       </aside>
     </div>
   </div>
