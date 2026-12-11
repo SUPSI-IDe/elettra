@@ -3,8 +3,9 @@
 ## Status
 
 This document records the agreed frontend behavior for the workspace-removal
-follow-up. Step 1 updates documentation. The current interface supports adding
-and selecting companies. The Remove action will arrive with steps 4 and 5.
+follow-up. Step 4 provides the Remove action, named confirmation, eligibility
+feedback and refreshed company list. Other-tab recovery is delivered in step 5.
+The combined local-stack rehearsal follows in step 6.
 
 ## Rules and presentation
 
@@ -64,6 +65,33 @@ old cache entries and drafts separate from the new working context.
 The backend implementation must handle the account-reference, session and
 credential-binding transition before the frontend removal action is enabled.
 Global supervisors retain their dedicated supervision surface.
+
+## Step 4 interface
+
+The page requests GET /api/v1/workspaces/removal once for batch eligibility.
+Remove stays disabled during checking, when the backend reports a blocker, and
+when eligibility is unavailable. Blocking text is visible next to the company
+and connected to the button through its accessible description. Check again
+reconciles the directory and eligibility after a failure.
+
+Confirmation uses the existing native confirmation pattern and names the
+company. Add and Remove share a mutation lock. DELETE submits an authenticated
+account operation. The API client validates the remaining directory, replacement
+and account reference before applying the response.
+
+When the active company and account reference both survive, the list updates
+in place. A change to either triggers a full-document reload with the validated
+surviving selection so startup refreshes the account identity. Public agency choices are refreshed
+after removal while preserving a valid add-company selection.
+
+After a failed or lost DELETE response, reconcile the directory before retrying.
+If the company is already absent, show the verified directory state. Ignore
+directory responses that started before a subsequent mutation. Late eligibility
+requests are aborted when a newer check starts or the page is destroyed.
+
+The controls and reasons are translated into the four UI languages. The list
+retains the width of the add-company field and wraps long names and blocking
+text on narrow screens.
 
 ## Implementation and verification
 

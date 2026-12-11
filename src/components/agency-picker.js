@@ -337,6 +337,15 @@ export function initializeAgencyPicker(container, {
   void loadDirectory();
   return {
     syncDisabled,
+    refresh() {
+      agencies = catalog.filter(includeAgency);
+      if (hiddenInput.value && !agencies.some(agency => agency.id === hiddenInput.value)) {
+        input.value = '';
+        clearSelection();
+        hideDropdown();
+      }
+      syncDisabled();
+    },
     reset() {
       input.value = '';
       clearSelection();

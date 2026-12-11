@@ -25,6 +25,9 @@ async function setup(context) {
     const header=request.headers()['x-workspace-id'];
     state.requests.push({path, header});
     if(path==='/api/v1/version') return route.fulfill({json:{version:'test'}});
+    if(path==='/api/v1/workspaces/removal') return route.fulfill({json:{
+      workspaces:state.items.map(item=>({workspace_id:item.id,removable:state.items.length>1,
+        reasons:state.items.length>1?[]:['last_workspace']}))}});
     if(path==='/api/v1/workspaces' && request.method()==='GET') return route.fulfill({status:state.status,
       json:{workspaces:state.items,default_workspace_id:state.preferred}});
     if(path==='/api/v1/agency/agency-options') return route.fulfill({ status:state.catalogStatus,

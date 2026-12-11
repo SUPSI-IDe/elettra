@@ -65,8 +65,9 @@ offers a retry before displaying private data.
 The agreed [company removal follow-up](docs/technical/workspace-removal.md)
 allows removal of any empty personal workspace, including the first company,
 while keeping at least one associated company. Its database, API and UI work
-follow the documented six-step sequence. The current interface supports
-addition and selection.
+follow the documented six-step sequence. The company list includes **Remove** after backend migrations 027 and 028.
+Removal requires an empty workspace and at least one surviving company.
+The interface explains blockers and checks the latest server state before retrying.
 
 ## Supervisor workspace
 

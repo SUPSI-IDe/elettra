@@ -76,12 +76,14 @@
 
 .settings-companies-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: start;
 }
 .settings-companies-table caption { text-align: start; }
 .settings-companies-table td {
   text-align: start;
+  white-space: normal;
   padding: var(--space-xs) var(--space-sm);
   border-bottom: 1px solid var(--border-light);
   overflow-wrap: anywhere;
@@ -134,4 +136,33 @@
 
 .settings-name-row .form-actions {
   margin-top: 0;
+}
+
+.settings-company-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+}
+.settings-company-entry .settings-company-name {
+  flex: 1;
+  min-width: 0;
+}
+.settings-company-label {
+  min-width: 0;
+}
+.settings-company-name [data-i18n="workspace.active_label"] {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.settings-company-entry button {
+  flex-shrink: 0;
+}
+.companies-page [data-action="retry-removal"][hidden] {
+  display: none;
+}
+.settings-company-removal-reason {
+  margin: var(--space-xs) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
 }

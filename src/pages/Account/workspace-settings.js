@@ -1,26 +1,51 @@
-import { addWorkspace, listWorkspaces } from '../../api/workspaces.js';
+import { addWorkspace, listWorkspaces, listWorkspaceRemovalEligibility, removeWorkspace } from '../../api/workspaces.js';
 import { loadPublicAgencies } from '../../api/public-agencies.js';
 import { readAccessToken } from '../../api/client.js';
 import { initializeAgencyPicker } from '../../components/agency-picker.js';
-import { bindWorkspace, currentWorkspace, workspaceSignal } from '../../workspace-context.js';
+import { bindWorkspace, currentWorkspace, workspaceSignal, validateWorkspaceList, rememberTabWorkspace, stopWorkspaceRequests } from '../../workspace-context.js';
 import { renderWorkspaceSelector } from '../../workspace-switcher.js';
-import { t } from '../../i18n/index.js';
+import { I18N_CHANGE_EVENT, t } from '../../i18n/index.js';
 import { updateFeedback } from '../../ui-helpers.js';
 
-export function renderLinkedCompanies(section, companies, activeId) {
+export function renderLinkedCompanies(section, companies, activeId, { eligibility, unavailable = false, busy = false } = {}) {
   const table = section.querySelector('.settings-companies-table');
   const rows = companies.map(company => {
     const row = document.createElement('tr');
     const name = document.createElement('div');
     name.className = 'settings-company-name';
-    name.textContent = company.agency_name;
+    const label = document.createElement('span');
+    label.className = 'settings-company-label';
+    label.textContent = company.agency_name;
+    name.append(label);
     if (activeId && company.id === activeId) {
       const badge = document.createElement('span');
       badge.dataset.i18n = 'workspace.active_label';
       badge.textContent = t('workspace.active_label');
       name.append(badge);
     }
-    row.insertCell().append(name);
+    const details = row.insertCell();
+    const entry = document.createElement('div');
+    entry.className = 'settings-company-entry';
+    entry.append(name);
+    details.append(entry);
+    const status = eligibility?.get(company.id);
+    const reason = document.createElement('p');
+    reason.className = 'settings-company-removal-reason';
+    reason.id = 'workspace-removal-reason-' + company.id;
+    const reasonKeys = status?.reasons.map(code => 'workspace.remove_' + code)
+      ?? [unavailable ? 'workspace.remove_unavailable' : 'workspace.remove_loading'];
+    reason.textContent = reasonKeys.map(key => t(key)).join(' ');
+    reason.hidden = reasonKeys.length === 0;
+    details.append(reason);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'list-danger-action';
+    remove.dataset.removeWorkspace = company.id;
+    remove.textContent = t('workspace.remove');
+    remove.setAttribute('aria-label', t('workspace.remove_named', { company: company.agency_name }));
+    remove.setAttribute('aria-describedby', reason.id);
+    remove.disabled = busy || !status?.removable;
+    entry.append(remove);
     return row;
   });
   table.tBodies[0].replaceChildren(...rows);
@@ -32,7 +57,6 @@ export function initializeCompanyPage(root, user, token) {
   const context = currentWorkspace();
   if (!section || !user || context?.owner !== user.id || context.token !== token) return;
   const controller = new AbortController();
-  renderLinkedCompanies(section, context.items, context.active.id);
   const card = section.querySelector('.settings-workspaces');
   const form = card.querySelector('form');
   const submit = form.querySelector('[type="submit"]');
@@ -41,20 +65,89 @@ export function initializeCompanyPage(root, user, token) {
   const active = () => !signal.aborted && card.isConnected && readAccessToken() === token && currentWorkspace()?.owner === user.id;
   let selectedId = '';
   let saving = false;
+  let mutationRevision = 0;
+  let eligibility = null;
+  let unavailable = false;
+  let eligibilityRequest = null;
+  const removalFeedback = section.querySelector('[data-role="company-removal-feedback"]');
+  const retryRemoval = section.querySelector('[data-action="retry-removal"]');
+
+  const requestSignal = () => AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+  const render = () => {
+    const current = currentWorkspace();
+    if (!active()) return;
+    renderLinkedCompanies(section, current.items, current.active.id, { eligibility, unavailable, busy: saving });
+    retryRemoval.hidden = !unavailable;
+    retryRemoval.disabled = saving;
+  };
+  const syncControls = () => {
+    picker.syncDisabled(saving);
+    submit.disabled = saving || !selectedId;
+    retryRemoval.disabled = saving;
+    section.querySelector('.settings-companies-table').setAttribute('aria-busy', String(saving));
+    section.querySelectorAll('[data-remove-workspace]').forEach(button => {
+      button.disabled = saving || !eligibility?.get(button.dataset.removeWorkspace)?.removable;
+    });
+  };
+
+  async function refreshEligibility() {
+    eligibilityRequest?.abort();
+    const request = new AbortController();
+    eligibilityRequest = request;
+    eligibility = null;
+    unavailable = false;
+    render();
+    try {
+      const rows = await listWorkspaceRemovalEligibility(AbortSignal.any([request.signal, requestSignal()]));
+      if (!active() || request.signal.aborted) return;
+      eligibility = rows;
+    } catch {
+      if (!active() || request.signal.aborted) return;
+      unavailable = true;
+    }
+    render();
+  }
+
+  function reloadCompanies(payload) {
+    const current = currentWorkspace();
+    const { items, defaultId } = validateWorkspaceList(payload);
+    const next = items.some(item => item.id === current.active.id)
+      ? current.active.id : payload.replacement_workspace_id ?? defaultId;
+    rememberTabWorkspace(user.id, next);
+    stopWorkspaceRequests();
+    location.reload();
+  }
+
+  async function reconcileCompanies() {
+    const revision = mutationRevision;
+    const owned = await listWorkspaces(requestSignal());
+    if (!active() || revision !== mutationRevision) return;
+    const { items } = validateWorkspaceList(owned);
+    const current = currentWorkspace();
+    if (!items.some(item => item.id === current.active.id)
+        || !items.some(item => item.agency_id === user.company_id)) {
+      reloadCompanies(owned);
+      return;
+    }
+    updateCompanies(owned);
+    picker.refresh();
+    await refreshEligibility();
+  }
 
   function updateCompanies(payload) {
-    const context = bindWorkspace(user, token, payload);
-    renderLinkedCompanies(section, context.items, context.active.id);
+    bindWorkspace(user, token, payload);
+    render();
     renderWorkspaceSelector(user);
   }
 
   const picker = initializeAgencyPicker(card, {
     async loadAgencies({ signal }) {
+      const revision = mutationRevision;
       const [owned, directory] = await Promise.all([
         listWorkspaces(AbortSignal.any([signal, AbortSignal.timeout(8000)])),
         loadPublicAgencies({ signal }),
       ]);
-      if (active()) updateCompanies(owned);
+      if (active() && revision === mutationRevision) updateCompanies(owned);
       return directory;
     },
     includeAgency: agency => !currentWorkspace().items.some(item => item.agency_id === agency.id),
@@ -64,13 +157,75 @@ export function initializeCompanyPage(root, user, token) {
       submit.disabled = saving || !id;
     },
   });
-  signal.addEventListener('abort', () => picker.destroy(), { once: true });
+  signal.addEventListener('abort', () => {
+    picker.destroy();
+    eligibilityRequest?.abort();
+  }, { once: true });
+  document.addEventListener(I18N_CHANGE_EVENT, render, { signal });
+  retryRemoval.addEventListener('click', async () => {
+    if (saving || !active()) return;
+    retryRemoval.disabled = true;
+    try {
+      await reconcileCompanies();
+    } catch {
+      if (active()) updateFeedback(removalFeedback, t('workspace.remove_failed'), 'error');
+    } finally {
+      if (active()) retryRemoval.disabled = false;
+    }
+  }, { signal });
+  section.addEventListener('click', async event => {
+    const button = event.target.closest('[data-remove-workspace]');
+    if (!button || button.disabled || saving || !active()) return;
+    const company = currentWorkspace().items.find(item => item.id === button.dataset.removeWorkspace);
+    if (!company || !eligibility?.get(company.id)?.removable
+        || !window.confirm(t('workspace.remove_confirm', { company: company.agency_name }))) return;
+    saving = true;
+    mutationRevision++;
+    syncControls();
+    updateFeedback(removalFeedback, t('workspace.removing', { company: company.agency_name }));
+    try {
+      const result = await removeWorkspace(company.id, requestSignal());
+      if (!active()) return;
+      if (!result.workspaces.some(item => item.id === currentWorkspace().active.id)
+          || result.account_company_id !== user.company_id) {
+        reloadCompanies(result);
+        return;
+      }
+      updateCompanies(result);
+      picker.refresh();
+      updateFeedback(removalFeedback, t('workspace.removed', { company: company.agency_name }), 'success');
+      await refreshEligibility();
+    } catch (error) {
+      if (!active()) return;
+      const blocked = error.reasons?.length
+        ? error.reasons.map(code => t('workspace.remove_' + code)).join(' ')
+        : t(error.status === 409 ? 'workspace.remove_conflict' : 'workspace.remove_failed');
+      updateFeedback(removalFeedback, blocked, 'error');
+      try {
+        await reconcileCompanies();
+        if (active() && !currentWorkspace().items.some(item => item.id === company.id)) {
+          updateFeedback(removalFeedback, t('workspace.remove_absent', { company: company.agency_name }), 'success');
+        }
+      } catch {
+        if (active()) {
+          eligibility = null;
+          unavailable = true;
+          render();
+        }
+      }
+    } finally {
+      saving = false;
+      if (active()) syncControls();
+    }
+  }, { signal });
+  render();
+  void refreshEligibility();
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (saving || !active() || !selectedId) return;
     saving = true;
-    submit.disabled = true;
-    picker.syncDisabled(true);
+    mutationRevision++;
+    syncControls();
     updateFeedback(feedback, '');
     try {
       const added = await addWorkspace(selectedId, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
@@ -80,14 +235,14 @@ export function initializeCompanyPage(root, user, token) {
         .sort((a,b) => a.agency_name.localeCompare(b.agency_name));
       updateCompanies({ workspaces: rows, default_workspace_id: context.active.id });
       picker.reset();
+      void refreshEligibility();
       updateFeedback(feedback, t('workspace.added', { company:added.agency_name }), 'success');
     } catch {
       if (active()) updateFeedback(feedback, t('workspace.add_failed'), 'error');
     } finally {
       saving = false;
       if (active()) {
-        picker.syncDisabled(false);
-        submit.disabled = !selectedId;
+        syncControls();
       }
     }
   }, { signal });
