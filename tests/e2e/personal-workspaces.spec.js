@@ -134,7 +134,7 @@ test('Account settings show name, verified email change and password in order', 
   state.items = [company];
   await page.goto('./#settings');
   const profile = page.getByRole('region',{name:'Username',exact:true});
-  const password = page.getByRole('region',{name:'Password',exact:true});
+  const password = page.getByRole('region',{name:'Change password',exact:true});
   const email = page.getByRole('region',{name:/^Change email address/});
   await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
   await expect(profile.getByRole('textbox')).toHaveCount(1);
