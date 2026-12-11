@@ -181,7 +181,10 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   const add=card.getByRole('button',{name:'Add company'});
   await expect(add).toBeDisabled();
   await select.fill('gtfs2');
-  await expect(card.getByRole('option')).toHaveText(['Gamma Transit']);
+  const suggestion = card.getByRole('option');
+  await expect(suggestion).toHaveText(['Gamma Transit']);
+  await expect(suggestion).toHaveAccessibleDescription('');
+  expect(await suggestion.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
   await select.press('ArrowDown');
   await select.press('Enter');
   await expect(card.locator('[data-role=agency-network-preview]')).toHaveAttribute('data-state','empty');

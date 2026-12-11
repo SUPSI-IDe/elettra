@@ -200,10 +200,6 @@ const renderAgencyDropdown = (list, agencies, onSelect) => {
     // Use 'id' (UUID) for company_id, and agency_name for display
     li.dataset.agencyId = agency.id || ""; // UUID for registration
     li.dataset.agencyName = agency.agency_name || "";
-    if (agency.gtfs_agency_id) {
-      li.dataset.gtfsId = agency.gtfs_agency_id;
-      li.setAttribute("aria-description", agency.gtfs_agency_id);
-    }
     li.textContent = agency.agency_name || t("register.unknown_agency");
     li.setAttribute("aria-label", li.textContent);
     li.addEventListener("click", () => onSelect(agency));

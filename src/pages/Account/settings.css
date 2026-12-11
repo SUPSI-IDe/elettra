@@ -107,12 +107,6 @@
 }
 .settings-company-picker .agency-network-preview { min-height: 0; }
 .settings-company-picker .agency-network-preview[data-state="idle"] { display: none; }
-.settings-company-picker [role="option"][data-gtfs-id]::after {
-  content: attr(data-gtfs-id);
-  margin-inline-start: var(--space-xs);
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-}
 .settings-company-picker .input-icon {
   position: absolute;
   top: 50%;
