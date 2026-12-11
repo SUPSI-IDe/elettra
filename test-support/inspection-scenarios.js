@@ -158,13 +158,26 @@ export function registerInspectionTests(test, expect) {
   await expect(page.locator('.supervision-detail-page')).toHaveCount(0);
  });
  test('bookmarks refresh and same-page references read exactly once per navigation', async ({ page }) => {
-  const state = states.get(page); await state.detail(); expect(state.requests.length).toBe(1);
-  await page.reload(); await loaded(page); expect(state.requests.length).toBe(2);
-  await page.locator('.inspection-references li').filter({ hasText: workId(2) }).getByRole('button').click(); await loaded(page);
-  await expect(page).toHaveURL(new RegExp(`kind=prediction&id=${workId(2)}`)); expect(state.requests.length).toBe(3);
-  await page.goBack(); await loaded(page); await expect(page).toHaveURL(/kind=optimization/); expect(state.requests.length).toBe(4);
+  const state = states.get(page);
+  const paths = [];
+  const expectRead = async path => {
+   paths.push(path);
+   await expect.poll(() => state.requests.map(request => request.path)).toEqual(paths);
+   await loaded(page);
+  };
+  await state.detail();
+  await expectRead(`runs/optimization/${workId(1)}`);
+  await page.reload();
+  await expectRead(`runs/optimization/${workId(1)}`);
+  await page.locator('.inspection-references li').filter({ hasText: workId(2) }).getByRole('button').click();
+  await expect(page).toHaveURL(new RegExp(`kind=prediction&id=${workId(2)}`));
+  await expectRead(`runs/prediction/${workId(2)}`);
+  await page.goBack();
+  await expect(page).toHaveURL(/kind=optimization/);
+  await expectRead(`runs/optimization/${workId(1)}`);
   await page.evaluate(id => { location.hash = `supervision-detail?kind=analysis&id=${id}`; }, workId(7));
-  await expect(page).toHaveURL(/kind=analysis/); await loaded(page); expect(state.requests.at(-1).path).toBe(`analyses/${workId(7)}`);
+  await expect(page).toHaveURL(/kind=analysis/);
+  await expectRead(`analyses/${workId(7)}`);
  });
  test('saved zero/null values stay distinct and large arrays expand without reads or recalculation', async ({ page }) => {
   const state = states.get(page); await state.detail(); await expect(content(page)).toContainText('Not saved (null)');
@@ -222,8 +235,11 @@ export function registerInspectionTests(test, expect) {
   }
   expect(state.requests).toHaveLength(1);
   await expect(refs.locator(`[title="${userId(1)}"] button`)).toBeVisible();
-  await refs.locator(`[title="${userId(1)}"] button`).click();await loaded(page);
-  expect(state.requests.at(-1).path).toBe(`users/${userId(1)}`);
+  await refs.locator(`[title="${userId(1)}"] button`).click();
+  await expect.poll(() => state.requests.map(request => request.path)).toEqual([
+   `events/${workId(90)}`, `users/${userId(1)}`,
+  ]);
+  await loaded(page);
  });
  test('legacy deletion events and malformed reference URLs cannot offer the deleted target', async ({ page }) => {
   const state=states.get(page);state.transform=(path,data)=>{if(path.startsWith('events/')){data.action='work.deleted';data.outcome='succeeded';delete data.references;}};

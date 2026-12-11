@@ -5,19 +5,25 @@ import { resolveStagingTargets } from '../../test-support/staging-targets.mjs';
 
 const { frontendUrl, backendUrl } = resolveStagingTargets();
 
+// This opt-in test consumes a private, single-use mailbox proof.
+test.use({ trace: 'off' });
+
 // All writes belong to one newly registered staging-only account. Never reuse
 // an operator's credentials, bus, depot, shift or auxiliary trip for this test.
 test('real staging composer creates and edits a shift with owned depot connections', async ({ page, request, baseURL }, info) => {
   const applicationOrigin = browserApplicationOrigin(baseURL);
   test.skip(info.project.name.includes('mobile'), 'One real-data transaction; responsive variants use the deterministic bundle tests.');
-  const registrationCaptchaToken = process.env.ELETTRA_STAGING_CAPTCHA_TOKEN;
-  expect(Boolean(registrationCaptchaToken?.trim()),
-    'Set ELETTRA_STAGING_CAPTCHA_TOKEN to a fresh register token for this staging host. '
-    + 'Use the official dummy token only when that backend is explicitly in local Turnstile mode.').toBe(true);
+  const proof = process.env.ELETTRA_STAGING_VERIFICATION_PROOF;
+  const expectedEmail = process.env.ELETTRA_STAGING_QA_EMAIL?.trim().toLowerCase();
+  expect(Boolean(proof && expectedEmail), 'Provide a fresh signup proof and its dedicated QA mailbox using private staging settings.').toBe(true);
   test.setTimeout(150_000);
   const suffix = randomUUID();
   const name = 'RC3 QA ' + suffix;
-  let token, user, bus, model, depot;
+  let token, user, bus, model, depot, workspace;
+  const authorization = () => ({
+    ...(token ? { Authorization: 'Bearer ' + token } : {}),
+    ...(workspace ? { 'X-Workspace-ID': workspace } : {}),
+  });
   const auxiliaryIds = new Set();
   const shiftIds = new Set();
   const responseTasks = [];
@@ -27,7 +33,7 @@ test('real staging composer creates and edits a shift with owned depot connectio
   const api = async (method, path, data, { direct = false } = {}) => {
     const url = (direct ? backendUrl : frontendUrl) + path;
     const response = await request.fetch(url, {
-      method, data, headers: token ? { Authorization: 'Bearer ' + token } : {},
+      method, data, headers: authorization(),
     });
     return response;
   };
@@ -68,14 +74,19 @@ test('real staging composer creates and edits a shift with owned depot connectio
     // Separate random byte pairs so the fixture cannot accidentally contain
     // a forbidden triple repetition or ascending three-character sequence.
     const password = 'Q!a7!' + Array.from(randomBytes(16), byte => byte.toString(16).padStart(2, '0')).join('!');
-    user = await json('POST', '/auth/register', {
-      company_id: agency.id, email: 'rc3-qa-' + suffix + '@example.com',
-      full_name: name, password, captcha_token: registrationCaptchaToken,
+    const context = await json('POST', '/auth/email-verification/context', { token: proof });
+    expect(context.email.toLowerCase() === expectedEmail, 'Wrong mailbox for the dedicated staging signup').toBe(true);
+    const completed = await json('POST', '/auth/email-verification/confirm', {
+      token: proof, company_id: agency.id, full_name: name, new_password: password, confirm_password: password,
     });
-    const login = await json('POST', '/auth/login', { email: user.email, password });
+    expect(completed.status).toBe('completed');
+    const login = await json('POST', '/auth/login', { email: expectedEmail, password });
     token = login.access_token;
-    expect(typeof token).toBe('string');
-    steps.push('temporary account registered and authenticated');
+    user = await json('GET', '/auth/me');
+    const owned = await json('GET', '/api/v1/workspaces');
+    workspace = owned.workspaces.find(row => row.agency_id === agency.id)?.id;
+    expect(Boolean(workspace), 'The new account must own its first company workspace').toBe(true);
+    steps.push('dedicated staging mailbox confirmed and first workspace selected');
     const datasets = await json('GET', '/api/v1/gtfs/datasets');
     const dataset = [...datasets].sort((a,b) => b.gtfs_year - a.gtfs_year || b.gtfs_file_date.localeCompare(a.gtfs_file_date))[0];
     expect(dataset).toBeTruthy();
@@ -183,7 +194,7 @@ test('real staging composer creates and edits a shift with owned depot connectio
     await Promise.allSettled(responseTasks);
     const remove = async (path, accepted = [200,204,404]) => {
       try {
-        const response = await cleanupRequest.delete(frontendUrl + path, { headers: { Authorization: 'Bearer ' + token } });
+        const response = await cleanupRequest.delete(frontendUrl + path, { headers: authorization() });
         if (!accepted.includes(response.status())) cleanupErrors.push({ path, status: response.status() });
       } catch (error) { cleanupErrors.push({ path, error: error.message }); }
     };

@@ -58,24 +58,21 @@ test.afterEach(async ({ page }) => {
   expect(state.unexpectedApi).toEqual([]);
 });
 
-test('registration requires verified CAPTCHA and persists an attributed account event', async ({ request }, info) => {
+test('registration stays closed when this deployment only enables login CAPTCHA', async ({ request }, info) => {
   const runtime = await request.get(`${base}/elettra/runtime-config.json`);
   expect(runtime.status()).toBe(200);
   expect((await runtime.json()).TURNSTILE_MODE).toBe('local');
   expect(await runtime.text()).not.toContain('SECRET');
   expect((await request.get(`${base}/api/v1/version`)).status()).toBe(200);
+  const availability = await request.get(`${base}/auth/email-verification/config`);
+  expect(await availability.json()).toEqual({
+    registration_enabled: false, resend_enabled: false, confirmation_enabled: false,
+  });
   const email = `registered-${info.project.name}@integration.example.com`;
-  const payload = { company_id: data.agencies.beta, full_name: 'Integration registered', email, password: data.users.owner.password };
-  expect((await request.post(`${base}/auth/register`, { data: payload })).status()).toBe(422);
-  expect((await request.post(`${base}/auth/register`, { data: { ...payload, captcha_token: 'invalid-provider-token' } })).status()).toBe(403);
+  const payload = { company_id: data.agencies.beta, full_name: 'Integration registered', email, captcha_token: captchaTestToken };
+  const receipt = await request.post(`${base}/auth/register`, { data: payload });
+  expect(receipt.status()).toBe(503);
   expect(sql(data, `SELECT count(*) FROM users WHERE email='${email}'`)).toBe('0');
-  const registered = await request.post(`${base}/auth/register`, { data: { ...payload, captcha_token: captchaTestToken } });
-  expect(registered.status(), await registered.text()).toBe(200);
-  const user = await registered.json();
-  expect(user.role).toBe('analyst');
-  const events = JSON.parse(sql(data, `SELECT coalesce(json_agg(t), '[]') FROM (SELECT actor_kind,owner_user_id,resource_agency_id,metadata FROM audit_events WHERE action='account.created' AND owner_user_id='${user.id}') t`));
-  expect(events).toEqual([expect.objectContaining({ actor_kind: 'anonymous', owner_user_id: user.id, resource_agency_id: data.agencies.beta, metadata: { captcha_verified: true } })]);
-  expect(sql(data, 'SELECT row_to_json(t) FROM audit_events t')).not.toContain(captchaTestToken);
 });
 
 test('real failure counters challenge the UI and successful verification restores login', async ({ request, page }) => {

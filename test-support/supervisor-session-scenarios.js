@@ -45,7 +45,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
       if (path === "/auth/me" && method === "PUT") {
         if (state.putStatus !== 200) return route.fulfill({ status: state.putStatus, json: { detail: "Profile change denied" } });
         const data = request.postDataJSON();
-        state.revoked = data.email.trim().toLowerCase() !== state.user.email.trim().toLowerCase();
+        if (Object.keys(data).some(key => key !== "full_name")) return route.fulfill({ status: 422 });
         Object.assign(state.user, data);
         return route.fulfill({ json: state.user });
       }
@@ -242,6 +242,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await page.locator('[data-form="profile-settings"] button[type="submit"]').click();
     await expect(page.locator('[data-role="profile-feedback"]')).toHaveText(translations.en["settings.profile_success"]);
     await expect(page.locator(".user-name")).toHaveText("Updated name");
+    expect(state.requests.find(request => request.method === "PUT" && request.path === "/auth/me").body).toEqual({full_name: "Updated name"});
     expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("session-test-1");
     await expect(page.locator("#settings-agency")).toBeDisabled();
   });

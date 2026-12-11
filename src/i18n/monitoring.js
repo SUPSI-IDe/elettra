@@ -162,6 +162,8 @@ const rows = {
   operator_revoked: ['Revoked by operator', 'Revocata dall’operatore', 'Révoquée par l’opérateur', 'Durch Betreiber widerrufen'],
 };
 const actions = {
+  'auth.verification_requested': ['Email verification requested','Verifica email richiesta','Vérification d’adresse demandée','E-Mail-Bestätigung angefordert'],
+  'auth.verification_rejected': ['Email confirmation rejected','Conferma email rifiutata','Confirmation d’adresse refusée','E-Mail-Bestätigung abgelehnt'],
   'auth.password_reset_requested': ['Password recovery requested', 'Recupero password richiesto', 'Récupération du mot de passe demandée', 'Passwortwiederherstellung angefordert'],
   'auth.password_reset_rejected': ['Password recovery rejected', 'Recupero password rifiutato', 'Récupération du mot de passe refusée', 'Passwortwiederherstellung abgelehnt'],
   'auth.login_succeeded': ['Successful login', 'Accesso riuscito', 'Connexion réussie', 'Erfolgreiche Anmeldung'],
