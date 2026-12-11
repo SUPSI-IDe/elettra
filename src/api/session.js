@@ -48,7 +48,7 @@ const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_
     if (loggedIn && global) elements.userCompany.dataset.i18n = "session.scope.global";
     else delete elements.userCompany.dataset.i18n;
   }
-  if (elements.separator) elements.separator.hidden = !loggedIn || (user?.agency_scope !== "global" && !company);
+  if (elements.separator) elements.separator.hidden = elements.userCompany?.hidden ?? true;
   if (elements.userEmail) elements.userEmail.textContent = user?.email || "";
   if (elements.roleBadge) {
     elements.roleBadge.hidden = !loggedIn;

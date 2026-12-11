@@ -19,7 +19,7 @@
   margin-bottom: var(--space-lg);
 }
 
-.settings-card-header h2 {
+.settings-card-header :is(h2, h3) {
   margin: 0 0 var(--space-2xs);
   font-size: var(--font-size-xl);
   font-weight: 600;
@@ -71,14 +71,13 @@
   border-collapse: collapse;
   text-align: start;
 }
-.settings-companies-table th,
+.settings-companies-table caption { text-align: start; }
 .settings-companies-table td {
   text-align: start;
   padding: var(--space-xs) var(--space-sm);
   border-bottom: 1px solid var(--border-light);
   overflow-wrap: anywhere;
 }
-.settings-companies-table th { background: var(--bg-subtle); }
 .settings-company-name {
   display: flex;
   align-items: baseline;

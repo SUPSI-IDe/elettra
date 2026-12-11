@@ -559,7 +559,7 @@ body {
 }
 
 #workspace-selector {
-  max-width: min(12rem, 28vw);
+  width: min(28rem, 40vw);
   min-width: 0;
   padding: .2rem;
   font: inherit;
@@ -3426,6 +3426,19 @@ table input[type="checkbox"] {
     flex-wrap: wrap;
     gap: var(--space-sm);
     padding: var(--space-sm);
+  }
+
+  #workspace-selector {
+    order: 4;
+    width: 100%;
+  }
+
+  .user-menu {
+    margin-right: 0;
+  }
+
+  .user-name {
+    max-width: clamp(4rem, calc(100vw - 16rem), 7rem);
   }
 
   .language-section {

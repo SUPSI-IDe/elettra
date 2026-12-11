@@ -130,13 +130,22 @@ test('unavailable workspace directory blocks business views while preserving the
 
 test('Profile shows the first linked company and the email action, alongside Password on desktop', async ({page,context,isMobile}) => {
   const state = await setup(context);
-  state.items = [first];
+  const company = { ...first, agency_name: 'Lugano-Ponte Tresa Ersatzverkehr' };
+  state.items = [company];
   await page.goto('./#settings');
   const profile = page.getByRole('region',{name:'Profile',exact:true});
   const password = page.getByRole('region',{name:'Password',exact:true});
   const table = profile.getByRole('table',{name:'Linked companies'});
   await expect(table.locator('tbody tr')).toHaveCount(1);
-  await expect(table.getByRole('cell')).toContainText(first.agency_name);
+  await expect(table.getByRole('heading',{name:'Linked companies',level:3})).toBeVisible();
+  await expect(table.getByRole('cell')).toContainText(company.agency_name);
+  const selector = page.getByRole('combobox',{name:'Active company'});
+  const nameFits = await selector.evaluate(select => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = getComputedStyle(select).font;
+    return context.measureText(select.selectedOptions[0].text).width + 24 <= select.clientWidth;
+  });
+  expect(nameFits).toBe(true);
   await expect(table.locator('input,button,select')).toHaveCount(0);
   const verify = profile.getByRole('button',{name:'Send verification link'});
   await expect(verify).toBeVisible();
@@ -168,6 +177,7 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   await entry.click();
   await expect(page).toHaveURL(/#companies$/);
   const card=page.getByRole('region',{name:'Add company'});
+  await expect(page.getByRole('heading',{name:'Linked companies',level:2})).toBeVisible();
   const rows=page.getByRole('table',{name:'Linked companies'}).locator('tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('Alpha Transit');
