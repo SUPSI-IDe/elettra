@@ -263,7 +263,8 @@ test('logout rejects token replay and password changes revoke both real device s
   const third = await login(request, 'sessions');
   await browserSession(context, third);
   await page.goto('./#settings');
-  await expect(page.locator('[data-role="session-role"]')).toContainText('Analyst');
+  await page.locator('.user-menu-toggle').click();
+  await expect(page.locator('.dropdown-user-info')).toHaveText(data.users.sessions.email);
   const changed = 'Changed-Secure_6Nz2!';
   const response = await request.put(`${base}/auth/me/password`, { headers: bearer(second), data: { current_password: data.users.sessions.password, new_password: changed } });
   expect(response.status(), await response.text()).toBe(200);

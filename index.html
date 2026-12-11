@@ -85,27 +85,24 @@
         <div class="user-section">
           <button class="login" data-action="login" data-i18n="header.login">Login</button>
           <div class="user-menu" hidden>
-            <div class="user-info">
+            <button type="button" class="user-menu-toggle" aria-controls="account-menu-dropdown" aria-expanded="false" aria-haspopup="true" aria-label="User menu" data-i18n-aria-label="common.user_menu">
               <svg class="user-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
                 <circle cx="12" cy="7" r="4"/>
               </svg>
-              <div class="user-details">
+              <span class="user-details">
                 <span class="user-name" data-role="user-name"></span>
                 <span class="user-separator">|</span>
                 <span class="user-company" data-role="user-company"></span>
-              </div>
-            </div>
-            <button class="user-menu-toggle" aria-expanded="false" aria-haspopup="true" aria-label="User menu" data-i18n-aria-label="common.user_menu">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+              </span>
+              <svg class="user-menu-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
                 <path d="M3 5L8 10L13 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
               </svg>
             </button>
             <span class="workspace-error" data-role="workspace-error" role="alert" data-i18n="workspace.switch_failed" hidden></span>
-            <div class="user-menu-dropdown" hidden>
+            <div id="account-menu-dropdown" class="user-menu-dropdown" hidden>
               <div class="dropdown-user-info">
                 <span class="dropdown-email" data-role="user-email"></span>
-                <span class="session-role" data-role="session-role" hidden></span>
               </div>
               <hr />
               <button data-action="account-settings" data-i18n="header.account_settings">Account Settings</button>

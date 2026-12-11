@@ -10,7 +10,6 @@ import {
   updateCurrentUser,
 } from "../../api/user";
 import {
-  canManageCompanies,
   handleUnauthorizedSession,
   refreshSessionUserInfo,
   requireNewLogin,
@@ -79,7 +78,6 @@ const fillForms = async (section, user) => {
       if (agencyName) renderLinkedCompanies(section, [{ agency_name: agencyName }]);
     }
   }
-  section.querySelector('[data-role="manage-companies"]').hidden = !canManageCompanies(user);
   const scope = section.querySelector('[data-role="settings-scope"]');
   if (scope) scope.hidden = user.agency_scope !== "global";
 };

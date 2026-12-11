@@ -50,16 +50,6 @@ const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_
   }
   if (elements.separator) elements.separator.hidden = elements.userCompany?.hidden ?? true;
   if (elements.userEmail) elements.userEmail.textContent = user?.email || "";
-  if (elements.roleBadge) {
-    elements.roleBadge.hidden = !loggedIn;
-    if (loggedIn) {
-      elements.roleBadge.dataset.i18n = `session.role.${user.role}`;
-      elements.roleBadge.textContent = t(`session.role.${user.role}`);
-    } else {
-      elements.roleBadge.textContent = "";
-      delete elements.roleBadge.dataset.i18n;
-    }
-  }
 };
 
 const clearIdentityInfo = () => INFO_KEYS.forEach(key => localStorage.removeItem(key));
@@ -218,7 +208,6 @@ export const initializeSession = async loginButton => {
     userName: menu?.querySelector('[data-role="user-name"]'), userCompany: menu?.querySelector('[data-role="user-company"]'),
     separator: menu?.querySelector(".user-separator"), userEmail: menu?.querySelector('[data-role="user-email"]'),
     myCompanies: menu?.querySelector('[data-action="my-companies"]'),
-    roleBadge: menu?.querySelector('[data-role="session-role"]'),
   };
   updateUI(null);
   loginButton?.addEventListener("click", () => triggerPartialLoad("login"));

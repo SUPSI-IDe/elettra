@@ -169,9 +169,14 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   state.catalogStatus=503;
   await page.goto('./#settings');
   await expect(page.locator('#settings-name')).toBeEnabled();
-  await expect(page.getByRole('link',{name:'Manage companies'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Manage companies'})).toHaveCount(0);
   await expect(page.locator('#settings-add-company')).toHaveCount(0);
-  await page.locator('.user-menu-toggle').click();
+  await page.getByText(state.user.full_name, {exact:true}).click();
+  await expect(page.locator('.dropdown-user-info')).toHaveText(state.user.email);
+  const trigger = await page.locator('.user-menu-toggle').boundingBox();
+  const dropdown = await page.locator('.user-menu-dropdown').boundingBox();
+  expect(Math.abs(dropdown.width - trigger.width)).toBeLessThan(1);
+  expect(Math.abs(dropdown.x - trigger.x)).toBeLessThan(1);
   const entry=page.getByRole('button',{name:'My companies',exact:true});
   await expect(page.locator('[data-action=account-settings] + [data-action=my-companies]')).toBeVisible();
   await entry.click();
@@ -223,7 +228,8 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   await page.goBack();
   await expect(page).toHaveURL(/#settings$/);
   await expect(page.getByRole('table',{name:'Linked companies'}).locator('tbody tr')).toHaveCount(3);
-  await page.getByRole('link',{name:'Manage companies'}).click();
+  await page.locator('.user-menu-toggle').click();
+  await entry.click();
   await expect(page).toHaveURL(/#companies$/);
   await expect(select).toBeDisabled();
   expect(state.unexpected).toEqual([]);
