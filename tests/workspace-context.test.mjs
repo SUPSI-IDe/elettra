@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindWorkspace, clearWorkspace, currentWorkspace, isWorkspaceRequest, rememberTabWorkspace,
-  validateWorkspaceList, workspaceCacheKey, forgetWorkspaceCache } from '../src/workspace-context.js';
+  validateWorkspaceList, workspaceCacheKey, forgetWorkspaceCache, publishWorkspaceRemoval } from '../src/workspace-context.js';
 
 const a = '10000000-0000-4000-a000-000000000001', b = '20000000-0000-4000-a000-000000000002';
 const items = [{id:a,agency_id:b,agency_name:'Alpha'}, {id:b,agency_id:a,agency_name:'Beta'}];
@@ -84,4 +84,25 @@ test('removing scoped caches snapshots keys before storage can reorder them', t 
   t.after(()=>{globalThis.sessionStorage=original;});
   forgetWorkspaceCache('owner',a);
   assert.deepEqual([...storage],[['other','keep']]);
+});
+
+
+test('removal invalidations work on HTTP staging without secure-context crypto', t => {
+  const prior={sessionStorage:globalThis.sessionStorage,localStorage:globalThis.localStorage,document:globalThis.document};
+  const cryptoDescriptor=Object.getOwnPropertyDescriptor(globalThis,'crypto');
+  Object.defineProperty(globalThis,'crypto',{configurable:true,value:{}});
+  let published, event;
+  Object.assign(globalThis,{
+    sessionStorage:{length:0,key:()=>null},
+    localStorage:{setItem:(key,value)=>{published={key,value:JSON.parse(value)};}},
+    document:{dispatchEvent:value=>{event=value;}},
+  });
+  t.after(()=>{Object.assign(globalThis,prior);Object.defineProperty(globalThis,'crypto',cryptoDescriptor);});
+  publishWorkspaceRemoval('owner',a);
+  assert.equal(published.key,'elettra.workspace.removed');
+  assert.equal(published.value.owner,'owner');
+  assert.equal(published.value.id,a);
+  assert.equal(typeof published.value.nonce,'number');
+  assert.equal(event.type,'workspace:check');
+  assert.deepEqual(event.detail,{localMutation:true});
 });

@@ -15,6 +15,8 @@ test('compiled company removal preserves real SQL data, sessions and separate ta
   expect(response.status(),await response.text()).toBe(200);
   const token=(await response.json()).access_token;
   await context.addInitScript(({token,owner,initial})=>{
+    if (!/^https?:$/.test(location.protocol)) return;
+    Object.defineProperty(crypto,'randomUUID',{configurable:true,value:undefined});
     localStorage.setItem('access_token',token);
     localStorage.setItem('elettra_lang','en');
     localStorage.setItem('elettra.usageNotice.dismissed.v1','true');
@@ -31,12 +33,12 @@ test('compiled company removal preserves real SQL data, sessions and separate ta
   await expect(other.locator('#settings-name')).toBeVisible();
   await other.locator('#settings-name').fill('Unsaved original-company draft');
   page.once('dialog',dialog=>dialog.accept());
-  await remove(page,'Alpha').click();
+  await Promise.all([page.waitForEvent('load'),remove(page,'Alpha').click()]);
   await expect(page.locator('#workspace-selector')).toHaveValue(survivor);
   await expect(companyRow(page,'Alpha')).toHaveCount(0);
   await expect(other.locator('.workspace-recovery')).toContainText('Integration Alpha is no longer associated');
   await expect(other.locator('#settings-name')).toHaveValue('Unsaved original-company draft');
-  await other.getByRole('button',{name:'Continue with Integration Beta'}).click();
+  await Promise.all([other.waitForEvent('load'),other.getByRole('button',{name:'Continue with Integration Beta'}).click()]);
   await expect(other.locator('#workspace-selector')).toHaveValue(survivor);
   await expect(other.locator('#settings-name')).toHaveValue(user.full_name??'Integration '+surface);
   const me=await request.get(data.base_url+'/auth/me',{headers:{Authorization:'Bearer '+token}});

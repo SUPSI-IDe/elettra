@@ -53,7 +53,7 @@ export function forgetWorkspaceCache(owner, id) {
 export function publishWorkspaceRemoval(owner, id) {
   forgetWorkspaceCache(owner, id);
   // Notification is an invalidation hint, never a trusted directory or identity.
-  try { localStorage.setItem(WORKSPACE_REMOVAL_KEY, JSON.stringify({ owner, id, nonce: crypto.randomUUID() })); } catch { /* Focus and API checks still revalidate. */ }
+  try { localStorage.setItem(WORKSPACE_REMOVAL_KEY, JSON.stringify({ owner, id, nonce: Date.now() })); } catch { /* Focus and API checks still revalidate. */ }
   document.dispatchEvent(new CustomEvent(WORKSPACE_CHECK_EVENT, { detail: { localMutation: true } }));
 }
 

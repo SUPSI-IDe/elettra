@@ -135,3 +135,7 @@ and new-tab route data still cannot carry detail IDs across workspaces. Re-addin
 a company receives a new workspace ID and does not restore the retired caches.
 Transient revalidation errors leave the current draft and selection unchanged;
 the server continues to check every scoped request.
+
+Removal invalidation hints use a timestamp, so they also work on HTTP staging
+where secure-context UUID APIs are unavailable. The hint has no authorization
+role: receiving tabs still fetch and validate their own directory and identity.

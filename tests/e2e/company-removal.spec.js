@@ -4,13 +4,19 @@ const alpha = {id:'10000000-0000-4000-a000-000000000001',agency_id:'20000000-000
 const beta = {id:'10000000-0000-4000-a000-000000000002',agency_id:'20000000-0000-4000-a000-000000000002',agency_name:'Beta Transit'};
 const gamma = {id:'10000000-0000-4000-a000-000000000003',agency_id:'20000000-0000-4000-a000-000000000003',agency_name:'Gamma Transit'};
 
+const states = new WeakMap();
+test.afterEach(async ({context}) => {expect(states.get(context)?.errors ?? []).toEqual([])});
+
 async function setup(context, lang='en') {
   const state = {
     user:{id:'account-one',email:'user@example.test',full_name:'Test User',role:'viewer',company_id:alpha.agency_id},
     items:[alpha,beta],preferred:alpha.id,reasons:new Map(),deletes:[],unexpected:[],
-    eligibilityStatus:200,deleteStatus:200,deleteReasons:[],authReads:0,listReads:0,
+    errors:[],eligibilityStatus:200,deleteStatus:200,deleteReasons:[],authReads:0,listReads:0,
   };
+  states.set(context,state);
+  context.on('weberror',error=>state.errors.push(error.error().message));
   await context.addInitScript(lang=>{
+    if (!/^https?:$/.test(location.protocol)) return;
     if(!localStorage.getItem('removal-seeded')) {
       localStorage.setItem('access_token','workspace-token');
       localStorage.setItem('elettra_lang',lang);
@@ -184,7 +190,7 @@ test('removing the first active company reloads verified identity and selects it
   await page.goto('./#companies');
   await expect(removeButton(page,alpha)).toBeEnabled();
   page.once('dialog',dialog=>dialog.accept());
-  await removeButton(page,alpha).click();
+  await Promise.all([page.waitForEvent('load'),removeButton(page,alpha).click()]);
   await expect(rowFor(page,alpha)).toHaveCount(0);
   await expect(page.locator('#workspace-selector')).toHaveValue(beta.id);
   await expect(removeButton(page,beta)).toBeDisabled();
@@ -249,6 +255,7 @@ for(const [lang,title,remove,last] of [
 
 test('removal in another tab blocks a stale editor until explicit recovery and ignores late responses', async ({page,context}) => {
   const state=await setup(context);
+  await context.addInitScript(()=>Object.defineProperty(crypto,'randomUUID',{configurable:true,value:undefined}));
   await page.goto('./#settings');
   await expect(page.locator('#settings-name')).toBeVisible();
   await page.locator('#settings-name').fill('Draft for Alpha');
@@ -281,7 +288,7 @@ test('removal in another tab blocks a stale editor until explicit recovery and i
   release();
   await expect.poll(()=>page.evaluate(()=>window.lateResult)).toBe('AbortError');
   expect(await page.evaluate(()=>sessionStorage.getItem('elettra.workspace.cache.account-one.10000000-0000-4000-a000-000000000001.draft'))).toBeNull();
-  await page.getByRole('button',{name:'Continue with Beta Transit'}).click();
+  await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'Continue with Beta Transit'}).click()]);
   await expect(page.locator('#workspace-selector')).toHaveValue(beta.id);
   await expect(page.locator('#settings-name')).toHaveValue(state.user.full_name);
   expect(await page.evaluate(async () => (await import('/elettra/src/store.js')).getOwnedBuses())).toEqual([]);
