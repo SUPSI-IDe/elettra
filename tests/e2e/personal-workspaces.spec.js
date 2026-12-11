@@ -151,9 +151,10 @@ test('Account settings show name, verified email change and password in order', 
   const verify = email.getByRole('button',{name:'Send verification link'});
   await expect(verify).toBeVisible();
   const color = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
-  const background = await color(verify);
-  expect(background).toBe(await color(profile.getByRole('button',{name:'Save display name'})));
-  expect(background).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
+  const save = profile.getByRole('button',{name:'Save display name'});
+  await expect(save).toBeEnabled();
+  await expect.poll(async () => (await color(verify)) === (await color(save))).toBe(true);
+  expect(await color(verify)).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
   const [profileBox,emailBox,passwordBox] = await Promise.all([profile.boundingBox(),email.boundingBox(),password.boundingBox()]);
   expect(emailBox.y).toBeGreaterThanOrEqual(profileBox.y+profileBox.height);
   expect(passwordBox.y).toBeGreaterThanOrEqual(emailBox.y+emailBox.height);
