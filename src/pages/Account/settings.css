@@ -92,7 +92,9 @@
   justify-content: space-between;
   gap: var(--space-sm);
 }
-.settings-company-name small { color: var(--text-secondary); }
+.companies-page .settings-companies-table {
+  width: calc((100% - var(--layout-gap)) / 2);
+}
 .settings-company-picker {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -116,6 +118,7 @@
 
 @media (width <= 700px) {
   .settings-company-picker { grid-template-columns: 1fr; }
+  .companies-page .settings-companies-table { width: 100%; }
 }
 
 .settings-name-row {

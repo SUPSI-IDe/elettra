@@ -136,7 +136,7 @@ test('Account settings show name, verified email change and password in order', 
   const profile = page.getByRole('region',{name:'Username',exact:true});
   const password = page.getByRole('region',{name:'Change password',exact:true});
   const email = page.getByRole('region',{name:/^Change email address/});
-  await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
+  await expect(page.getByRole('table',{name:'List'})).toHaveCount(0);
   await expect(profile.getByRole('textbox')).toHaveCount(1);
   await expect(profile.getByLabel('Username',{exact:true})).toHaveValue(state.user.full_name);
   await expect(email.getByText(state.user.email,{exact:true})).toBeVisible();
@@ -197,7 +197,7 @@ test('Saving a name and requesting an email change use independent forms', async
   expect(state.unexpected).toEqual([]);
 });
 
-test('The user menu opens My companies, adds a personal company, handles a retry and preserves the active workspace',async({page,context})=>{
+test('The user menu opens Transport companies, adds a personal company, handles a retry and preserves the active workspace',async({page,context})=>{
   const state=await setup(context);
   state.user.role='viewer';
   state.catalogStatus=503;
@@ -211,13 +211,13 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   const dropdown = await page.locator('.user-menu-dropdown').boundingBox();
   expect(Math.abs(dropdown.width - trigger.width)).toBeLessThan(1);
   expect(Math.abs(dropdown.x - trigger.x)).toBeLessThan(1);
-  const entry=page.getByRole('button',{name:'My companies',exact:true});
+  const entry=page.getByRole('button',{name:'Transport companies',exact:true});
   await expect(page.locator('[data-action=account-settings] + [data-action=my-companies]')).toBeVisible();
   await entry.click();
   await expect(page).toHaveURL(/#companies$/);
   const card=page.getByRole('region',{name:'Add company'});
-  await expect(page.getByRole('heading',{name:'Linked companies',level:2})).toBeVisible();
-  const rows=page.getByRole('table',{name:'Linked companies'}).locator('tbody tr');
+  await expect(page.getByRole('heading',{name:'List',level:2})).toBeVisible();
+  const rows=page.getByRole('table',{name:'List'}).locator('tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('Alpha Transit');
   await expect(card.locator('[data-role=agency-directory-message]')).toContainText('temporarily unavailable');
@@ -261,7 +261,7 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   await expect(rows).toHaveCount(3);
   await page.goBack();
   await expect(page).toHaveURL(/#settings$/);
-  await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
+  await expect(page.getByRole('table',{name:'List'})).toHaveCount(0);
   await page.locator('.user-menu-toggle').click();
   await entry.click();
   await expect(page).toHaveURL(/#companies$/);

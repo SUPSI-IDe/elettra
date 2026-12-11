@@ -15,9 +15,9 @@ export function renderLinkedCompanies(section, companies, activeId) {
     name.className = 'settings-company-name';
     name.textContent = company.agency_name;
     if (activeId && company.id === activeId) {
-      const badge = document.createElement('small');
-      badge.dataset.i18n = 'workspace.active';
-      badge.textContent = t('workspace.active');
+      const badge = document.createElement('span');
+      badge.dataset.i18n = 'workspace.active_label';
+      badge.textContent = t('workspace.active_label');
       name.append(badge);
     }
     row.insertCell().append(name);
