@@ -236,7 +236,6 @@ test("both guide return links resolve to the landing page for visitors", async (
 test("the guide uses the application language selector and keeps its header controls accessible", async ({ page }) => {
   const selectorAppearance = (selector) => selector.evaluate((select) => {
     const group = select.parentElement;
-    const icon = group.querySelector("svg");
     const styles = (element, properties) => {
       const computed = getComputedStyle(element);
       return properties.map((property) => computed.getPropertyValue(property));
@@ -255,11 +254,6 @@ test("the guide uses the application language selector and keeps its header cont
         "padding-top", "padding-left",
       ]),
       groupStyles: styles(group, ["display", "align-items", "column-gap"]),
-      iconSize: dimensions(icon),
-      iconStyles: styles(icon, ["color", "fill", "stroke", "stroke-width"]),
-      iconViewBox: icon.getAttribute("viewBox"),
-      iconCircle: ["cx", "cy", "r"].map((attribute) => icon.querySelector("circle").getAttribute(attribute)),
-      iconPath: icon.querySelector("path").getAttribute("d"),
     };
   });
 
@@ -268,9 +262,11 @@ test("the guide uses the application language selector and keeps its header cont
   const appSelector = page.getByRole("combobox", { name: "Select language", exact: true });
   await expect(appSelector).toBeInViewport({ ratio: 1 });
   const appAppearance = await selectorAppearance(appSelector);
+  await appSelector.focus();
+  const appFocus = await appSelector.evaluate(select => getComputedStyle(select).boxShadow);
   expect(appAppearance.options).toEqual([["en", "EN"], ["de", "DE"], ["fr", "FR"], ["it", "IT"]]);
-  expect(appAppearance.selectSize).toEqual({ width: 56, height: 32 });
-  expect(appAppearance.iconSize).toEqual({ width: 16, height: 16 });
+  expect(appAppearance.selectSize).toEqual({ width: 64, height: 32 });
+  await expect(page.locator(".language-icon")).toHaveCount(0);
 
   await page.getByRole("link", { name: "User guide", exact: true }).click();
   const header = page.locator(".guide-header");
@@ -278,7 +274,7 @@ test("the guide uses the application language selector and keeps its header cont
   await expect(guideSelector).toBeInViewport({ ratio: 1 });
   await expect(guideSelector).toBeEnabled();
   await expect(guideSelector).toHaveValue("en");
-  await expect(header.locator(".language-icon")).toHaveAttribute("aria-hidden", "true");
+  await expect(header.locator(".language-icon")).toHaveCount(0);
   expect(await selectorAppearance(guideSelector)).toEqual(appAppearance);
 
   const back = header.getByRole("link", { name: /Back to ELETTRA$/ });
@@ -286,7 +282,7 @@ test("the guide uses the application language selector and keeps its header cont
   await back.focus();
   await page.keyboard.press("Tab");
   await expect(guideSelector).toBeFocused();
-  await expect(guideSelector).not.toHaveCSS("box-shadow", "none");
+  await expect(guideSelector).toHaveCSS("box-shadow", appFocus);
   await page.keyboard.press("Tab");
   await expect(print).toBeFocused();
 

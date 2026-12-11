@@ -562,7 +562,6 @@ body {
 }
 
 #workspace-selector,
-.language-select,
 .user-menu-toggle {
   height: 2rem;
   padding: var(--space-2xs) var(--space-2sm);
@@ -596,14 +595,12 @@ body {
 }
 
 #workspace-selector:hover:not(:disabled),
-.language-select:hover:not(:disabled),
 .user-menu-toggle:hover {
   background-color: var(--bg-hover);
   border-color: var(--dark-gray);
 }
 
 #workspace-selector:focus-visible,
-.language-select:focus-visible,
 .user-menu-toggle:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--shadow-focus-ring);
@@ -661,14 +658,11 @@ body {
 
 @supports (appearance: base-select) {
   #workspace-selector,
-  .language-select,
-  #workspace-selector::picker(select),
-  .language-select::picker(select) {
+  #workspace-selector::picker(select) {
     appearance: base-select;
   }
 
-  #workspace-selector::picker(select),
-  .language-select::picker(select) {
+  #workspace-selector::picker(select) {
     background-color: var(--color-surface);
     border: 1px solid var(--border-medium);
     border-radius: var(--radius-md);
@@ -678,8 +672,7 @@ body {
     max-width: calc(100vw - 2 * var(--space-md));
   }
 
-  #workspace-selector option,
-  .language-select option {
+  #workspace-selector option {
     padding: var(--control-padding-block) var(--space-md);
     font-family: inherit;
     font-size: var(--font-size-md);
@@ -688,13 +681,11 @@ body {
     overflow-wrap: anywhere;
   }
 
-  #workspace-selector option:is(:hover, :focus-visible, :checked),
-  .language-select option:is(:hover, :focus-visible, :checked) {
+  #workspace-selector option:is(:hover, :focus-visible, :checked) {
     background-color: var(--bg-hover);
   }
 
-  #workspace-selector::picker-icon,
-  .language-select::picker-icon {
+  #workspace-selector::picker-icon {
     font-size: .75rem;
     color: var(--text-main);
   }
