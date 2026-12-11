@@ -1,6 +1,8 @@
 // One verified company per document. Switching creates a new document so delayed
 // callbacks, module caches and form state can never acquire the next identity.
 const TAB_KEY = 'elettra.workspace.selection';
+export const WORKSPACE_REMOVAL_KEY = 'elettra.workspace.removed';
+export const WORKSPACE_CHECK_EVENT = 'workspace:check';
 const CACHE_PREFIX = 'elettra.workspace.cache.';
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 let context = null;
@@ -40,12 +42,31 @@ export function rememberTabWorkspace(owner, id) {
   sessionStorage.setItem(TAB_KEY, JSON.stringify({ owner, id }));
 }
 
+export function forgetWorkspaceCache(owner, id) {
+  const prefix = CACHE_PREFIX + owner + '.' + id + '.';
+  const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
+  for (const key of keys) {
+    if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
+  }
+}
+
+export function publishWorkspaceRemoval(owner, id) {
+  forgetWorkspaceCache(owner, id);
+  // Notification is an invalidation hint, never a trusted directory or identity.
+  try { localStorage.setItem(WORKSPACE_REMOVAL_KEY, JSON.stringify({ owner, id, nonce: crypto.randomUUID() })); } catch { /* Focus and API checks still revalidate. */ }
+  document.dispatchEvent(new CustomEvent(WORKSPACE_CHECK_EVENT, { detail: { localMutation: true } }));
+}
+
 export function bindWorkspace(user, token, payload) {
   const { items, defaultId } = validateWorkspaceList(payload);
   if (!items.some(item => item.agency_id === user.company_id)) throw new Error('Initial workspace unavailable');
   let saved;
   try { saved = JSON.parse(sessionStorage.getItem(TAB_KEY)); } catch { /* Invalid or absent tab selection. */ }
-  const id = saved?.owner === user.id ? saved.id : defaultId;
+  let id = saved?.owner === user.id ? saved.id : defaultId;
+  if (!context && !items.some(item => item.id === id)) {
+    forgetWorkspaceCache(user.id, id);
+    id = defaultId;
+  }
   const active = items.find(item => item.id === id);
   if (!active) throw new Error('Selected workspace unavailable');
   if (context && (context.owner !== user.id || context.active.id !== id || context.token !== token)) {
@@ -67,8 +88,8 @@ export function clearWorkspace({ forget = false } = {}) {
   lifetime = new AbortController();
   if (forget) {
     sessionStorage.removeItem(TAB_KEY);
-    for (let i = sessionStorage.length - 1; i >= 0; i--) {
-      const key = sessionStorage.key(i);
+    const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
+    for (const key of keys) {
       if (key?.startsWith(CACHE_PREFIX)) sessionStorage.removeItem(key);
     }
   }

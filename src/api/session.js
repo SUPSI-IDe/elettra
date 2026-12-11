@@ -12,6 +12,8 @@ import { triggerPartialLoad, SESSION_CHANGED_EVENT, SESSION_NOTICE_EVENT } from 
 import { normalizeSessionUser, SessionIdentity } from "../utils/session-identity.js";
 import { t } from "../i18n/index.js";
 
+import { initializeWorkspaceSync } from '../workspace-sync.js';
+
 const identity = new SessionIdentity();
 const INFO_KEYS = ["user_email", "user_name", "user_company", "user_agency_id", "user_gtfs_agency_id", "user_agency_name", "user_role"];
 let elements = null;
@@ -212,6 +214,18 @@ export const initializeSession = async loginButton => {
   loginButton?.addEventListener("click", () => triggerPartialLoad("login"));
   initializeUserMenu();
   initializeWorkspaceSelector();
+  initializeWorkspaceSync({ refreshIdentity: user => {
+    const token = readAccessToken();
+    const previous = getSessionUser();
+    const check = identity.begin(token);
+    if (!identity.accept(check, user, token)) return;
+    if (previous?.company_id !== user.company_id || previous?.role !== user.role) clearDataCache();
+    setCurrentAgencyId(currentWorkspace().active.agency_id);
+    localStorage.setItem('user_agency_id', user.company_id);
+    localStorage.setItem('user_email', user.email);
+    localStorage.setItem('user_name', user.full_name);
+    updateUI(user, currentWorkspace().active.agency_name);
+  } });
   window.addEventListener("pageshow", event => {
     if (event.persisted && workspaceRequired()) location.reload();
   });

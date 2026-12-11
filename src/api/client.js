@@ -1,4 +1,4 @@
-import { currentWorkspace, isWorkspaceRequest, workspaceRequired, workspaceSignal } from '../workspace-context.js';
+import { currentWorkspace, isWorkspaceRequest, workspaceRequired, workspaceSignal, WORKSPACE_CHECK_EVENT } from '../workspace-context.js';
 import { API_ROOT } from "../config.js";
 
 export const readAccessToken = () =>
@@ -63,6 +63,14 @@ export const installAuthRedirectHandler = (onUnauthorized) => {
     }
     const response = await nativeFetch(input, options);
     signal?.throwIfAborted();
+    if (signal && response.status === 404) {
+      const payload = await response.clone().json().catch(() => null);
+      signal.throwIfAborted();
+      if (payload?.detail === 'Workspace not found') {
+        document.dispatchEvent(new CustomEvent(WORKSPACE_CHECK_EVENT));
+        throw new DOMException('Workspace unavailable', 'AbortError');
+      }
+    }
     if (shouldRedirectUnauthorizedResponse({
       url,
       headers,

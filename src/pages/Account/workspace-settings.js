@@ -162,6 +162,9 @@ export function initializeCompanyPage(root, user, token) {
     eligibilityRequest?.abort();
   }, { once: true });
   document.addEventListener(I18N_CHANGE_EVENT, render, { signal });
+  document.addEventListener('workspace:directory-changed', () => {
+    if (!saving && active()) void reconcileCompanies().catch(() => {});
+  }, { signal });
   retryRemoval.addEventListener('click', async () => {
     if (saving || !active()) return;
     retryRemoval.disabled = true;

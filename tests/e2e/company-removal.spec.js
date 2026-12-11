@@ -246,3 +246,86 @@ for(const [lang,title,remove,last] of [
     expect(state.unexpected).toEqual([]);
   });
 }
+
+test('removal in another tab blocks a stale editor until explicit recovery and ignores late responses', async ({page,context}) => {
+  const state=await setup(context);
+  await page.goto('./#settings');
+  await expect(page.locator('#settings-name')).toBeVisible();
+  await page.locator('#settings-name').fill('Draft for Alpha');
+  await page.evaluate(async () => {
+    const store=await import('/elettra/src/store.js');
+    store.setOwnedBuses([{id:'old-bus',name:'Old Alpha cache'}]);
+    sessionStorage.setItem('elettra.workspace.cache.account-one.10000000-0000-4000-a000-000000000001.draft','old');
+  });
+  let release;
+  await page.route('**/api/v1/user/buses/',async route=>{
+    await new Promise(resolve=>{release=resolve});
+    await route.fulfill({json:[{name:'Late Alpha bus'}]}).catch(()=>{});
+  });
+  await page.evaluate(() => {
+    window.lateResult='pending';
+    void fetch('/api/v1/user/buses/',{headers:{Authorization:'Bearer workspace-token'}})
+      .then(r=>r.json()).then(()=>window.lateResult='accepted').catch(e=>window.lateResult=e.name);
+  });
+  await expect.poll(()=>Boolean(release)).toBe(true);
+  const other=await context.newPage();
+  await other.goto('./#companies');
+  await expect(removeButton(other,alpha)).toBeEnabled();
+  other.once('dialog',dialog=>dialog.accept());
+  await removeButton(other,alpha).click();
+  const recovery=page.locator('.workspace-recovery');
+  await expect(recovery).toContainText('Alpha Transit is no longer associated');
+  await expect(page.locator('.layout-article')).toHaveAttribute('inert','');
+  await expect(page.locator('#settings-name')).toHaveValue('Draft for Alpha');
+  await expect(page.locator('#workspace-selector')).toBeDisabled();
+  release();
+  await expect.poll(()=>page.evaluate(()=>window.lateResult)).toBe('AbortError');
+  expect(await page.evaluate(()=>sessionStorage.getItem('elettra.workspace.cache.account-one.10000000-0000-4000-a000-000000000001.draft'))).toBeNull();
+  await page.getByRole('button',{name:'Continue with Beta Transit'}).click();
+  await expect(page.locator('#workspace-selector')).toHaveValue(beta.id);
+  await expect(page.locator('#settings-name')).toHaveValue(state.user.full_name);
+  expect(await page.evaluate(async () => (await import('/elettra/src/store.js')).getOwnedBuses())).toEqual([]);
+  expect(state.unexpected).toEqual([]);
+});
+
+test('focus discovers remote removal; reopening a stale selection uses a verified surviving company', async ({page,context}) => {
+  const state=await setup(context);
+  await page.goto('./#settings');
+  await expect(page.locator('#workspace-selector')).toHaveValue(alpha.id);
+  state.items=[beta];state.preferred=beta.id;state.user.company_id=beta.agency_id;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.workspace-recovery')).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('access_token'))).toBe('workspace-token');
+  await page.reload();
+  await expect(page.locator('#workspace-selector')).toHaveValue(beta.id);
+  await expect(page.locator('.workspace-recovery')).toBeHidden();
+  expect(state.unexpected).toEqual([]);
+});
+
+test('surviving tab refreshes the directory and account reference without losing its draft', async ({page,context}) => {
+  const state=await setup(context);
+  await page.goto('./#settings');
+  await expect(page.locator('#workspace-selector')).toHaveValue(alpha.id);
+  state.user.company_id=beta.agency_id;
+  await page.locator('#settings-name').fill('Keep my draft');
+  state.items=[alpha];state.preferred=alpha.id;state.user.company_id=alpha.agency_id;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('#workspace-selector option')).toHaveCount(1);
+  await expect(page.locator('#settings-name')).toHaveValue('Keep my draft');
+  await expect(page.locator('.workspace-recovery')).toBeHidden();
+  expect(state.unexpected).toEqual([]);
+});
+
+test('a scoped missing-workspace response triggers recovery without accepting its body', async ({page,context}) => {
+  const state=await setup(context);
+  await page.goto('./#settings');
+  await expect(page.locator('#workspace-selector')).toHaveValue(alpha.id);
+  state.items=[beta];state.preferred=beta.id;state.user.company_id=beta.agency_id;
+  await page.route('**/api/v1/user/buses/',r=>r.fulfill({status:404,json:{detail:'Workspace not found'}}));
+  expect(await page.evaluate(async()=>{
+    try { await fetch('/api/v1/user/buses/',{headers:{Authorization:'Bearer workspace-token'}});return 'accepted'; }
+    catch(e){return e.name;}
+  })).toBe('AbortError');
+  await expect(page.locator('.workspace-recovery')).toBeVisible();
+  expect(state.unexpected).toEqual([]);
+});

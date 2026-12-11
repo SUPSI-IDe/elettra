@@ -3,9 +3,9 @@
 ## Status
 
 This document records the agreed frontend behavior for the workspace-removal
-follow-up. Step 4 provides the Remove action, named confirmation, eligibility
-feedback and refreshed company list. Other-tab recovery is delivered in step 5.
-The combined local-stack rehearsal follows in step 6.
+feature. The interface includes named confirmation, eligibility feedback,
+refreshed company lists and safe recovery for tabs using a removed workspace.
+The combined local-stack rehearsal and complete suites are recorded below.
 
 ## Rules and presentation
 
@@ -112,3 +112,26 @@ Use focused tests during functional steps and complete suites at step 6.
 Browser tests with a mocked backend provide a deterministic version response
 and investigate other unexpected API/proxy failures. Local processes and child
 processes use at most eight logical CPUs. Step 1 checks documentation and links.
+
+## Step 5: open tabs and recovery
+
+Successful removal publishes an account-scoped local-storage invalidation hint.
+Other tabs fetch /auth/me and the workspace directory afresh; notification data
+never supplies identity or authorization. Focus, becoming visible and a scoped
+404 with the exact Workspace not found response also trigger verification.
+Ordinary missing-resource responses retain their normal behavior.
+
+If the selected workspace survives, retain the form and selection, update the
+verified account reference and refresh the selector. If it has disappeared, abort
+its requests, erase its scoped session caches and make the old view inert. Show
+a translated warning with an explicit Continue with company action. Unsaved
+form values remain visible in their original tab until the user continues;
+continuing reloads a fresh document and discards those values. No draft is saved
+or transferred into another company's workspace.
+
+Startup may replace an absent saved selection with the server's verified
+preference because that new document contains no live editor. Scoped history
+and new-tab route data still cannot carry detail IDs across workspaces. Re-adding
+a company receives a new workspace ID and does not restore the retired caches.
+Transient revalidation errors leave the current draft and selection unchanged;
+the server continues to check every scoped request.

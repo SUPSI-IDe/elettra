@@ -3542,3 +3542,13 @@ table input[type="checkbox"] {
 .shift-gtfs-field small { display: block; margin-top: .4rem; color: #475569; }
 
 nav .nav-links [data-workspace][hidden] { display: none; }
+
+.workspace-recovery {
+  margin: 1rem;
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: #fff;
+}
+.workspace-recovery[hidden] { display: none; }
+.workspace-recovery p { margin: 0 0 .75rem; }

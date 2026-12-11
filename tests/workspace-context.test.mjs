@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindWorkspace, clearWorkspace, currentWorkspace, isWorkspaceRequest, rememberTabWorkspace,
-  validateWorkspaceList, workspaceCacheKey } from '../src/workspace-context.js';
+  validateWorkspaceList, workspaceCacheKey, forgetWorkspaceCache } from '../src/workspace-context.js';
 
 const a = '10000000-0000-4000-a000-000000000001', b = '20000000-0000-4000-a000-000000000002';
 const items = [{id:a,agency_id:b,agency_name:'Alpha'}, {id:b,agency_id:a,agency_name:'Beta'}];
@@ -32,7 +32,7 @@ test('a tab restores only its verified account selection and keeps account cache
   assert.equal(bindWorkspace({...user,id:'another'},'other-token',payload).active.id,a);
   clearWorkspace();
   rememberTabWorkspace('owner','foreign');
-  assert.throws(()=>bindWorkspace(user,'token',payload));
+  assert.equal(bindWorkspace(user,'token',payload).active.id,a);
 });
 
 test('attach a workspace only to business paths at the configured API origin and base path', () => {
@@ -69,4 +69,19 @@ test('an already-dispatched request keeps its original workspace and ignores a l
   assert.equal(captured.signal.aborted,true);
   finish(new Response(null,{status:401}));
   await assert.rejects(pending,{name:'AbortError'});
+});
+
+
+test('removing scoped caches snapshots keys before storage can reorder them', t => {
+  const prefix='elettra.workspace.cache.owner.'+a+'.';
+  const storage=new Map([[prefix+'fleet','old'],[prefix+'draft','old'],[prefix+'models','old'],['other','keep']]);
+  const original=globalThis.sessionStorage;
+  globalThis.sessionStorage={
+    get length(){return storage.size;},
+    key:i=>[...storage.keys()].sort((a,b)=>storage.size%2?a.localeCompare(b):b.localeCompare(a))[i],
+    removeItem:k=>storage.delete(k),
+  };
+  t.after(()=>{globalThis.sessionStorage=original;});
+  forgetWorkspaceCache('owner',a);
+  assert.deepEqual([...storage],[['other','keep']]);
 });

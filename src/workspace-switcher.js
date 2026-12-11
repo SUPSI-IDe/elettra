@@ -1,4 +1,4 @@
-import { currentWorkspace, rememberTabWorkspace, stopWorkspaceRequests, workspaceSignal } from './workspace-context.js';
+import { currentWorkspace, rememberTabWorkspace, stopWorkspaceRequests, workspaceSignal, WORKSPACE_CHECK_EVENT } from './workspace-context.js';
 import { readAccessToken } from './api/client.js';
 import { saveWorkspacePreference } from './api/workspaces.js';
 import { t } from './i18n/index.js';
@@ -66,6 +66,7 @@ export function initializeWorkspaceSelector() {
       if (readAccessToken() !== context.token) return;
       select.value = context.active.id;
       feedback.hidden = false;
+      document.dispatchEvent(new CustomEvent(WORKSPACE_CHECK_EVENT));
     } finally {
       if (!workspaceSignal().aborted) { select.disabled = false; article.inert = false; }
     }

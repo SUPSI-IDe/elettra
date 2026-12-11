@@ -1,4 +1,6 @@
 const messages = {
+  "workspace.removed_elsewhere": ["{company} is no longer associated with your account. Unsaved changes remain in this tab and will be discarded when you continue.", "{company} non è più associata al tuo account. Le modifiche non salvate restano in questa scheda e saranno scartate quando prosegui.", "{company} n’est plus associée à votre compte. Les modifications non enregistrées restent dans cet onglet et seront abandonnées lorsque vous continuerez.", "{company} ist nicht mehr mit Ihrem Konto verknüpft. Ungespeicherte Änderungen bleiben in diesem Tab und werden beim Fortfahren verworfen."],
+  "workspace.continue": ["Continue with {company}", "Prosegui con {company}", "Continuer avec {company}", "Mit {company} fortfahren"],
   "workspace.companies": ["Transport companies", "Aziende di trasporto", "Entreprises de transport", "Verkehrsunternehmen"],
   "workspace.personal": ["Each company has its own private workspace.", "Per ogni azienda hai uno spazio di lavoro personale.", "Chaque entreprise dispose de son propre espace de travail privé.", "Für jedes Unternehmen haben Sie einen eigenen privaten Arbeitsbereich."],
   "workspace.linked": ["List", "Elenco", "Liste", "Liste"],

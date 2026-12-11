@@ -1,5 +1,5 @@
-import { validateWorkspaceItem, validateWorkspaceList } from '../workspace-context.js';
-import { API_ROOT, authHeaders } from './client.js';
+import { validateWorkspaceItem, validateWorkspaceList, currentWorkspace, publishWorkspaceRemoval } from '../workspace-context.js';
+import { API_ROOT, authHeaders, readAccessToken } from './client.js';
 
 const path = API_ROOT + '/api/v1/workspaces';
 
@@ -58,6 +58,7 @@ export async function listWorkspaceRemovalEligibility(signal) {
 }
 
 export async function removeWorkspace(id, signal) {
+  const context = currentWorkspace();
   const response = await fetch(path + '/' + encodeURIComponent(id), {
     method: 'DELETE', headers: authHeaders(), signal,
   });
@@ -68,6 +69,9 @@ export async function removeWorkspace(id, signal) {
       || !items.some(row => row.id === payload.replacement_workspace_id)
       || !items.some(row => row.agency_id === payload.account_company_id)) {
     throw new Error('Invalid removal result');
+  }
+  if (context && readAccessToken() === context.token && currentWorkspace()?.owner === context.owner) {
+    publishWorkspaceRemoval(context.owner, id);
   }
   return payload;
 }
