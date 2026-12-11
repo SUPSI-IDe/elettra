@@ -547,12 +547,6 @@ body {
 #workspace-selector {
   width: min(28rem, 40vw);
   min-width: 0;
-  padding: .2rem;
-  font: inherit;
-  color: var(--text-main);
-  background: var(--bg-white, white);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-md);
 }
 .workspace-error {
   position: absolute;
@@ -567,19 +561,19 @@ body {
   box-shadow: 0 2px 8px #0002;
 }
 
+#workspace-selector,
+.language-select,
 .user-menu-toggle {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 2rem;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
+  height: 2rem;
   padding: var(--space-2xs) var(--space-2sm);
   background-color: var(--color-surface);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-md);
   color: var(--text-main);
-  font: inherit;
+  font-family: inherit;
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   transition:
     background-color 0.2s ease,
@@ -588,16 +582,28 @@ body {
     box-shadow 0.2s ease;
 }
 
+.user-menu-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 .user-menu-chevron {
   flex-shrink: 0;
   margin-inline-start: auto;
 }
 
+#workspace-selector:hover:not(:disabled),
+.language-select:hover:not(:disabled),
 .user-menu-toggle:hover {
   background-color: var(--bg-hover);
   border-color: var(--dark-gray);
 }
 
+#workspace-selector:focus-visible,
+.language-select:focus-visible,
 .user-menu-toggle:focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--shadow-focus-ring);
@@ -651,6 +657,47 @@ body {
 
 .user-menu-dropdown button:hover {
   background-color: var(--bg-hover);
+}
+
+@supports (appearance: base-select) {
+  #workspace-selector,
+  .language-select,
+  #workspace-selector::picker(select),
+  .language-select::picker(select) {
+    appearance: base-select;
+  }
+
+  #workspace-selector::picker(select),
+  .language-select::picker(select) {
+    background-color: var(--color-surface);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    padding: var(--space-xs) 0;
+    margin-top: var(--space-xs);
+    max-width: calc(100vw - 2 * var(--space-md));
+  }
+
+  #workspace-selector option,
+  .language-select option {
+    padding: var(--control-padding-block) var(--space-md);
+    font-family: inherit;
+    font-size: var(--font-size-md);
+    font-weight: 400;
+    color: var(--text-main);
+    overflow-wrap: anywhere;
+  }
+
+  #workspace-selector option:is(:hover, :focus-visible, :checked),
+  .language-select option:is(:hover, :focus-visible, :checked) {
+    background-color: var(--bg-hover);
+  }
+
+  #workspace-selector::picker-icon,
+  .language-select::picker-icon {
+    font-size: .75rem;
+    color: var(--text-main);
+  }
 }
 
 .user-menu-dropdown hr {

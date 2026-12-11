@@ -12,6 +12,11 @@
   overflow-wrap: anywhere;
 }
 
+.settings-current-email strong {
+  font-weight: 700;
+  color: var(--dark-blue);
+}
+
 .settings-card {
   background: var(--color-surface);
   border: 1px solid var(--border-light);
