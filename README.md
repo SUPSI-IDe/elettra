@@ -56,11 +56,17 @@ server, use `VITE_PERSONAL_WORKSPACES_ENABLED=true`. Deployments using the singl
 backend use the default setting of false.
 
 An ordinary account selects its active company in the upper-right account area.
-Open **My companies** from the user menu to see your linked companies. Search the catalogue by name or GTFS ID, select a result and choose **Add company**. The selected company stays active after an addition.
+Open **Transport companies** from the user menu to see your linked companies. Search the catalogue by name or GTFS ID, select a result and choose **Add company**. The selected company stays active after an addition.
 Each tab remembers its selection. Changing company reloads the current section
 and opens its list when leaving a detail or editor. The saved preference supplies
 the default for a new tab. If the workspace directory is unavailable, the session
 offers a retry before displaying private data.
+
+The agreed [company removal follow-up](docs/technical/workspace-removal.md)
+allows removal of any empty personal workspace, including the first company,
+while keeping at least one associated company. Its database, API and UI work
+follow the documented six-step sequence. The current interface supports
+addition and selection.
 
 ## Supervisor workspace
 
