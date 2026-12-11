@@ -10,9 +10,6 @@
 .account-settings-content { max-width: 60rem; }
 .settings-current-email {
   overflow-wrap: anywhere;
-  font-size: var(--font-size-md);
-  font-weight: 400;
-  color: var(--text-secondary);
 }
 
 .settings-card {
