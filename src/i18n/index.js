@@ -93,6 +93,7 @@ export const initializeI18n = () => {
     selector.addEventListener("change", (e) => {
       setLanguage(e.target.value);
     });
+    selector.disabled = false;
   }
 
   // Initial translation

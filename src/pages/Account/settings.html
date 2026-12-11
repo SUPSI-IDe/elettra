@@ -70,6 +70,25 @@
       </form>
     </section>
 
+    <section class="settings-card settings-workspaces" aria-labelledby="settings-companies-title" hidden>
+      <header class="settings-card-header">
+        <h2 id="settings-companies-title" data-i18n="workspace.companies">My companies</h2>
+        <p class="card-subtitle" data-i18n="workspace.personal">Each company has its own private workspace.</p>
+      </header>
+      <ul data-role="owned-companies"></ul>
+      <form data-form="add-workspace">
+        <div class="form-group">
+          <label for="settings-add-company" data-i18n="workspace.company_to_add">Company to add</label>
+          <select id="settings-add-company" required disabled></select>
+        </div>
+        <div class="form-actions">
+          <button type="submit" data-i18n="workspace.add" disabled>Add company</button>
+          <button type="button" data-action="retry-companies" data-i18n="session.retry" hidden>Retry</button>
+        </div>
+      </form>
+      <p data-role="company-feedback" class="form-feedback" role="status" aria-live="polite" hidden></p>
+    </section>
+
     <section class="settings-card" aria-labelledby="settings-password-title">
       <div class="settings-card-header">
         <h2 id="settings-password-title" class="card-title" data-i18n="settings.password_title">Password</h2>

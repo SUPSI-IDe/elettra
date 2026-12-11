@@ -174,6 +174,12 @@ test("runtime writer preserves existing deployments until CAPTCHA is connected",
   assert.deepEqual(writeRuntime().config, { CARTO_API_KEY: "carto-test" });
 });
 
+test("runtime writer explicitly enables personal workspaces without changing previous deployments", () => {
+  assert.equal(writeRuntime({ PERSONAL_WORKSPACES_ENABLED: "true" }).config.PERSONAL_WORKSPACES_ENABLED, true);
+  assert.deepEqual(writeRuntime({ PERSONAL_WORKSPACES_ENABLED: "false" }).config, { CARTO_API_KEY: "carto-test" });
+  assert.notEqual(writeRuntime({ PERSONAL_WORKSPACES_ENABLED: "invalid" }).status, 0);
+});
+
 for (const mode of ["staging", "production", "local"]) {
   test(`runtime writer publishes only the public ${mode} configuration`, () => {
     const key = mode === "local" ? TURNSTILE_TEST_SITE_KEY : "0x-live-key";

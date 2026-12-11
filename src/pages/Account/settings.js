@@ -1,4 +1,5 @@
 import "./settings.css";
+import { initializeCompanySettings } from "./workspace-settings.js";
 import { currentWorkspace } from "../../workspace-context.js";
 import {
   changePassword,
@@ -113,6 +114,12 @@ export const initializeSettings = async (root = document) => {
     currentUser = normalizeSessionUser(await fetchCurrentUser({ signal: controller.signal }));
     if (!active()) return () => controller.abort();
     await fillForms(section, currentUser);
+    if (active() && currentWorkspace()?.owner === currentUser.id && currentUser.role !== 'supervisor') {
+      const label = section.querySelector('label[for="settings-agency"]');
+      label.dataset.i18n = "workspace.primary";
+      label.textContent = t("workspace.primary");
+      initializeCompanySettings(section, currentUser, token, controller.signal);
+    }
     if (!active()) return () => controller.abort();
     setSettingsDisabled(profileForm, false);
     setSettingsDisabled(passwordForm, false);
@@ -165,6 +172,7 @@ export const initializeSettings = async (root = document) => {
       currentUser = await refreshSessionUserInfo();
       if (!active() || !currentUser) return;
       await fillForms(section, currentUser);
+
       updateFeedback(profileFeedback, t("settings.profile_success"), "success");
     } catch (error) {
       if (!active()) return;

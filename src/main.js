@@ -21,12 +21,12 @@ try {
 
 installAuthRedirectHandler(handleUnauthorizedSession);
 installChunkRecovery();
+initializeI18n();
 loadDeploymentVersions();
 const recoveryEntry = isRecoveryRoute();
 if (recoveryEntry) {
   // Email recovery does not wait for an unrelated or stalled account lookup.
   initializeNavigation(root);
-  initializeI18n();
   initializeUsageNotice(root, { showOnInitialize: false });
 }
 const sessionIsAuthenticated = await initializeSession(loginButton);
@@ -34,6 +34,5 @@ if (recoveryEntry) {
   document.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
 } else {
   initializeNavigation(root);
-  initializeI18n();
   initializeUsageNotice(root, { showOnInitialize: sessionIsAuthenticated });
 }

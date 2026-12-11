@@ -50,6 +50,7 @@ server, use `VITE_PERSONAL_WORKSPACES_ENABLED=true`. Deployments using the singl
 backend use the default setting of false.
 
 An ordinary account selects its active company in the upper-right account area.
+In Settings, **My companies** lists the owned companies and lets the account add another from the agency catalogue. The selected company stays active after an addition.
 Each tab remembers its selection. Changing company reloads the current section
 and opens its list when leaving a detail or editor. The saved preference supplies
 the default for a new tab. If the workspace directory is unavailable, the session

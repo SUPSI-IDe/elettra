@@ -16,19 +16,22 @@ export function requireWorkspace() {
   required = true;
 }
 
+export function validateWorkspaceItem(row) {
+  if (!UUID.test(row?.id) || !UUID.test(row.agency_id) ||
+      typeof row.agency_name !== 'string' || !row.agency_name.trim()) throw new Error('Invalid workspace');
+  return Object.freeze({ id: row.id, agency_id: row.agency_id, agency_name: row.agency_name });
+}
+
 export function validateWorkspaceList(payload) {
   const rows = payload?.workspaces;
   if (!Array.isArray(rows) || !rows.length) throw new Error('Workspace list unavailable');
   const ids = new Set(), agencies = new Set();
-  const items = rows.map(row => {
-    if (!UUID.test(row?.id) || !UUID.test(row.agency_id) || typeof row.agency_name !== 'string' ||
-        !row.agency_name.trim() || ids.has(row.id) || agencies.has(row.agency_id)) {
-      throw new Error('Invalid workspace');
-    }
-    ids.add(row.id);
-    agencies.add(row.agency_id);
-    return Object.freeze({ id: row.id, agency_id: row.agency_id, agency_name: row.agency_name });
-  });
+  const items = rows.map(validateWorkspaceItem);
+  for (const item of items) {
+    if (ids.has(item.id) || agencies.has(item.agency_id)) throw new Error('Duplicate workspace');
+    ids.add(item.id);
+    agencies.add(item.agency_id);
+  }
   if (!ids.has(payload.default_workspace_id)) throw new Error('Invalid workspace preference');
   return { items: Object.freeze(items), defaultId: payload.default_workspace_id };
 }

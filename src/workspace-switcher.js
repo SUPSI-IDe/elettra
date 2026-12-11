@@ -11,7 +11,7 @@ const parents = {
 };
 
 export const workspaceLanding = slug => parents[slug] ||
-  (['buses','custom-stops','shifts','simulation-runs','yearly-analysis-runs','settings','about'].includes(slug) ? slug : 'home');
+  (['buses','custom-stops','shifts','simulation-runs','yearly-analysis-runs','analysis-comparison','settings','about'].includes(slug) ? slug : 'home');
 
 export function renderWorkspaceSelector(user) {
   const select = document.querySelector('#workspace-selector');
@@ -29,12 +29,18 @@ export function initializeWorkspaceSelector() {
   const feedback = document.querySelector('[data-role="workspace-error"]');
   if (!select || !article) return;
   let editedPage = null;
-  const markEdited = () => { editedPage = article.firstElementChild; };
+  const markEdited = event => {
+    if (event.target.closest('.settings-workspaces')) return;
+    const slug = location.hash.slice(1).split('?')[0];
+    if (Object.hasOwn(parents, slug) || event.target.closest('dialog form, .settings-page form')) {
+      editedPage = article.firstElementChild;
+    }
+  };
   article.addEventListener('input', markEdited);
   article.addEventListener('change', markEdited);
-  // Shift composers and planners can edit a draft using buttons alone.
+  // Editors also allow changes by picking a point on a map or adding a shift activity.
   article.addEventListener('click', event => {
-    if (event.target.closest('form button, [data-tco-form] button')) markEdited();
+    if (event.target.closest('button, .leaflet-container')) markEdited(event);
   });
   select.addEventListener('change', async () => {
     const context = currentWorkspace();

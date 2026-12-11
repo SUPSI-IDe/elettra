@@ -1,11 +1,16 @@
 import { expect, test } from '@playwright/test';
 
+// Each scenario exercises real document reloads through the Vite module graph.
+test.describe.configure({ timeout: 90000 });
+
 const first = { id:'10000000-0000-4000-a000-000000000001', agency_id:'20000000-0000-4000-a000-000000000001',agency_name:'Alpha Transit' };
 const second = { id:'10000000-0000-4000-a000-000000000002',agency_id:'20000000-0000-4000-a000-000000000002',agency_name:'Beta Transit' };
+const third = { id:'10000000-0000-4000-a000-000000000003',agency_id:'20000000-0000-4000-a000-000000000003',agency_name:'Gamma Transit' };
 const user = {id:'account-one',email:'user@example.test',full_name:'Test Analyst',company_id:first.agency_id,role:'analyst'};
 
 async function setup(context) {
-  const state = { items:[first,second], preferred:first.id, status:200, preferenceStatus:204, requests:[], unexpected:[] };
+  const state = { user:{...user}, items:[first,second], preferred:first.id, status:200, preferenceStatus:204,
+    catalogStatus:200, addStatus:200, additions:[], requests:[], unexpected:[] };
   await context.addInitScript(() => {
     if (location.protocol === 'http:' && !localStorage.getItem('seeded')) {
       localStorage.setItem('access_token','workspace-token');
@@ -14,7 +19,7 @@ async function setup(context) {
     }
   });
   await context.route('**/runtime-config.json', route => route.fulfill({json:{PERSONAL_WORKSPACES_ENABLED:true}}));
-  await context.route('**/auth/me', route => route.fulfill({json:user}));
+  await context.route('**/auth/me', route => route.fulfill({json:state.user}));
   await context.route('**/api/v1/**', route => {
     const request=route.request(), path=new URL(request.url()).pathname;
     const header=request.headers()['x-workspace-id'];
@@ -22,6 +27,13 @@ async function setup(context) {
     if(path==='/api/v1/version') return route.fulfill({json:{version:'test'}});
     if(path==='/api/v1/workspaces' && request.method()==='GET') return route.fulfill({status:state.status,
       json:{workspaces:state.items,default_workspace_id:state.preferred}});
+    if(path==='/api/v1/agency/agency-options') return route.fulfill({ status:state.catalogStatus,
+      json:{schema_version:1,items:[first,second,third].map((x,i)=>({id:x.agency_id,agency_name:x.agency_name,gtfs_agency_id:'GTFS'+i}))}});
+    if(path==='/api/v1/workspaces' && request.method()==='POST') {
+      state.additions.push({ body:request.postDataJSON(), auth:request.headers().authorization, header });
+      if(state.addStatus===200 && !state.items.includes(third)) state.items.push(third);
+      return route.fulfill({status:state.addStatus,json:third});
+    }
     if(path.startsWith('/api/v1/workspaces/preference/')) {
       if (state.preferenceStatus===204) state.preferred=path.split('/').pop();
       return route.fulfill({status:state.preferenceStatus});
@@ -82,10 +94,24 @@ test('cancel keeps a profile draft and a failed switch leaves the original compa
   await expect(page.locator('#settings-name')).toHaveValue('Unsaved name');
   state.preferenceStatus=204;
   page.once('dialog',dialog=>dialog.accept());
-  await selector.selectOption(second.id);
+  await Promise.all([page.waitForEvent('load'), selector.selectOption(second.id)]);
   await expect(page.locator('#settings-name')).toHaveValue(user.full_name);
   await expect(selector).toHaveValue(second.id);
   expect(state.unexpected).toEqual([]);
+});
+
+test('the language selected while companies load also applies to the first private view', async ({ page, context }) => {
+  const state = await setup(context);
+  let onDirectoryRequest;
+  const pendingDirectory = new Promise(resolve => { onDirectoryRequest = resolve; });
+  await page.route('**/api/v1/workspaces', route => { onDirectoryRequest(route); });
+  await page.goto('./#home', { waitUntil: 'commit' });
+  const route = await pendingDirectory;
+  await page.locator('.language-select').selectOption('it');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+  await route.fulfill({ json: { workspaces: state.items, default_workspace_id: state.preferred } });
+  await expect(page.locator('#workspace-selector')).toHaveValue(first.id);
+  await expect(page.locator('.home-page [data-i18n]').first()).toHaveText('Il tuo spazio di lavoro');
 });
 
 test('unavailable workspace directory blocks business views while preserving the login',async({page,context})=>{
@@ -95,5 +121,54 @@ test('unavailable workspace directory blocks business views while preserving the
   await expect(page).toHaveURL(/#session-unavailable$/);
   expect(await page.evaluate(()=>localStorage.getItem('access_token'))).toBe('workspace-token');
   expect(state.requests.some(row=>row.path.includes('/user/'))).toBeFalsy();
+  expect(state.unexpected).toEqual([]);
+});
+
+
+test('Settings adds a personal company, handles a retry and preserves the active workspace',async({page,context})=>{
+  const state=await setup(context);
+  state.user.role='viewer';
+  state.catalogStatus=503;
+  await page.goto('./#settings');
+  const card=page.getByRole('region',{name:'My companies'});
+  await expect(card.getByRole('listitem')).toHaveCount(2);
+  await expect(card.getByRole('status')).toContainText('Could not load');
+  state.catalogStatus=200;
+  await card.getByRole('button',{name:'Retry'}).click();
+  const select=card.getByRole('combobox',{name:'Company to add'});
+  await expect(select).toBeEnabled();
+  await expect(select.locator('option')).toHaveCount(2);
+  await select.selectOption(third.agency_id);
+  state.addStatus=503;
+  const add=card.getByRole('button',{name:'Add company'});
+  await add.click();
+  await expect(card.getByRole('status')).toContainText('Could not confirm');
+  await expect(select).toHaveValue(third.agency_id);
+  // A concurrent tab may have already added the company before the retry.
+  state.items.push(third);
+  state.addStatus=200;
+  await add.click();
+  await expect(card.getByRole('status')).toHaveText('Gamma Transit has been added.');
+  await expect(card.getByRole('listitem')).toHaveCount(3);
+  await expect(select).toBeDisabled();
+  await expect(page.locator('#workspace-selector option')).toHaveCount(3);
+  await expect(page.locator('#workspace-selector')).toHaveValue(first.id);
+  expect(state.preferred).toBe(first.id);
+  expect(state.additions).toHaveLength(2);
+  for (const req of state.additions) expect(req).toEqual({body:{agency_id:third.agency_id},auth:'Bearer workspace-token',header:undefined});
+  await page.reload();
+  await expect(card.getByRole('listitem')).toHaveCount(3);
+  await expect(select).toBeDisabled();
+  expect(state.unexpected).toEqual([]);
+});
+
+test('global supervisors keep account Settings without a personal selector or company directory',async({page,context})=>{
+  const state=await setup(context);
+  state.user={...user,role:'supervisor',company_id:null};
+  await page.goto('./#settings');
+  await expect(page.locator('#settings-name')).toBeEnabled();
+  await expect(page.locator('.settings-workspaces')).toBeHidden();
+  await expect(page.locator('#workspace-selector')).toBeHidden();
+  expect(state.requests.some(r=>r.path.includes('/workspaces') || r.path.includes('agency-options'))).toBeFalsy();
   expect(state.unexpected).toEqual([]);
 });
