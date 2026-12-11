@@ -31,7 +31,7 @@ review your name and company, then choose and confirm your password. Sign in
 with that address and password. The sign-in page offers a resend within the
 original deadline. If it has expired, start a new registration.
 
-**Working with several companies.** In Settings, the Profile table lists your linked companies. Open My companies from the user menu. Search by name or GTFS ID, select a result and choose Add company.
+**Working with several companies.** Open My companies from the user menu to see your linked companies. Search by name or GTFS ID, select a result and choose Add company.
 The selector at the top right switches the current tab to its workspace. Save
 draft changes before switching. A different user choosing the same agency has
 a separate fleet and analyses. Existing users keep their credentials and their

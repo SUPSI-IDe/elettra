@@ -1,11 +1,8 @@
 import "./settings.css";
 import { verificationRequest } from "../../api/email-verification.js";
 import { getCurrentLang } from "../../i18n/index.js";
-import { renderLinkedCompanies } from "./workspace-settings.js";
-import { currentWorkspace } from "../../workspace-context.js";
 import {
   changePassword,
-  fetchAgencyById,
   fetchCurrentUser,
   updateCurrentUser,
 } from "../../api/user";
@@ -16,70 +13,17 @@ import {
 } from "../../api/session";
 import { readAccessToken } from "../../api/client.js";
 import { normalizeSessionUser } from "../../utils/session-identity.js";
-import { getCurrentUserId, getCurrentAgencyId } from "../../store.js";
 import { t } from "../../i18n";
 import { toggleFormDisabled, updateFeedback } from "../../ui-helpers";
 import { meetsPasswordMinimumLength } from "../../utils/password-policy";
 
 const isUnauthorizedError = (error) => error?.status === 401;
 
-const resolveDisplayName = (user) =>
-  user?.full_name ||
-  user?.name ||
-  user?.username ||
-  "";
-
-const resolveAgencyName = async (user) => {
-  if (user.agency_scope === "global") return "";
-  const companyId = user.company_id;
-  const cachedAgencyName =
-    localStorage.getItem("user_company") ||
-    localStorage.getItem("user_agency_name") ||
-    "";
-
-  if (cachedAgencyName && getCurrentUserId() === user.id && getCurrentAgencyId() === companyId && localStorage.getItem("user_agency_id") === companyId) {
-    return cachedAgencyName;
-  }
-
-  if (!companyId) {
-    return "";
-  }
-
-  try {
-    const agency = await fetchAgencyById(companyId);
-    return agency?.agency_name || agency?.name || "";
-  } catch {
-    return "";
-  }
-};
-
-const fillForms = async (section, user) => {
-  const profileForm = section.querySelector('[data-form="profile-settings"]');
-
-  if (profileForm) {
-    const nameInput = profileForm.querySelector("#settings-name");
-    const emailInput = profileForm.querySelector("#settings-email");
-
-    if (nameInput) {
-      nameInput.value = resolveDisplayName(user);
-    }
-
-    if (emailInput) {
-      emailInput.value = user?.email || "";
-    }
-  }
-
-  if (user.agency_scope !== "global") {
-    const context = currentWorkspace();
-    if (context?.owner === user.id) {
-      renderLinkedCompanies(section, context.items, context.active.id);
-    } else {
-      const agencyName = await resolveAgencyName(user);
-      if (agencyName) renderLinkedCompanies(section, [{ agency_name: agencyName }]);
-    }
-  }
-  const scope = section.querySelector('[data-role="settings-scope"]');
-  if (scope) scope.hidden = user.agency_scope !== "global";
+const showAccount = (section, user) => {
+  section.querySelector("#settings-name").value = user.full_name;
+  section.querySelector('[data-role="current-email"]').textContent = user.email;
+  section.querySelector(".settings-current-email").hidden = !user.email;
+  section.querySelector('[data-role="settings-scope"]').hidden = user.agency_scope !== "global";
 };
 
 export const initializeSettings = async (root = document) => {
@@ -112,8 +56,7 @@ export const initializeSettings = async (root = document) => {
   try {
     currentUser = normalizeSessionUser(await fetchCurrentUser({ signal: controller.signal }));
     if (!active()) return () => controller.abort();
-    await fillForms(section, currentUser);
-    if (!active()) return () => controller.abort();
+    showAccount(section, currentUser);
     toggleFormDisabled(profileForm, false);
     toggleFormDisabled(passwordForm, false);
   } catch (error) {
@@ -148,6 +91,7 @@ export const initializeSettings = async (root = document) => {
         error.status === 429 ? "verification.limited" : "verification.unavailable");
     } finally { emailChange.inert = false; emailChange.elements.current_password.value = ""; }
   }, {signal: controller.signal});
+  emailChange.inert = false;
 
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
@@ -155,15 +99,9 @@ export const initializeSettings = async (root = document) => {
 
     const formData = new FormData(profileForm);
     const fullName = formData.get("full_name")?.toString().trim() || "";
-    const email = formData.get("email")?.toString().trim() || "";
 
     if (!fullName) {
       updateFeedback(profileFeedback, t("settings.name_required"), "error");
-      return;
-    }
-
-    if (!email) {
-      updateFeedback(profileFeedback, t("settings.email_required"), "error");
       return;
     }
 
@@ -175,13 +113,13 @@ export const initializeSettings = async (root = document) => {
         full_name: fullName,
       }, { signal: controller.signal });
       if (!active()) return;
-      if ((updated?.email ?? email).trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) {
+      if (updated?.email && updated.email.trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) {
         requireNewLogin("session.email_changed");
         return;
       }
       currentUser = await refreshSessionUserInfo();
       if (!active() || !currentUser) return;
-      await fillForms(section, currentUser);
+      showAccount(section, currentUser);
 
       updateFeedback(profileFeedback, t("settings.profile_success"), "success");
     } catch (error) {

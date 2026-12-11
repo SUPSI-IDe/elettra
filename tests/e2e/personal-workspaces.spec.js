@@ -128,17 +128,19 @@ test('unavailable workspace directory blocks business views while preserving the
 });
 
 
-test('Profile shows the first linked company and the email action, alongside Password on desktop', async ({page,context,isMobile}) => {
+test('Account settings show name, verified email change and password in order', async ({page,context}) => {
   const state = await setup(context);
   const company = { ...first, agency_name: 'Lugano-Ponte Tresa Ersatzverkehr' };
   state.items = [company];
   await page.goto('./#settings');
   const profile = page.getByRole('region',{name:'Profile',exact:true});
   const password = page.getByRole('region',{name:'Password',exact:true});
-  const table = profile.getByRole('table',{name:'Linked companies'});
-  await expect(table.locator('tbody tr')).toHaveCount(1);
-  await expect(table.getByRole('heading',{name:'Linked companies',level:3})).toBeVisible();
-  await expect(table.getByRole('cell')).toContainText(company.agency_name);
+  const email = page.getByRole('region',{name:'Change email address',exact:true});
+  await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
+  await expect(profile.getByRole('textbox')).toHaveCount(1);
+  await expect(profile.getByLabel('Name',{exact:true})).toHaveValue(state.user.full_name);
+  await expect(email.getByText(state.user.email,{exact:true})).toBeVisible();
+  await expect(page.locator('input[type=email]')).toHaveCount(1);
   const selector = page.getByRole('combobox',{name:'Active company'});
   const nameFits = await selector.evaluate(select => {
     const context = document.createElement('canvas').getContext('2d');
@@ -146,20 +148,51 @@ test('Profile shows the first linked company and the email action, alongside Pas
     return context.measureText(select.selectedOptions[0].text).width + 24 <= select.clientWidth;
   });
   expect(nameFits).toBe(true);
-  await expect(table.locator('input,button,select')).toHaveCount(0);
-  const verify = profile.getByRole('button',{name:'Send verification link'});
+  const verify = email.getByRole('button',{name:'Send verification link'});
   await expect(verify).toBeVisible();
   const color = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
   const background = await color(verify);
-  expect(background).toBe(await color(profile.getByRole('button',{name:'Save profile'})));
+  expect(background).toBe(await color(profile.getByRole('button',{name:'Save name'})));
   expect(background).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
-  const left = await profile.boundingBox(), right = await password.boundingBox();
-  if (isMobile) expect(right.y).toBeGreaterThanOrEqual(left.y+left.height-1);
-  else {
-    expect(Math.abs(right.y-left.y)).toBeLessThan(2);
-    expect(right.x).toBeGreaterThanOrEqual(left.x+left.width-1);
-  }
+  const [profileBox,emailBox,passwordBox] = await Promise.all([profile.boundingBox(),email.boundingBox(),password.boundingBox()]);
+  expect(emailBox.y).toBeGreaterThanOrEqual(profileBox.y+profileBox.height);
+  expect(passwordBox.y).toBeGreaterThanOrEqual(emailBox.y+emailBox.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(state.unexpected).toEqual([]);
+});
+
+test('Saving a name and requesting an email change use independent forms', async ({page,context}) => {
+  const state = await setup(context);
+  const names = [], changes = [];
+  await page.route('**/auth/me', route => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON();
+      names.push(body);
+      state.user.full_name = body.full_name;
+    }
+    return route.fulfill({json: state.user});
+  });
+  await page.route('**/auth/email-change/request', route => {
+    changes.push(route.request().postDataJSON());
+    return route.fulfill({status:202,json:{status:'accepted'}});
+  });
+  await page.goto('./#settings');
+  const profile = page.getByRole('region', {name:'Profile',exact:true});
+  const email = page.getByRole('region', {name:'Change email address',exact:true});
+  await profile.getByLabel('Name', {exact:true}).fill('Updated name');
+  await profile.getByRole('button', {name:'Save name'}).click();
+  await expect(page.locator('.user-name')).toHaveText('Updated name');
+  expect(names).toEqual([{full_name:'Updated name'}]);
+  expect(changes).toEqual([]);
+  await expect(email.locator('[data-role=current-email]')).toHaveText(user.email);
+  await email.getByLabel('New email address').fill('new@example.test');
+  await email.getByLabel('Current password').fill('test-password');
+  await email.getByRole('button', {name:'Send verification link'}).click();
+  await expect(email.getByRole('status')).toHaveText(/.+/);
+  expect(changes).toEqual([{email:'new@example.test',current_password:'test-password',language:'en'}]);
+  await expect(email.getByLabel('New email address')).toHaveValue('');
+  await expect(email.locator('[data-role=current-email]')).toHaveText(user.email);
+  expect(names).toHaveLength(1);
   expect(state.unexpected).toEqual([]);
 });
 
@@ -227,7 +260,7 @@ test('The user menu opens My companies, adds a personal company, handles a retry
   await expect(rows).toHaveCount(3);
   await page.goBack();
   await expect(page).toHaveURL(/#settings$/);
-  await expect(page.getByRole('table',{name:'Linked companies'}).locator('tbody tr')).toHaveCount(3);
+  await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
   await page.locator('.user-menu-toggle').click();
   await entry.click();
   await expect(page).toHaveURL(/#companies$/);

@@ -8,11 +8,10 @@
     </div>
   </header>
 
-  <main class="settings-content">
+  <main class="settings-content account-settings-content">
     <section class="settings-card" aria-labelledby="settings-profile-title">
       <div class="settings-card-header">
         <h2 id="settings-profile-title" class="card-title" data-i18n="settings.profile_title">Profile</h2>
-        <p class="card-subtitle" data-i18n="settings.profile_intro">Update your name and email address.</p>
       </div>
 
       <form data-form="profile-settings" novalidate>
@@ -28,44 +27,26 @@
           <strong data-i18n="session.scope.global">Global supervision</strong>
           <span data-i18n="session.scope.global_description">This supervisor account has no agency affiliation.</span>
         </p>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label for="settings-name" data-i18n="settings.name">Name</label>
-            <input
-              type="text"
-              id="settings-name"
-              name="full_name"
-              required
-              autocomplete="name"
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="settings-email" data-i18n="settings.email">Email</label>
-            <input
-              type="email"
-              id="settings-email" readonly
-              name="email"
-              required
-              autocomplete="email"
-            />
-          </div>
-
+        <div class="form-group">
+          <label for="settings-name" data-i18n="settings.name">Name</label>
+          <input type="text" id="settings-name" name="full_name" required autocomplete="name" />
         </div>
-
-        <table class="settings-companies-table" hidden>
-          <caption class="settings-card-header">
-            <h3 data-i18n="workspace.linked">Linked companies</h3>
-          </caption>
-          <tbody data-role="owned-companies"></tbody>
-        </table>
 
         <div class="form-actions">
-          <button type="submit" data-i18n="settings.profile_submit">Save profile</button>
+          <button type="submit" data-i18n="settings.profile_submit">Save name</button>
         </div>
       </form>
-      <form class="settings-form" data-form="email-change">
-        <h3 data-i18n="verification.change_request">Change email address</h3>
+    </section>
+
+    <section class="settings-card" aria-labelledby="settings-email-title">
+      <div class="settings-card-header">
+        <h2 id="settings-email-title" class="card-title" data-i18n="verification.change_request">Change email address</h2>
+        <p class="settings-current-email" hidden>
+          <span data-i18n="verification.current_email">Current email address</span>
+          <strong data-role="current-email"></strong>
+        </p>
+      </div>
+      <form data-form="email-change" method="post" inert>
         <div class="settings-grid">
           <div class="form-group">
             <label for="settings-new-email" data-i18n="verification.new_email">New email address</label>

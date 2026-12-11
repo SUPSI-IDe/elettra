@@ -7,6 +7,7 @@ const labels = {
   validation: ["Check the company, name and password.","Controlla azienda, nome e password.","Vérifiez l’entreprise, le nom et le mot de passe.","Prüfen Sie Unternehmen, Namen und Passwort."],
   limited: ["Too many attempts. Try again later.","Troppi tentativi. Riprova più tardi.","Trop de tentatives. Réessayez plus tard.","Zu viele Versuche. Versuchen Sie es später erneut."],
   change_request: ["Change email address","Cambia indirizzo email","Changer d’adresse e-mail","E-Mail-Adresse ändern"],
+  current_email: ["Current email address","Indirizzo email attuale","Adresse e-mail actuelle","Aktuelle E-Mail-Adresse"],
   new_email: ["New email address","Nuovo indirizzo email","Nouvelle adresse e-mail","Neue E-Mail-Adresse"],
   pending_change: ["Check your new mailbox to confirm the change. Your current address remains active until confirmation.","Controlla la nuova casella per confermare. L’indirizzo attuale resta attivo fino alla conferma.","Consultez la nouvelle boîte pour confirmer. Votre adresse actuelle reste active jusque-là.","Prüfen Sie das neue Postfach. Ihre bisherige Adresse bleibt bis zur Bestätigung aktiv."],
   reauthenticate: ["Check your current password.","Controlla la password attuale.","Vérifiez le mot de passe actuel.","Prüfen Sie Ihr aktuelles Passwort."],
