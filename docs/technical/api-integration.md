@@ -81,8 +81,8 @@ passwords or CAPTCHA tokens.
 
 ### Registration and conditional login
 
-`registerUser({ full_name, email, password, company_id, captcha_token }, { signal })`
-requires a nonempty token from the widget with action `register`.
+`registerUser({ full_name, email, language, company_id, captcha_token }, { signal })`
+expects a fresh token for action `register` and HTTP 202 with `status: accepted`. The recipient sets the password on the separate confirmation page.
 `authenticate(email, password, { captcha_token, signal })` omits the token on an
 ordinary login and adds a fresh `login` token when requested by the backend.
 The backend decides when verification is required; the frontend never counts

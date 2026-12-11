@@ -29,7 +29,11 @@ role checks, sessions, CRUD and supervision APIs are never intercepted. External
 CAPTCHA/widget and breached-password responses are deterministic; scientific
 solver jobs and production provider configuration are outside this suite.
 
-Ten scenarios run on desktop Chromium and Pixel 5: registration/CAPTCHA;
+The sibling backend's `scripts/test_verification_stack.sh` runs enabled registration
+through a compiled browser, the verification worker and a local Mailpit inbox.
+It verifies the new account's first company, then adds and selects another workspace.
+
+Ten scenarios run on desktop Chromium and Pixel 5: closed registration with email verification disabled, conditional login CAPTCHA,
 challenged UI login; supervisor UI and agency filters; saved work and redaction;
 role/owner refusal and supervisor write/calculation refusal; committed CRUD
 audit attribution; audit-failure 503/recovery; unavailable saved work without

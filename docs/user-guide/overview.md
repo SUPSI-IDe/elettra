@@ -24,11 +24,22 @@ For your first visit, see [Account and access](#account-and-access).
 
 ### Account and access
 
-To create an account, select your operator from the suggestions during registration.
-Enter your name, email, password and password confirmation. The CARTO preview
-uses the latest available GTFS edition to help confirm the operator; its
-simplified routes are indicative. After creating the account, sign in to open
-Home and reach your fleet and analyses.
+Enter your name and email and select your first transport company. The CARTO
+preview uses the latest GTFS edition to help you identify the company. Complete
+the security check and send the request. Open the email link within 24 hours,
+review your name and company, then choose and confirm your password. Sign in
+with that address and password. The sign-in page offers a resend within the
+original deadline. If it has expired, start a new registration.
+
+**Working with several companies.** Use Settings → My companies to add an agency.
+The selector at the top right switches the current tab to its workspace. Save
+draft changes before switching. A different user choosing the same agency has
+a separate fleet and analyses. Existing users keep their credentials and their
+original company workspace.
+
+**Changing your email.** In Settings, enter the new address and your current
+password. Confirm the link sent to the new address and sign in again. All your
+workspaces remain attached to the account.
 
 #### Registration security check
 
@@ -127,4 +138,4 @@ Protected API operations require an authorized account.
 
 > Reference versions: Frontend v1.5.0 · Backend v1.10.0
 >
-> Last updated: 2026-12-04
+> Last updated: 2026-12-11

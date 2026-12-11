@@ -13,11 +13,11 @@ The online guide includes the same security guidance in all four app languages.
 The submit button starts disabled and becomes available only after verification.
 Local field validation does not spend the token. During an API request, fields
 and retry controls are locked and duplicate submissions are ignored. The API
-client sends only the existing account fields plus `captcha_token`, preserving
+client sends the name, email, company ID, language and `captcha_token`, preserving
 structured backend error codes/status without retaining raw validation inputs.
 
 CAPTCHA errors are translated in the four app languages. Backend validation,
-duplicate-account errors, and network errors retain a readable message. Every
+quota and network errors retain a readable message. Every
 failed request discards the previous challenge and creates a new one, because
 the backend may already have redeemed the token. Account fields are preserved.
 No registration request is retried automatically.
@@ -26,9 +26,10 @@ Language changes translate registration in place instead of reloading its
 partial, preserving entered fields, pending requests, and visible feedback.
 The CAPTCHA itself is recreated in the selected language with a fresh token.
 
-Success clears the widget, keeps submission disabled, and redirects to login.
-Leaving the page aborts a pending browser request, removes the widget and cancels
-the redirect timer. Late responses cannot update another page or navigate it.
+An accepted request clears the widget and displays the conditional email receipt.
+The recipient opens the link to choose a password and complete the account.
+Resending from login uses a fresh widget with action `email_verification_request`.
+Leaving the page aborts a pending browser request and removes the widget. Late responses cannot update another page or navigate it.
 Tokens are never persisted in local/session storage or included in error objects.
 
 ## Conditional login flow
@@ -188,7 +189,7 @@ The backend repository includes `scripts/test_turnstile_local_stack.py`. Run it
 from that repository with its virtualenv and at most eight allowed CPUs. It
 verifies the real nginx/frontend/backend/PostgreSQL chain on local ports
 55558/9005/9004 and calls Cloudflare with the official test keys, without provider
-mocks. It creates one temporary analyst account, checks registration, password
+mocks. Start the local verification worker with non-relaying Mailpit. The script reads the link from its loopback inbox (default port 18025, override with `VERIFICATION_TEST_INBOX_PORT`). It confirms one temporary analyst account, checks password
 login, the three-error CAPTCHA gate and reset, then removes the account. Before
 writing it refuses real modes/keys, unexpected service identities, remote
 upstreams/databases, or a leaked frontend secret. It also checks the official
@@ -206,11 +207,12 @@ edits visible in Vite require an updated frontend image before appearing on
 Vite's development defaults do not configure nginx. The root workspace's local
 `compose.captcha.local` override supplies explicit test settings to both services.
 
-The optional real-data staging save test creates a temporary account through the
-public registration API. It now requires `ELETTRA_STAGING_CAPTCHA_TOKEN`, supplied
-as a fresh token for action `register` on the staging host. Only an explicitly
-local-mode backend can use `XXXX.DUMMY.TOKEN.XXXX`. Missing configuration fails
-before any staging writes; there is no CAPTCHA bypass or silent test skip.
+For the optional staging save test, initiate a fresh registration in the staging
+UI for a dedicated QA mailbox. Pass its unconsumed proof via the private test
+variable `ELETTRA_STAGING_VERIFICATION_PROOF` and its address via
+`ELETTRA_STAGING_QA_EMAIL`. The test confirms its own new account, exercises
+the initial workspace and removes the temporary account and resources. Tracing
+is disabled for this test to keep the proof out of artifacts.
 
 See [environment variables](../deployment/environment-variables.md),
 [Cloudflare rendering](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/),

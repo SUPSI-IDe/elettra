@@ -119,7 +119,10 @@ machine-to-machine credential.
 
 Use the matching staging mode/sitekey for staging. These two Turnstile values
 are public; the matching `TURNSTILE_SECRET_KEY` belongs only to the backend.
-One widget per environment serves registration and conditional login. The
+One widget per environment serves registration, resending, configured password
+recovery and conditional login. For multi-company use, set the container variable
+`PERSONAL_WORKSPACES_ENABLED=true` or `VITE_PERSONAL_WORKSPACES_ENABLED=true` in
+Vite development. Registration availability is read from the backend. The
 dashboard widget mode **Managed** is independent of the application environment
 mode. Containers without the public pair can serve other pages, but cannot
 complete registration or a login requiring verification. See

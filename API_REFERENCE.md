@@ -5,14 +5,38 @@ Public service base URL: `https://elettra.supsi.ch`
 [Swagger UI](https://elettra.supsi.ch/docs) · [OpenAPI schema](https://elettra.supsi.ch/openapi.json)
 
 ## Authentication (`/auth`)
-*   `POST /auth/register`: Register an analyst user with a required `captcha_token` for action `register`.
+*   `POST /auth/register`: Request an email link to complete registration. Returns a conditional HTTP 202 receipt.
 *   `POST /auth/login`: Authenticate and get a JWT token; requires `captcha_token` for action `login` after repeated incorrect credentials.
 *   `POST /auth/logout`: Logout.
 *   `GET /auth/me`: Get current user info.
-*   `PUT /auth/me`: Update profile.
+*   `PUT /auth/me`: Update the account name.
 *   `DELETE /auth/me`: Delete account.
 *   `PUT /auth/me/password`: Update password.
-*   `GET /auth/check-email/{email}`: Check email availability.
+*   `GET /auth/check-email/{email}`: Acknowledge the request without disclosing address availability.
+
+Registration takes `full_name`, `email`, `company_id`, `language` and a
+`captcha_token` for action `register`. HTTP 202 with `{"status":"accepted"}`
+acknowledges the request. The recipient opens the link within 24 hours and
+confirms their name, first company and new password. The new analyst then signs in.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/auth/email-verification/config` | Public registration, resend and confirmation availability |
+| POST | `/auth/email-verification/resend` | Conditional receipt for the same address with Turnstile action `email_verification_request` |
+| POST | `/auth/email-verification/context` | Read the proved email and suggested name and first agency using the proof in the body |
+| POST | `/auth/email-verification/confirm` | Atomically create the account and first workspace with the proof and confirmed password |
+| POST | `/auth/email-change/request` | Request a new address with the authenticated account's current password |
+| POST | `/auth/email-change/context`, `/auth/email-change/confirm` | Review and confirm the replacement address. Sign in again after completion |
+| POST | `/auth/invitation/context`, `/auth/invitation/confirm` | Review and complete a scoped administrator's invitation |
+
+### Personal workspaces
+
+`GET /api/v1/workspaces` lists the current account's workspaces and default.
+`POST /api/v1/workspaces` takes `agency_id` and returns the owned workspace.
+`PUT /api/v1/workspaces/preference/{workspace_id}` saves the default for a future
+tab. For operational calls and `GET /api/v1/workspaces/current`, send
+`X-Workspace-ID` with the active tab's workspace ID. Account operations and the
+global supervisor retain their own scope.
 
 The default login threshold is three incorrect credentials in ten minutes for
 the normalized email. Authentication errors use structured detail, including
@@ -26,7 +50,7 @@ local feature branch; public service documentation reflects its deployed version
 *   `POST /api/v1/agency/agencies/`: Create agency.
 *   `GET /api/v1/agency/agencies/{agency_id}`: Get agency details.
 *   `GET /api/v1/agency/users/`: List users in agency.
-*   `POST /api/v1/agency/users/`: Create user in agency.
+*   `POST /api/v1/agency/users/`: Send a mailbox invitation within the administrator’s assigned company.
 *   `GET /api/v1/agency/users/{user_id}`: Get user details.
 *   `PUT /api/v1/agency/users/{user_id}`: Update user.
 

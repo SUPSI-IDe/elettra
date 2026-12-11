@@ -33,6 +33,12 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:8002 npm run dev
 The application is built for the `/elettra/` base path. The public, localized
 guide is included in the same build at `/elettra/guide/`.
 
+Registration starts with a name, email and first company. After a successful
+Turnstile check, the API acknowledges the request and queues an email.
+The recipient reviews their details and chooses a password from the link within
+24 hours, then signs in. The sign-in page also offers a resend. Existing users
+can sign in with their usual credentials. See the [account guide](docs/user-guide/overview.md#account-and-access).
+
 Registration requires Cloudflare Turnstile verification. Login asks for it only
 after repeated incorrect credentials (by default, three failures in ten minutes).
 Vite development supplies the official public test sitekey; the backend must
@@ -123,6 +129,10 @@ npm run test:dist
 For the combined CAPTCHA/supervision release, see the
 [real API and PostgreSQL integration checks](docs/technical/combined-release-integration.md).
 They use a disposable stack owned by the sibling backend runner.
+To exercise mailbox registration through the compiled browser, run
+`bash scripts/test_verification_stack.sh` in the paired backend checkout.
+The test uses local PostgreSQL and Mailpit, confirms the account and switches
+between two personal company workspaces.
 
 The staging smoke suite checks the complete local chain:
 

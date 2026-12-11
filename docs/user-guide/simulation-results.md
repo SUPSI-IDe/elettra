@@ -324,4 +324,4 @@ On results calculated with an older consumption model, **Create a copy with the 
 
 > Reference versions: Frontend v1.5.0 · Backend v1.10.0
 >
-> Last updated: 2026-12-04
+> Last updated: 2026-12-11

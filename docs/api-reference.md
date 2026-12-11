@@ -1,6 +1,6 @@
 # API Reference
 
-> Last updated: 2026-11-27
+Updated 11 December 2026
 
 This document catalogs all backend API endpoints consumed by the ELETTRA frontend.
 
@@ -16,19 +16,40 @@ Public service base URL: `https://elettra.supsi.ch`
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/auth/register` | Register a new user |
+| POST | `/auth/register` | Request verification for a new account |
 | POST | `/auth/login` | Authenticate and get JWT token |
 | POST | `/auth/logout` | Logout |
 | GET | `/auth/me` | Get current user info |
-| PUT | `/auth/me` | Update profile |
+| PUT | `/auth/me` | Update the account name |
 | DELETE | `/auth/me` | Delete account |
 | PUT | `/auth/me/password` | Update password |
-| GET | `/auth/check-email/{email}` | Check email availability |
+| GET | `/auth/check-email/{email}` | Acknowledge the request without disclosing address availability |
 
-Registration sends `full_name`, `email`, `password`, `company_id`, and the required
-`captcha_token` issued for action `register`. The backend assigns the `analyst`
-role; the public form does not choose a role. The token is never part of the
-successful account response.
+Registration takes `full_name`, `email`, `company_id`, `language` and a
+`captcha_token` for action `register`. HTTP 202 with `{"status":"accepted"}`
+acknowledges the request. The recipient opens the link within 24 hours and
+confirms their name, first company and new password. The new analyst then signs in.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/auth/email-verification/config` | Public registration, resend and confirmation availability |
+| POST | `/auth/email-verification/resend` | Conditional receipt for the same address with Turnstile action `email_verification_request` |
+| POST | `/auth/email-verification/context` | Read the proved email and suggested name and first agency using the proof in the body |
+| POST | `/auth/email-verification/confirm` | Atomically create the account and first workspace with the proof and confirmed password |
+| POST | `/auth/email-change/request` | Request a new address with the authenticated account's current password |
+| POST | `/auth/email-change/context`, `/auth/email-change/confirm` | Review and confirm the replacement address. Sign in again after completion |
+| POST | `/auth/invitation/context`, `/auth/invitation/confirm` | Review and complete a scoped administrator's invitation |
+
+### Personal workspaces
+
+`GET /api/v1/workspaces` lists the current account's workspaces and default.
+`POST /api/v1/workspaces` takes `agency_id` and returns the owned workspace.
+`PUT /api/v1/workspaces/preference/{workspace_id}` saves the default for a future
+tab. For operational calls and `GET /api/v1/workspaces/current`, send
+`X-Workspace-ID` with the active tab's workspace ID. Account operations and the
+global supervisor retain their own scope.
+
+### Login
 
 Login sends `email` and `password`. By default, after three incorrect credential
 checks within ten minutes for the normalized email, the next attempt also needs
@@ -62,7 +83,7 @@ feature branch; the public server's OpenAPI reflects its deployed version.
 | POST | `/api/v1/agency/agencies/` | Create agency |
 | GET | `/api/v1/agency/agencies/{agency_id}` | Get agency details |
 | GET | `/api/v1/agency/users/` | List users in agency |
-| POST | `/api/v1/agency/users/` | Create user in agency |
+| POST | `/api/v1/agency/users/` | Send a mailbox invitation within the administrator’s assigned company |
 | GET | `/api/v1/agency/users/{user_id}` | Get user details |
 | PUT | `/api/v1/agency/users/{user_id}` | Update user |
 
@@ -241,7 +262,7 @@ feature branch; the public server's OpenAPI reflects its deployed version.
 ## Notes
 
 - Protected endpoints require JWT authentication via `Authorization: Bearer <token>`.
-  Login, registration and email availability are public, with server-side quotas
+  Login, registration and the generic email check are public, with server-side quotas
   and verification as described above. Consult the deployed OpenAPI for each
   endpoint's authentication requirements.
 - Paginated endpoints accept `skip` and `limit` query parameters.

@@ -110,6 +110,18 @@ VITE_TEST_PASSWORD=your-test-token
 
 ---
 
+## Workspaces and verification mail
+
+Set `VITE_PERSONAL_WORKSPACES_ENABLED=true` for Vite or
+`PERSONAL_WORKSPACES_ENABLED=true` for the frontend container. Pair this frontend
+with a backend that has populated its workspaces, applied migration 023 and
+enabled personal workspaces. The frontend reads registration availability from
+`GET /auth/email-verification/config`. Use the backend verification worker and
+a local Mailpit inbox to complete development registrations. For staging or
+production configure HTTPS for the frontend URL in the emails. SMTP credentials,
+encryption keys and the Turnstile secret belong in private backend configuration.
+[Frontend environment variables](docs/deployment/environment-variables.md) · [Account API](docs/api-reference.md#authentication-auth)
+
 ## Building for Production
 
 ### 1. Create Production Build

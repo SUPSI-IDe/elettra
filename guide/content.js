@@ -2,7 +2,7 @@ import { useCaseSections } from "./use-cases.js";
 
 export const GUIDE_BASELINE_VERSION = "1.5.0";
 export const GUIDE_BACKEND_BASELINE_VERSION = "1.10.0";
-export const GUIDE_UPDATED_AT = "4 December 2026";
+export const GUIDE_UPDATED_AT = "11 December 2026";
 
 export const SUPPORTED_GUIDE_LANGUAGES = ["en", "de", "fr", "it"];
 
@@ -459,13 +459,15 @@ export const guideContent = {
           {
             id: "registration",
             title: "Sign in or create an account",
-            text: "During registration, choose the operator from the suggestions. After creating your account, sign in to open Home. During registration, the CARTO preview uses the latest available GTFS edition and shows every drawable line with its number to help confirm the company. The map is indicative and its routes are simplified, so it should not be used as a detailed network reference.",
+            text: "Enter your name and email, then choose your first transport company. The CARTO preview uses the latest available GTFS edition. Its simplified routes are indicative and help you identify the right company.",
           },
           {
             id: "registration-security",
             title: "Complete the registration security check",
-            text: "Enter your name, email, password and password confirmation, then choose your operator. Registration always requires the Cloudflare Turnstile security check. Wait for verification to finish before submitting; the button stays disabled until then. The check may finish automatically or ask you to select a checkbox. Follow the instructions shown in the panel.",
+            text: "Complete the Cloudflare Turnstile check and submit the form. Open the link in your email within 24 hours. Review your name and first company, choose and confirm a password, then sign in. From the sign-in page you can request another email within the original deadline.",
           },
+          { id: "personal-companies", title: "Working with several companies", text: "In Settings, open My companies and add a transport company. Select it at the top right to reload your work for that company. Each tab keeps its selection. Two people who choose the same company have separate fleets and analyses. Existing users can sign in with their usual address and password." },
+          { id: "change-mailbox", title: "Changing your email address", text: "In Settings, enter the new address and your current password. Open the link sent to the new address and confirm the change. Sign in again with the new address. Your workspaces stay with your account." },
           {
             id: "login-security",
             title: "Sign in after incorrect passwords",
@@ -547,7 +549,7 @@ export const guideContent = {
       baselineLabel: "Referenzversionen",
       baselineValue: referenceVersions,
       updatedLabel: "Handbuch aktualisiert",
-      updatedValue: "4. Dezember 2026",
+      updatedValue: "11. Dezember 2026",
       footer:
         "ELETTRA unterstützt Vorstudien. Endgültige Fahrzeug-, Lade-, Netz- und Infrastrukturentscheidungen müssen durch eine detaillierte Fachplanung bestätigt werden.",
       skipLink: "Zum Handbuch springen",
@@ -735,13 +737,15 @@ export const guideContent = {
           {
             id: "registration",
             title: "Anmelden oder Konto erstellen",
-            text: "Wählen Sie bei der Registrierung das Transportunternehmen aus der Vorschlagsliste. Melden Sie sich nach der Registrierung an, um die Startseite zu öffnen. Bei der Registrierung verwendet die CARTO-Vorschau die neueste verfügbare GTFS-Ausgabe und zeigt alle darstellbaren Linien mit ihren Nummern, um die Auswahl zu bestätigen. Die Karte dient nur zur Orientierung und stellt die Linien vereinfacht dar; sie ist keine detaillierte Netzreferenz.",
+            text: "Geben Sie Ihren Namen und Ihre E-Mail-Adresse ein und wählen Sie Ihr erstes Transportunternehmen aus. Die CARTO-Vorschau verwendet die neueste verfügbare GTFS-Ausgabe. Die vereinfachten Linien dienen zur Orientierung bei der Auswahl.",
           },
           {
             id: "registration-security",
             title: "Sicherheitsprüfung bei der Registrierung abschliessen",
-            text: "Geben Sie Name, E-Mail-Adresse, Passwort und Passwortbestätigung ein und wählen Sie Ihr Transportunternehmen. Die Registrierung erfordert immer die Sicherheitsprüfung von Cloudflare Turnstile. Warten Sie vor dem Absenden, bis die Prüfung abgeschlossen ist; bis dahin bleibt die Schaltfläche deaktiviert. Die Prüfung kann automatisch erfolgen oder Sie auffordern, ein Kontrollkästchen anzuklicken. Folgen Sie den Anweisungen im Prüfbereich.",
+            text: "Schliessen Sie die Prüfung mit Cloudflare Turnstile ab und senden Sie das Formular. Öffnen Sie den Link aus der E-Mail innerhalb von 24 Stunden. Prüfen Sie Namen und Unternehmen, wählen und bestätigen Sie ein Passwort und melden Sie sich an. Auf der Anmeldeseite können Sie innerhalb der ursprünglichen Frist eine weitere E-Mail anfordern.",
           },
+          { id: "personal-companies", title: "Mit mehreren Unternehmen arbeiten", text: "Öffnen Sie in den Einstellungen die Liste Ihrer Unternehmen und fügen Sie ein Transportunternehmen hinzu. Wählen Sie es oben rechts aus, um dessen Daten zu laden. Jeder Tab behält seine Auswahl. Zwei Personen mit demselben Unternehmen verwalten ihre Flotten und Analysen getrennt. Bestehende Konten behalten ihre Anmeldedaten." },
+          { id: "change-mailbox", title: "E-Mail-Adresse ändern", text: "Geben Sie in den Einstellungen Ihre neue Adresse und Ihr aktuelles Passwort ein. Öffnen Sie den Link im neuen Postfach und bestätigen Sie den Wechsel. Melden Sie sich mit der neuen Adresse an. Ihre Arbeitsbereiche bleiben erhalten." },
           {
             id: "login-security",
             title: "Nach falschen Passwörtern anmelden",
@@ -810,7 +814,7 @@ export const guideContent = {
       baselineLabel: "Versions de référence",
       baselineValue: referenceVersions,
       updatedLabel: "Guide mis à jour",
-      updatedValue: "4 décembre 2026",
+      updatedValue: "11 décembre 2026",
       footer:
         "ELETTRA soutient les études de préfaisabilité. Les décisions finales relatives aux véhicules, à la recharge, au réseau et aux infrastructures doivent être confirmées par des études d’ingénierie détaillées.",
       skipLink: "Accéder au guide",
@@ -994,12 +998,14 @@ export const guideContent = {
         title: "Compte, langue et navigation",
         intro: "Le guide est public, mais les données de flotte et les analyses nécessitent un compte ELETTRA.",
         items: [
-          { id: "registration", title: "Se connecter ou créer un compte", text: "À l’inscription, choisissez l’entreprise de transport dans la liste de suggestions. Une fois le compte créé, connectez-vous pour accéder à l’accueil. Lors de l’inscription, l’aperçu CARTO utilise la dernière édition GTFS disponible et affiche toutes les lignes représentables avec leur numéro pour aider à confirmer l’entreprise. La carte est indicative et les tracés sont simplifiés; elle ne constitue pas une référence détaillée du réseau." },
+          { id: "registration", title: "Se connecter ou créer un compte", text: "Saisissez votre nom et votre adresse e-mail, puis choisissez votre première entreprise de transport. L’aperçu CARTO utilise la dernière édition GTFS disponible. La carte indicative et ses tracés simplifiés vous aident à identifier l’entreprise." },
           {
             id: "registration-security",
             title: "Effectuer la vérification de sécurité à l’inscription",
-            text: "Saisissez votre nom, votre adresse e-mail, votre mot de passe et sa confirmation, puis choisissez votre entreprise de transport. L’inscription exige toujours la vérification de sécurité Cloudflare Turnstile. Attendez sa réussite avant d’envoyer le formulaire; le bouton reste désactivé jusque-là. La vérification peut se terminer automatiquement ou vous demander de cocher une case. Suivez les instructions du panneau.",
+            text: "Terminez le contrôle Cloudflare Turnstile et envoyez le formulaire. Ouvrez le lien reçu par e-mail dans les 24 heures. Vérifiez votre nom et votre première entreprise, choisissez et confirmez un mot de passe, puis connectez-vous. Vous pouvez demander un nouvel envoi depuis la page de connexion dans le délai initial.",
           },
+          { id: "personal-companies", title: "Travailler avec plusieurs entreprises", text: "Dans les paramètres, ouvrez la liste de vos entreprises et ajoutez une entreprise de transport. Sélectionnez-la en haut à droite pour charger ses données. Chaque onglet conserve sa sélection. Deux personnes qui choisissent la même entreprise gèrent leurs propres flottes et analyses. Les comptes existants conservent leurs identifiants." },
+          { id: "change-mailbox", title: "Changer d’adresse e-mail", text: "Dans les paramètres, saisissez votre nouvelle adresse et votre mot de passe actuel. Ouvrez le lien reçu dans la nouvelle boîte et confirmez le changement. Reconnectez-vous avec la nouvelle adresse. Vous retrouvez tous vos espaces de travail." },
           {
             id: "login-security",
             title: "Se connecter après des mots de passe incorrects",
@@ -1059,7 +1065,7 @@ export const guideContent = {
       baselineLabel: "Versioni di riferimento",
       baselineValue: referenceVersions,
       updatedLabel: "Guida aggiornata",
-      updatedValue: "4 dicembre 2026",
+      updatedValue: "11 dicembre 2026",
       footer:
         "ELETTRA supporta studi di prefattibilità. Le decisioni finali su veicoli, ricarica, rete e infrastrutture devono essere confermate mediante una progettazione tecnica dettagliata.",
       skipLink: "Vai alla guida",
@@ -1243,12 +1249,14 @@ export const guideContent = {
         title: "Account, lingua e navigazione",
         intro: "La guida è pubblica, ma i dati della flotta e le analisi richiedono un account ELETTRA.",
         items: [
-          { id: "registration", title: "Accedere o creare un account", text: "Durante la registrazione scegli l’azienda di trasporto dall’elenco dei suggerimenti. Una volta creato l’account, accedi per aprire la Home. Durante la registrazione, l’anteprima CARTO usa l’ultima edizione GTFS disponibile e mostra tutte le linee disegnabili con il relativo numero per aiutare a confermare l’azienda. La mappa è indicativa e i percorsi sono semplificati: non va utilizzata come riferimento dettagliato della rete." },
+          { id: "registration", title: "Accedere o creare un account", text: "Inserisci nome e indirizzo email, poi scegli la tua prima azienda di trasporto. L’anteprima CARTO usa l’ultima edizione GTFS disponibile. La mappa è indicativa e mostra percorsi semplificati per aiutarti a riconoscere l’azienda." },
           {
             id: "registration-security",
             title: "Completare la verifica di sicurezza alla registrazione",
-            text: "Inserire nome, e-mail, password e conferma della password, quindi scegliere l’azienda di trasporto. La registrazione richiede sempre la verifica di sicurezza Cloudflare Turnstile. Attendere che la verifica sia completata prima di inviare il modulo: fino ad allora il pulsante resta disabilitato. La verifica può concludersi automaticamente oppure chiedere di selezionare una casella. Seguire le istruzioni nel riquadro.",
+            text: "Completa il controllo Cloudflare Turnstile e invia il modulo. Apri entro 24 ore il link ricevuto via email. Controlla nome e prima azienda, scegli e conferma la password, quindi accedi. Dalla pagina di accesso puoi richiedere un nuovo invio entro la scadenza originale.",
           },
+          { id: "personal-companies", title: "Lavorare con più aziende", text: "In Impostazioni, apri Le mie aziende e aggiungi un’azienda di trasporto. Selezionala in alto a destra per caricare i suoi dati. Ogni scheda del browser mantiene la propria selezione. Due persone che scelgono la stessa azienda hanno flotte e analisi separate. Chi ha già un account continua ad accedere con le credenziali abituali." },
+          { id: "change-mailbox", title: "Cambiare indirizzo email", text: "In Impostazioni, inserisci il nuovo indirizzo e la password attuale. Apri il link ricevuto nella nuova casella e conferma il cambio. Accedi di nuovo con il nuovo indirizzo. Ritroverai tutti i tuoi workspace." },
           {
             id: "login-security",
             title: "Accedere dopo password errate",
