@@ -56,13 +56,13 @@ try {
   await page.locator('[data-action=submit-login]').click();
   await expect(page.locator('#workspace-selector')).toBeVisible();
   await page.locator('.user-menu-toggle').click();
-  await page.getByRole('button',{name:'My companies'}).click();
+  await page.getByRole('button',{name:'Transport companies'}).click();
   await expect(page).toHaveURL(/#companies$/);
   const card = page.getByRole('region',{name:'Add company'});
   await card.getByRole('combobox').click();
   await card.locator('[role=option][data-agency-id="'+second+'"]').click();
   await card.getByRole('button',{name:'Add company'}).click();
-  await expect(page.getByRole('table',{name:'Linked companies'}).locator('tbody tr')).toHaveCount(2);
+  await expect(page.getByRole('table',{name:'List'}).locator('tbody tr')).toHaveCount(2);
   const choices = page.locator('#workspace-selector');
   const other = await choices.locator('option').evaluateAll(items=>items.find(i=>!i.selected).value);
   await Promise.all([page.waitForEvent('load'), choices.selectOption(other)]);

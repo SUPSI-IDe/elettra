@@ -260,7 +260,7 @@ export function registerInspectionTests(test, expect) {
  test('invalid links and ordinary accounts do not request inspection details', async ({ page }) => {
   const state = states.get(page); await page.goto('./#supervision-detail?kind=unknown&id=bad'); await loaded(page);
   await expect(content(page)).toContainText('invalid or unsupported'); expect(state.requests.length).toBe(0);
-  for (const role of ['analyst', 'viewer', 'admin']) { state.role = role; await page.goto('./#about'); await page.reload(); await expect(page.locator('[data-role="session-role"]')).toHaveText(translations.en[`session.role.${role}`]); await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`); await expect(page.locator('.home-page')).toBeVisible(); }
+  for (const role of ['analyst', 'viewer', 'admin']) { state.role = role; await page.goto('./#about'); await page.reload(); await expect(page.locator(".user-menu")).toBeVisible(); await expect(page.locator('[data-role="session-role"]')).toHaveCount(0); await page.goto(`./#supervision-detail?kind=optimization&id=${workId(1)}`); await expect(page.locator('.home-page')).toBeVisible(); }
   expect(state.requests.length).toBe(0);
  });
  test('leaving a pending detail cancels it without caches or late private rendering', async ({ page }) => {

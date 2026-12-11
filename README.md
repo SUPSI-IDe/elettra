@@ -69,6 +69,13 @@ follow the documented six-step sequence. The company list includes **Remove** af
 Removal requires an empty workspace and at least one surviving company.
 The interface explains blockers and checks the latest server state before retrying.
 
+Company associations can be removed from **Transport companies** when the
+personal workspace is empty and no processing or cleanup remains pending.
+At least one company must remain; the first company follows the same rules.
+Other tabs revalidate their selection and require explicit recovery if their
+workspace has been removed. See [workspace removal](docs/technical/workspace-removal.md)
+and the [account guide](docs/user-guide/overview.md#account-and-access).
+
 ## Supervisor workspace
 
 Verified supervisor accounts enter a dedicated read-only workspace, with
@@ -171,10 +178,3 @@ the production build, and the built bundle before publishing a tagged image.
 The semantic tag must match the version in `package.json`. Stable pushes to
 `main` are also built and deployed to GitHub Pages by
 `.github/workflows/deploy.yml` after the configured release-channel check.
-
-Company associations can be removed from **Transport companies** when the
-personal workspace is empty and no processing or cleanup remains pending.
-At least one company must remain; the first company follows the same rules.
-Other tabs revalidate their selection and require explicit recovery if their
-workspace has been removed. See [workspace removal](docs/technical/workspace-removal.md)
-and the [account guide](docs/user-guide/overview.md#account-and-access).

@@ -236,7 +236,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await page.goto("./#supervision");
     await expect(page.locator(".supervision-page")).toBeVisible();
     await state.openSettings();
-    await expect(page.locator(".settings-companies-table tbody tr")).toHaveCount(globalScope ? 0 : 1);
+    await expect(page.locator(".settings-companies-table tbody tr")).toHaveCount(0);
     await expect(page.locator(".settings-companies-table input, .settings-companies-table button")).toHaveCount(0);
     await page.locator("#settings-name").fill("Updated name");
     await page.locator('[data-form="profile-settings"] button[type="submit"]').click();
@@ -244,7 +244,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await expect(page.locator(".user-name")).toHaveText("Updated name");
     expect(state.requests.find(request => request.method === "PUT" && request.path === "/auth/me").body).toEqual({full_name: "Updated name"});
     expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("session-test-1");
-    await expect(page.locator(".settings-companies-table tbody tr")).toHaveCount(globalScope ? 0 : 1);
+    await expect(page.locator(".settings-companies-table tbody tr")).toHaveCount(0);
   });
 
   test("email change requests keep the current address and credential until confirmation", async ({ page }) => {
@@ -252,13 +252,13 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await page.goto("./#supervision");
     await expect(page.locator(".supervision-page")).toBeVisible();
     await state.openSettings();
-    const old = await page.locator("#settings-email").inputValue();
+    const old = await page.locator('[data-role="current-email"]').textContent();
     await page.route("**/auth/email-change/request", route => route.fulfill({status:202,json:{status:"accepted"}}));
     await page.locator("#settings-new-email").fill("changed@example.com");
     await page.locator("#settings-email-password").fill("existing-password");
     await page.locator('[data-form="email-change"] button').click();
     await expect(page.locator('[data-role="email-feedback"]')).toHaveText(translations.en["verification.pending_change"]);
-    await expect(page.locator("#settings-email")).toHaveValue(old);
+    await expect(page.locator('[data-role="current-email"]')).toHaveText(old);
     await expect(page.locator("#settings-email-password")).toHaveValue("");
     expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("session-test-1");
   });
