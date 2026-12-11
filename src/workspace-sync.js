@@ -20,6 +20,7 @@ export function initializeWorkspaceSync({ refreshIdentity }) {
   const message = document.createElement('p');
   const proceed = document.createElement('button');
   proceed.type = 'button';
+  proceed.className = 'list-primary-action';
   banner.append(message, proceed);
   document.querySelector('.layout-article')?.before(banner);
   const render = () => {

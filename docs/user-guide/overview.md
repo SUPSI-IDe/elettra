@@ -31,11 +31,19 @@ review your name and company, then choose and confirm your password. Sign in
 with that address and password. The sign-in page offers a resend within the
 original deadline. If it has expired, start a new registration.
 
-**Working with several companies.** Open My companies from the user menu to see your linked companies. Search by name or GTFS ID, select a result and choose Add company.
+**Working with several companies.** Open Transport companies from the user menu to see your linked companies. Search by name or GTFS ID, select a result and choose Add company.
 The selector at the top right switches the current tab to its workspace. Save
 draft changes before switching. A different user choosing the same agency has
 a separate fleet and analyses. Existing users keep their credentials and their
 original company workspace.
+
+**Removing a company.** In Transport companies, choose Remove in the List and
+confirm the named company. Any empty company can be removed, including the
+first. At least one must remain; saved resources and pending processing or
+cleanup block removal. The page explains why a company cannot be removed.
+If another tab was using the removed company, its old view is blocked until
+you explicitly continue with a surviving company. Continuing discards unsaved
+changes in that tab. Adding the company again creates a fresh empty workspace.
 
 **Changing your email.** In Settings, enter the new address and your current
 password. Confirm the link sent to the new address and sign in again. All your
@@ -75,7 +83,7 @@ their immediate success does not represent real bot detection. See the
 configuration.
 
 The interface and online guide are available in English, German, French, and
-Italian. The globe menu uses the language codes EN, DE, FR and IT. The browser
+Italian. The language menu uses the language codes EN, DE, FR and IT. The browser
 remembers the selected language. Stop and depot names retain their local names.
 
 The landing page, sign-in, registration, About page, and online user guide are
