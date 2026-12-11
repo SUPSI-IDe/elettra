@@ -125,6 +125,9 @@ async function verifyAddressSearch(page, { lang = "it", captureGuide = false } =
   await expect(address).toBeEditable();
   await expect(city).toBeEditable();
   await expect(searchButton).toHaveText(dict["custom_stops.address_search_action"]);
+  const fieldBackground = await address.evaluate(el => getComputedStyle(el).backgroundColor);
+  await expect(searchButton).not.toHaveCSS("background-color", fieldBackground);
+  await expect(searchButton).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.locator("#custom-stop-latitude")).not.toHaveValue("");
 
   await address.fill("Via Cantonale 10");
