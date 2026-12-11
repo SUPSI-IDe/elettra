@@ -18,7 +18,7 @@ export function createTurnstileWidget(container, {
   configLoader = getTurnstileConfig,
   scriptLoader = loadTurnstileScript,
 } = {}) {
-  if (!["register", "login", "password_reset_request"].includes(action)) throw new Error("Invalid CAPTCHA action");
+  if (!["register", "login", "password_reset_request", "email_verification_request"].includes(action)) throw new Error("Invalid CAPTCHA action");
   if (!container) throw new Error("A CAPTCHA container is required");
   const document = container.ownerDocument;
   const wrapper = document.createElement("div");

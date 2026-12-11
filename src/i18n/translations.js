@@ -1,3 +1,4 @@
+import { verificationTranslations } from "./email-verification.js";
 import { recoveryTranslations } from "./password-recovery.js";
 import { shiftPlannerTranslations } from "./shift-planner.js";
 import { captchaTranslations } from "./captcha.js";
@@ -8,6 +9,7 @@ import { inspectionTranslations } from "./inspection.js";
 export const translations = {
   en: {
     ...recoveryTranslations.en,
+    ...verificationTranslations.en,
     ...captchaTranslations.en,
     ...sessionTranslations.en,
     ...monitoringTranslations.en,
@@ -2393,6 +2395,7 @@ export const translations = {
   },
   de: {
     ...recoveryTranslations.de,
+    ...verificationTranslations.de,
     ...captchaTranslations.de,
     ...sessionTranslations.de,
     ...monitoringTranslations.de,
@@ -4774,6 +4777,7 @@ export const translations = {
   },
   fr: {
     ...recoveryTranslations.fr,
+    ...verificationTranslations.fr,
     ...captchaTranslations.fr,
     ...sessionTranslations.fr,
     ...monitoringTranslations.fr,
@@ -7155,6 +7159,7 @@ export const translations = {
   },
   it: {
     ...recoveryTranslations.it,
+    ...verificationTranslations.it,
     ...captchaTranslations.it,
     ...sessionTranslations.it,
     ...monitoringTranslations.it,

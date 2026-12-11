@@ -63,7 +63,7 @@ export const revokeSession = async ({ signal } = {}) => {
 };
 
 export const registerUser = async (
-  { full_name, email, password, company_id, captcha_token },
+  { full_name, email, language = "en", company_id, captcha_token },
   { signal } = {},
 ) => {
   if (typeof captcha_token !== "string" || !captcha_token.trim()) {
@@ -75,7 +75,7 @@ export const registerUser = async (
   const requestBody = {
     full_name,
     email,
-    password,
+    language,
     company_id,
     captcha_token,
   };
@@ -95,6 +95,9 @@ export const registerUser = async (
     throw responseError(payload, response.status, "Registration failed.");
   }
 
+  if (response.status !== 202 || payload?.status !== "accepted") {
+    throw new AuthApiError("Registration unavailable.", { status: 502 });
+  }
   return payload;
 };
 

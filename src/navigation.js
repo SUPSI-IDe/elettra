@@ -90,6 +90,7 @@ const parseHash = () => {
 };
 
 const getLoader = (slug) => {
+  if (slug === "resend-verification") slug = "forgot-password";
   const key = Object.keys(partials).find((k) => k.endsWith(`/${slug}.html`));
   return partials[key];
 };
@@ -249,6 +250,9 @@ export const initializeNavigation = (root = document) => {
         break;
       case "reset-password":
         cleanup = initializeResetPassword(target, options);
+        break;
+      case "resend-verification":
+        cleanup = initializeForgotPassword(target, { verification: true });
         break;
       case "forgot-password":
         cleanup = initializeForgotPassword(target, options);

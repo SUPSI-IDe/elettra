@@ -34,6 +34,11 @@ const E2E_VERSION = process.env.ELETTRA_E2E_VERSION;
 const installBrowserTestApi = server => {
   server.middlewares.use((request, response, next) => {
     const pathname = new URL(request.url || "/", "http://localhost").pathname;
+    if (request.method === "GET" && pathname === "/auth/email-verification/config") {
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({registration_enabled:true, resend_enabled:true, confirmation_enabled:true}));
+      return;
+    }
     if (request.method === "GET" && pathname === "/api/v1/version") {
       response.statusCode = 200;
       response.setHeader("Content-Type", "application/json");

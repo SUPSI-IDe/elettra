@@ -4,7 +4,7 @@ import test from "node:test";
 import { authenticate, AuthApiError, registerUser } from "../src/api/auth.js";
 
 const account = {
-  full_name: "New user", email: "new@example.com", password: "Unique!Passw0rdXy",
+  full_name: "New user", email: "new@example.com", language: "it",
   company_id: "11111111-1111-4111-8111-111111111111",
   captcha_token: "XXXX.DUMMY.TOKEN.XXXX",
 };
@@ -17,9 +17,9 @@ test("registration sends the token and canonical fields with an abort signal", a
     assert.equal(options.signal, controller.signal);
     assert.deepEqual(JSON.parse(options.body), account);
     assert.equal(options.headers["Content-Type"], "application/json");
-    return Response.json({ id: "new-user" });
+    return Response.json({ status: "accepted" }, { status: 202 });
   });
-  assert.deepEqual(await registerUser({ ...account, role: "admin" }, { signal: controller.signal }), { id: "new-user" });
+  assert.deepEqual(await registerUser({ ...account, role: "admin", password: "must-not-be-sent" }, { signal: controller.signal }), { status: "accepted" });
 });
 
 for (const token of [undefined, null, "", " ", 42]) {

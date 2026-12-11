@@ -6,7 +6,6 @@ const agency = {
   id: "11111111-1111-4111-8111-111111111111",
   agency_name: "Trasporti Demo", gtfs_agency_id: "DEMO",
 };
-const password = "Unique!Passw0rdXy";
 
 export function registerRegistrationCaptchaTests(test, expect) {
   installIdentityAgencyFixture(test);
@@ -14,7 +13,7 @@ export function registerRegistrationCaptchaTests(test, expect) {
 
   test.beforeEach(async ({ page }) => {
     const fixture = { posts: [], unexpected: [], apiOrigins: [],
-      response: { status: 200, json: { id: "new-user", role: "analyst", company_id: "test-agency" } } };
+      response: { status: 202, json: { status: "accepted" } } };
     fixtures.set(page, fixture);
     await page.addInitScript(() => {
       localStorage.setItem("elettra.usageNotice.dismissed.v1", "true");
@@ -52,8 +51,6 @@ export function registerRegistrationCaptchaTests(test, expect) {
       await page.locator("#register-email").fill("new@example.com");
       await page.locator("#register-agency").fill("Trasporti");
       await page.locator('[data-role="agency-list"] .autocomplete-item').filter({ hasText: agency.agency_name }).click();
-      await page.locator("#register-password").fill(password);
-      await page.locator("#register-confirm-password").fill(password);
     };
     fixture.solve = async (token = captchaTestToken) => {
       await expect.poll(() => page.evaluate(() => window.captchaInstances?.length ?? 0)).toBeGreaterThan(0);
@@ -78,7 +75,7 @@ export function registerRegistrationCaptchaTests(test, expect) {
     expect(fixture.posts).toEqual([]);
   });
 
-  test("successful registration sends the token and redirects to login once", async ({ page }) => {
+  test("successful registration sends only the first company and shows a conditional receipt", async ({ page }) => {
     const fixture = fixtures.get(page);
     await fixture.fill();
     await fixture.solve();
@@ -86,13 +83,14 @@ export function registerRegistrationCaptchaTests(test, expect) {
     await expect(page.locator('[data-role="register-feedback"]')).toHaveAttribute("data-tone", "success");
     await expect(page.locator('[data-action="submit-register"]')).toBeDisabled();
     expect(fixture.posts).toEqual([{
-      full_name: "Ada Rossi", email: "new@example.com", company_id: agency.id, password,
+      full_name: "Ada Rossi", email: "new@example.com", company_id: agency.id, language: "en",
       captcha_token: captchaTestToken,
     }]);
     expect(await page.evaluate(token =>
       Object.values(localStorage).some(value => value.includes(token)) ||
       Object.values(sessionStorage).some(value => value.includes(token)), captchaTestToken)).toBe(false);
-    await expect(page.locator(".login-page")).toBeVisible();
+    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.en["verification.receipt"]);
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
     expect(await page.evaluate(() => window.captchaRemovals)).toEqual(["0"]);
   });
 
@@ -126,10 +124,8 @@ export function registerRegistrationCaptchaTests(test, expect) {
       await expect.poll(() => page.evaluate(() => window.captchaInstances.length)).toBe(2);
       await expect(page.locator('[data-action="submit-register"]')).toBeDisabled();
       await expect(page.locator("#register-email")).toHaveValue("new@example.com");
-      await expect(page.locator("#register-password")).toHaveValue(password);
-      await expect(page.locator("#register-confirm-password")).toHaveValue(password);
       await expect(page.locator("#register-agency-id")).toHaveValue(agency.id);
-      fixture.response = { status: 200, json: { id: "new-user" } };
+      fixture.response = { status: 202, json: { status: "accepted" } };
       await fixture.solve("new-token");
       await page.locator('[data-action="submit-register"]').click();
       await expect.poll(() => fixture.posts.length).toBe(2);
@@ -150,7 +146,6 @@ export function registerRegistrationCaptchaTests(test, expect) {
       await expect(page.locator('[data-role="register-captcha"]')).toHaveAttribute("aria-label", translations[language]["captcha.label"]);
       await expect(page.locator('[data-action="submit-register"]')).toBeDisabled();
       await expect(page.locator("#register-email")).toHaveValue("new@example.com");
-      await expect(page.locator("#register-password")).toHaveValue(password);
     }
   });
 
@@ -198,15 +193,13 @@ export function registerRegistrationCaptchaTests(test, expect) {
     const fixture = fixtures.get(page);
     await fixture.fill();
     await fixture.solve();
-    await page.locator("#register-confirm-password").fill("Different!Password7");
+    await page.locator("#register-first-name").fill(" ");
     await page.locator('[data-action="submit-register"]').click();
-    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.en["register.passwords_mismatch"]);
+    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.en["register.name_required"]);
     expect(fixture.posts).toEqual([]);
     expect(await page.evaluate(() => window.captchaInstances.length)).toBe(1);
-    await expect(page.locator('[data-action="submit-register"]')).toBeEnabled();
     await page.locator(".language-select").selectOption("it");
-    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.it["register.passwords_mismatch"]);
-    await expect(page.locator("#register-confirm-password")).toHaveValue("Different!Password7");
+    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.it["register.name_required"]);
     await expect(page.locator('[data-action="submit-register"]')).toBeDisabled();
   });
 

@@ -1,3 +1,4 @@
+import { verificationAvailability, verificationRequest } from "../../api/email-verification.js";
 import { recoveryAvailability, requestRecovery } from "../../api/password-recovery.js";
 import { createTurnstileWidget } from "../../utils/turnstile-widget.js";
 import { getCurrentLang, I18N_CHANGE_EVENT, t } from "../../i18n/index.js";
@@ -6,7 +7,7 @@ import "./password-recovery.css";
 
 const captchaFeedback = { captcha_required: "captcha.required", captcha_invalid: "captcha.error", captcha_expired_or_duplicate: "captcha.expired", captcha_unavailable: "captcha.unavailable" };
 
-export const initializeForgotPassword = container => {
+export const initializeForgotPassword = (container, { verification = false } = {}) => {
   const form = container.querySelector('[data-form="forgot-password"]');
   const submit = form.querySelector('[type="submit"]');
   const feedback = container.querySelector('[data-role="recovery-feedback"]');
@@ -15,12 +16,19 @@ export const initializeForgotPassword = container => {
   const retry = container.querySelector('[data-action="retry-recovery"]');
   const controller = new AbortController();
   let active = true, pending = false, completed = false, enabled = false, captcha, message = null, until = 0, submittedEmail = "";
+  if (verification) {
+    for (const [el,key] of [[container.querySelector("h1"),"verification.resend"],[submit,"verification.request"]]) {
+      el.dataset.i18n = key;
+      el.textContent = t(key);
+    }
+  }
+  const unavailable = verification ? "verification.unavailable" : "recovery.unavailable";
   const paint = () => {
     if (!active) return;
     const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     const email = form.elements.email.value.trim();
     const address = completed ? submittedEmail : form.elements.email.validity.valid ? email : "";
-    intro.textContent = t(address ? "recovery.intro_address" : "recovery.intro", { email: address });
+    intro.textContent = t(verification ? "verification.resend_intro" : address ? "recovery.intro_address" : "recovery.intro", { email: address });
     loading.replaceChildren(...(pending ? [loadingPopup()] : []));
     form.hidden = !enabled || completed;
     form.setAttribute("aria-busy", String(pending));
@@ -35,13 +43,13 @@ export const initializeForgotPassword = container => {
     if (pending) return;
     pending = true; message = null; paint();
     try {
-      enabled = (await recoveryAvailability(controller.signal))?.enabled === true;
+      enabled = verification ? (await verificationAvailability(controller.signal)).resend_enabled : (await recoveryAvailability(controller.signal))?.enabled === true;
       if (!active) return;
       if (enabled) {
-        captcha = createTurnstileWidget(form.querySelector('[data-role="recovery-captcha"]'), { action: "password_reset_request", onChange: paint });
+        captcha = createTurnstileWidget(form.querySelector('[data-role="recovery-captcha"]'), { action: verification ? "email_verification_request" : "password_reset_request", onChange: paint });
         void captcha.mount();
-      } else message = "recovery.unavailable";
-    } catch { if (active) message = "recovery.unavailable"; }
+      } else message = unavailable;
+    } catch { if (active) message = unavailable; }
     finally { if (active) { pending = false; paint(); } }
   };
   const send = async event => {
@@ -52,9 +60,11 @@ export const initializeForgotPassword = container => {
     const captcha_token = captcha.getToken();
     pending = true; message = null; paint();
     try {
-      await requestRecovery({ email, captcha_token, language: getCurrentLang() }, controller.signal);
+      const body = { email, captcha_token, language: getCurrentLang() };
+      if (verification) await verificationRequest("email-verification/resend", body, controller.signal);
+      else await requestRecovery(body, controller.signal);
       if (!active) return;
-      completed = true; until = 0; message = "recovery.accepted";
+      completed = true; until = 0; message = verification ? "verification.receipt" : "recovery.accepted";
       form.reset(); captcha.destroy(); captcha = null;
     } catch (error) {
       if (!active) return;

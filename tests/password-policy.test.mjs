@@ -16,13 +16,13 @@ test("password minimum matches the backend contract", () => {
   assert.equal(meetsPasswordMinimumLength(null), false);
 });
 
-test("registration and account forms enforce the same password minimum", async () => {
+test("initial registration asks for no password and account settings enforce the minimum", async () => {
   const [registerHtml, settingsHtml] = await Promise.all([
     readFile(new URL("../src/pages/Auth/register.html", import.meta.url), "utf8"),
     readFile(new URL("../src/pages/Account/settings.html", import.meta.url), "utf8"),
   ]);
 
-  assert.equal((registerHtml.match(/minlength="12"/g) ?? []).length, 2);
+  assert.doesNotMatch(registerHtml, /type="password"/);
   assert.equal((settingsHtml.match(/minlength="12"/g) ?? []).length, 2);
   assert.doesNotMatch(`${registerHtml}\n${settingsHtml}`, /minlength="8"/);
 });

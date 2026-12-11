@@ -13,7 +13,8 @@ import {
 } from "../../config/carto.js";
 import { I18N_CHANGE_EVENT, t } from "../../i18n";
 import { normalizeAgencyNetworkLines } from "../../utils/agency-network-preview";
-import { meetsPasswordMinimumLength } from "../../utils/password-policy";
+import { verificationAvailability } from "../../api/email-verification.js";
+import { getCurrentLang } from "../../i18n/index.js";
 import { createTurnstileWidget } from "../../utils/turnstile-widget.js";
 
 const CAPTCHA_ERROR_KEYS = {
@@ -258,8 +259,6 @@ const handleRegister = async (form, feedback, context) => {
   const lastName = formData.get("last_name")?.toString().trim();
   const email = formData.get("email")?.toString().trim();
   const companyId = formData.get("agency_id")?.toString().trim(); // This is the UUID
-  const password = formData.get("password")?.toString();
-  const confirmPassword = formData.get("confirm_password")?.toString();
 
   // Validation
   if (!firstName || !lastName) {
@@ -267,23 +266,13 @@ const handleRegister = async (form, feedback, context) => {
     return;
   }
 
-  if (!email || !password) {
-    showFeedback(feedback, t("register.email_password_required"), "error", "register.email_password_required");
+  if (!email) {
+    showFeedback(feedback, t("login.email"), "error", "login.email");
     return;
   }
 
   if (!companyId) {
     showFeedback(feedback, t("register.company_required"), "error", "register.company_required");
-    return;
-  }
-
-  if (password !== confirmPassword) {
-    showFeedback(feedback, t("register.passwords_mismatch"), "error", "register.passwords_mismatch");
-    return;
-  }
-
-  if (!meetsPasswordMinimumLength(password)) {
-    showFeedback(feedback, t("register.password_too_short"), "error", "register.password_too_short");
     return;
   }
 
@@ -304,7 +293,7 @@ const handleRegister = async (form, feedback, context) => {
     await registerUser({
       full_name: fullName,
       email,
-      password,
+      language: getCurrentLang(),
       company_id: companyId,
       captcha_token: captchaToken,
     }, { signal: context.signal });
@@ -314,9 +303,9 @@ const handleRegister = async (form, feedback, context) => {
 
     showFeedback(
       feedback,
-      t("register.success"),
+      t("verification.receipt"),
       "success",
-      "register.success",
+      "verification.receipt",
     );
 
   } catch (error) {
@@ -340,30 +329,6 @@ const handleRegister = async (form, feedback, context) => {
   }
 };
 
-// Toggle password visibility
-const setupPasswordToggles = (form) => {
-  const toggleBtns = form.querySelectorAll(".toggle-password");
-
-  toggleBtns.forEach((toggleBtn) => {
-    const targetId = toggleBtn.dataset.target;
-    const passwordInput = form.querySelector(`#${targetId}`);
-
-    if (!passwordInput) return;
-
-    const eyeOpen = toggleBtn.querySelector(".eye-open");
-    const eyeClosed = toggleBtn.querySelector(".eye-closed");
-
-    toggleBtn.addEventListener("click", () => {
-      const isPassword = passwordInput.type === "password";
-      passwordInput.type = isPassword ? "text" : "password";
-
-      if (eyeOpen) eyeOpen.hidden = !isPassword;
-      if (eyeClosed) eyeClosed.hidden = isPassword;
-    });
-  });
-};
-
-// Setup agency autocomplete with an immediately available cleanup function.
 const setupAgencyAutocomplete = (container) => {
   const input = container.querySelector("#register-agency");
   const hiddenInput = container.querySelector("#register-agency-id");
@@ -503,7 +468,7 @@ export const initializeRegister = (container, options = {}) => {
   let destroyed = false;
   let submitting = false;
   let completed = false;
-  let redirectTimer;
+  let available = false;
   let captcha;
   let agencyAutocomplete;
   const syncForm = () => {
@@ -512,7 +477,7 @@ export const initializeRegister = (container, options = {}) => {
     agencyAutocomplete?.syncDisabled(submitting || completed);
     form.setAttribute("aria-busy", String(submitting));
     if (submitButton) {
-      submitButton.disabled = submitting || completed || !captcha?.getToken();
+      submitButton.disabled = submitting || completed || !available || !captcha?.getToken();
     }
     captchaHost.querySelectorAll("button").forEach(button => {
       button.disabled = submitting || completed;
@@ -525,7 +490,15 @@ export const initializeRegister = (container, options = {}) => {
     submitButton?.setAttribute("aria-describedby", captchaStatus.id);
   }
   syncForm();
-  void captcha.mount();
+  void verificationAvailability(requestController.signal).then(config => {
+    if (destroyed) return;
+    available = config.registration_enabled;
+    if (!available) throw new Error("Registration unavailable");
+    syncForm();
+    return captcha.mount();
+  }).catch(() => {
+    if (!destroyed) showFeedback(feedback, t("verification.unavailable"), "error", "verification.unavailable");
+  });
   const context = {
     captcha,
     signal: requestController.signal,
@@ -536,14 +509,9 @@ export const initializeRegister = (container, options = {}) => {
       captcha.destroy();
       submitButton?.removeAttribute("aria-describedby");
       syncForm();
-      redirectTimer = setTimeout(() => {
-        if (!destroyed) triggerPartialLoad("login");
-      }, 1500);
     },
   };
 
-  // Setup password visibility toggles
-  setupPasswordToggles(form);
 
   // Setup agency autocomplete
   agencyAutocomplete = setupAgencyAutocomplete(container);
@@ -551,7 +519,7 @@ export const initializeRegister = (container, options = {}) => {
   // Handle form submission
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (destroyed || submitting || completed) return;
+    if (destroyed || submitting || completed || !available) return;
     await handleRegister(form, feedback, context);
   };
 
@@ -584,7 +552,6 @@ export const initializeRegister = (container, options = {}) => {
   // Cleanup function
   return () => {
     destroyed = true;
-    clearTimeout(redirectTimer);
     requestController.abort();
     captcha.destroy();
     agencyAutocomplete?.destroy();
