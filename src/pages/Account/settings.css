@@ -32,6 +32,10 @@
   line-height: 1.35;
 }
 
+.account-settings-content .settings-card-header h2 {
+  font-size: 1.125rem;
+}
+
 .settings-card-header p {
   margin: 0;
   font-size: var(--font-size-md);
