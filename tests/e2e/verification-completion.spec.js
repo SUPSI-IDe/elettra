@@ -12,6 +12,7 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
       const body = route.request().postDataJSON();
       expect(route.request().headers().authorization).toBeUndefined();
       expect(body.token).toBe(proof);
+      if (path.endsWith('/confirm') && slug !== 'confirm-email-change') expect(body.full_name).toBe('mrossi');
       posts.push(path);
       return route.fulfill({json:path.endsWith('/context') ?
         {email:'recipient@example.com',full_name:'Recipient',company_id:agency} : {status:'completed'}});
@@ -23,6 +24,9 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
     expect(posts).toEqual(['/auth/'+api+'/context']);
     await expect(form.locator('[name=email]')).toHaveValue('recipient@example.com');
     if (slug !== 'confirm-email-change') {
+      const displayName = form.getByLabel('Display name', {exact:true});
+      await expect(displayName).toHaveValue('Recipient');
+      await displayName.fill('  mrossi  ');
       await form.locator('[name=new_password]').fill('Recipient-Pass8!');
       await form.locator('[name=confirm_password]').fill('Recipient-Pass8!');
       if (slug === 'accept-invitation') await expect(form.locator('select')).toBeDisabled();

@@ -138,7 +138,7 @@ test('Account settings show name, verified email change and password in order', 
   const email = page.getByRole('region',{name:'Change email address',exact:true});
   await expect(page.getByRole('table',{name:'Linked companies'})).toHaveCount(0);
   await expect(profile.getByRole('textbox')).toHaveCount(1);
-  await expect(profile.getByLabel('Name',{exact:true})).toHaveValue(state.user.full_name);
+  await expect(profile.getByLabel('Display name',{exact:true})).toHaveValue(state.user.full_name);
   await expect(email.getByText(state.user.email,{exact:true})).toBeVisible();
   await expect(page.locator('input[type=email]')).toHaveCount(1);
   const selector = page.getByRole('combobox',{name:'Active company'});
@@ -152,7 +152,7 @@ test('Account settings show name, verified email change and password in order', 
   await expect(verify).toBeVisible();
   const color = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
   const background = await color(verify);
-  expect(background).toBe(await color(profile.getByRole('button',{name:'Save name'})));
+  expect(background).toBe(await color(profile.getByRole('button',{name:'Save display name'})));
   expect(background).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
   const [profileBox,emailBox,passwordBox] = await Promise.all([profile.boundingBox(),email.boundingBox(),password.boundingBox()]);
   expect(emailBox.y).toBeGreaterThanOrEqual(profileBox.y+profileBox.height);
@@ -179,8 +179,8 @@ test('Saving a name and requesting an email change use independent forms', async
   await page.goto('./#settings');
   const profile = page.getByRole('region', {name:'Profile',exact:true});
   const email = page.getByRole('region', {name:'Change email address',exact:true});
-  await profile.getByLabel('Name', {exact:true}).fill('Updated name');
-  await profile.getByRole('button', {name:'Save name'}).click();
+  await profile.getByLabel('Display name', {exact:true}).fill('Updated name');
+  await profile.getByRole('button', {name:'Save display name'}).click();
   await expect(page.locator('.user-name')).toHaveText('Updated name');
   expect(names).toEqual([{full_name:'Updated name'}]);
   expect(changes).toEqual([]);

@@ -21,8 +21,7 @@ try {
     ? route.fallback() : route.abort('blockedbyclient'));
   await mockTurnstile(page, {autoPass:true});
   await page.goto(origin+'/elettra/#register');
-  await page.locator('#register-first-name').fill('Synthetic');
-  await page.locator('#register-last-name').fill('Recipient');
+  await page.locator('#register-display-name').fill('Synthetic Recipient');
   await page.locator('#register-email').fill('journey@example.com');
   await page.locator('#register-agency').fill('Original');
   await page.locator('[data-role=agency-list] .autocomplete-item').first().click();

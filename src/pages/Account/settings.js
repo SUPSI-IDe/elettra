@@ -101,7 +101,7 @@ export const initializeSettings = async (root = document) => {
     const fullName = formData.get("full_name")?.toString().trim() || "";
 
     if (!fullName) {
-      updateFeedback(profileFeedback, t("settings.name_required"), "error");
+      updateFeedback(profileFeedback, t("account.display_name_required"), "error");
       return;
     }
 

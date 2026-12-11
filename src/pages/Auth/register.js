@@ -45,14 +45,13 @@ const setLoading = (form, isLoading, lockInputs = isLoading) => {
 // Handle registration form submission
 const handleRegister = async (form, feedback, context) => {
   const formData = new FormData(form);
-  const firstName = formData.get("first_name")?.toString().trim();
-  const lastName = formData.get("last_name")?.toString().trim();
+  const fullName = formData.get("full_name")?.toString().trim();
   const email = formData.get("email")?.toString().trim();
   const companyId = formData.get("agency_id")?.toString().trim(); // This is the UUID
 
   // Validation
-  if (!firstName || !lastName) {
-    showFeedback(feedback, t("register.name_required"), "error", "register.name_required");
+  if (!fullName) {
+    showFeedback(feedback, t("account.display_name_required"), "error", "account.display_name_required");
     return;
   }
 
@@ -75,9 +74,6 @@ const handleRegister = async (form, feedback, context) => {
 
   hideFeedback(feedback);
   context.setPending(true);
-
-  // Combine first and last name into full_name as expected by the API
-  const fullName = `${firstName} ${lastName}`;
 
   try {
     await registerUser({
@@ -214,9 +210,7 @@ export const initializeRegister = (container, options = {}) => {
     loginLink.addEventListener("click", handleLoginClick);
   }
 
-  // Focus first name input on load
-  const firstNameInput = form.querySelector("#register-first-name");
-  firstNameInput?.focus();
+  form.querySelector("#register-display-name")?.focus();
 
   // Cleanup function
   return () => {

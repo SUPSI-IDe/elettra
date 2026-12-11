@@ -16,40 +16,24 @@
         <form class="register-form" data-form="register">
           <div class="form-feedback" data-role="register-feedback" role="alert" aria-live="polite" tabindex="-1" hidden></div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="register-first-name" data-i18n="register.first_name">First Name</label>
-              <div class="input-wrapper">
-                <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                  <circle cx="12" cy="7" r="4"/>
-                </svg>
-                <input
-                  type="text"
-                  id="register-first-name"
-                  name="first_name"
-                  required
-                  autocomplete="given-name"
-                />
-              </div>
+          <div class="form-group">
+            <label for="register-display-name" data-i18n="account.display_name">Display name</label>
+            <div class="input-wrapper">
+              <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              <input
+                type="text"
+                id="register-display-name"
+                name="full_name"
+                required
+                autocomplete="nickname"
+                maxlength="200"
+                aria-describedby="display-name-help"
+              />
             </div>
-
-            <div class="form-group">
-              <label for="register-last-name" data-i18n="register.last_name">Last Name</label>
-              <div class="input-wrapper">
-                <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                  <circle cx="12" cy="7" r="4"/>
-                </svg>
-                <input
-                  type="text"
-                  id="register-last-name"
-                  name="last_name"
-                  required
-                  autocomplete="family-name"
-                />
-              </div>
-            </div>
+            <small id="display-name-help" data-i18n="register.display_name_help">You can use your name or a nickname.</small>
           </div>
 
           <div class="form-group">

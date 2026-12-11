@@ -45,7 +45,7 @@ export function registerAgencyDirectoryTests(test, expect) {
     await input(page).fill('Agency 123'); await expect(choice(page,123)).toBeVisible(); await expect(page.locator('#register-agency-id')).toHaveValue('');
     await expect(page.locator('[data-role="agency-network-preview"]')).toHaveAttribute('data-state','idle');
     await input(page).fill('not-an-agency'); await expect(page.locator('[data-role="agency-list"]')).toHaveText(translations.en['register.no_agencies']);
-    await input(page).press('Escape'); await page.locator('#register-first-name').focus(); await expect(input(page)).toHaveValue('');
+    await input(page).press('Escape'); await page.locator('#register-display-name').focus(); await expect(input(page)).toHaveValue('');
     expect(state.reads).toHaveLength(1); expect(state.previews).toHaveLength(1);
   });
   test('returning from login reuses the public catalog without another request', async ({page}) => {
@@ -62,7 +62,7 @@ export function registerAgencyDirectoryTests(test, expect) {
   });
   for(const kind of ['server','malformed'])test(`${kind} failure offers translated retry, preserves entered fields and never pretends the directory is empty`, async ({page}) => {
     const state=states.get(page); state.status=kind==='server'?503:200; state.malformed=kind==='malformed';
-    await state.start(false); await page.locator('#register-first-name').fill('Ada');
+    await state.start(false); await page.locator('#register-display-name').fill('Ada');
     const retry=page.locator('[data-role="agency-directory-retry"]'); await expect(retry).toBeEnabled(); await expect(input(page)).toBeDisabled();
     for(const lang of ['en','it','fr','de']) {
       await page.locator('.language-select').selectOption(lang);
@@ -71,7 +71,7 @@ export function registerAgencyDirectoryTests(test, expect) {
     }
     expect(await page.locator('body').innerText()).not.toContain('PRIVATE-CANARY');
     state.status=200;state.malformed=false; await retry.click();await expect(input(page)).toBeEnabled();
-    await expect(page.locator('#register-first-name')).toHaveValue('Ada');await expect(page.locator('[data-role="agency-directory-status"]')).toBeHidden();expect(state.reads).toHaveLength(2);
+    await expect(page.locator('#register-display-name')).toHaveValue('Ada');await expect(page.locator('[data-role="agency-directory-status"]')).toBeHidden();expect(state.reads).toHaveLength(2);
   });
   test('429 waits for Retry-After without automatic retries before enabling manual retry', async ({page}) => {
     const state=states.get(page); state.status=429; state.headers={'Retry-After':'2'};

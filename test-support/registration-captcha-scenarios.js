@@ -46,8 +46,7 @@ export function registerRegistrationCaptchaTests(test, expect) {
       }
     });
     fixture.fill = async () => {
-      await page.locator("#register-first-name").fill("Ada");
-      await page.locator("#register-last-name").fill("Rossi");
+      await page.getByLabel("Display name", {exact:true}).fill("  mrossi  ");
       await page.locator("#register-email").fill("new@example.com");
       await page.locator("#register-agency").fill("Trasporti");
       await page.locator('[data-role="agency-list"] .autocomplete-item').filter({ hasText: agency.agency_name }).click();
@@ -83,7 +82,7 @@ export function registerRegistrationCaptchaTests(test, expect) {
     await expect(page.locator('[data-role="register-feedback"]')).toHaveAttribute("data-tone", "success");
     await expect(page.locator('[data-action="submit-register"]')).toBeDisabled();
     expect(fixture.posts).toEqual([{
-      full_name: "Ada Rossi", email: "new@example.com", company_id: agency.id, language: "en",
+      full_name: "mrossi", email: "new@example.com", company_id: agency.id, language: "en",
       captcha_token: captchaTestToken,
     }]);
     expect(await page.evaluate(token =>
@@ -193,13 +192,13 @@ export function registerRegistrationCaptchaTests(test, expect) {
     const fixture = fixtures.get(page);
     await fixture.fill();
     await fixture.solve();
-    await page.locator("#register-first-name").fill(" ");
+    await page.locator("#register-display-name").fill(" ");
     await page.locator('[data-action="submit-register"]').click();
-    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.en["register.name_required"]);
+    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.en["account.display_name_required"]);
     expect(fixture.posts).toEqual([]);
     expect(await page.evaluate(() => window.captchaInstances.length)).toBe(1);
     await page.locator(".language-select").selectOption("it");
-    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.it["register.name_required"]);
+    await expect(page.locator('[data-role="register-feedback"]')).toHaveText(translations.it["account.display_name_required"]);
     await expect(page.locator('[data-action="submit-register"]')).toBeDisabled();
   });
 

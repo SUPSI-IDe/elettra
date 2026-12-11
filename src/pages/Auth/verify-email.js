@@ -72,6 +72,7 @@ export function initializeVerification(container, slug) {
     const body = {token};
     if (account) {
       const { full_name, company_id, new_password, confirm_password } = form.elements;
+      if (!full_name.value.trim()) { message = "account.display_name_required"; paint(); return; }
       if (new_password.value !== confirm_password.value) { message = "recovery.mismatch"; paint(); return; }
       Object.assign(body, {full_name: full_name.value.trim(), company_id: company_id.value,
         new_password: new_password.value, confirm_password: confirm_password.value, language: getCurrentLang()});
