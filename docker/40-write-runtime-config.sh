@@ -48,10 +48,16 @@ if [ -n "$turnstile_mode$turnstile_site_key" ]; then
   esac
 fi
 
+case "${PERSONAL_WORKSPACES_ENABLED:-false}" in
+  true) workspace_json=',"PERSONAL_WORKSPACES_ENABLED":true' ;;
+  false) workspace_json='' ;;
+  *) echo "PERSONAL_WORKSPACES_ENABLED must be true or false." >&2; exit 1 ;;
+esac
+
 umask 022
 if [ -n "$turnstile_mode" ]; then
-  printf '{"CARTO_API_KEY":"%s","TURNSTILE_MODE":"%s","TURNSTILE_SITE_KEY":"%s"}\n' \
-    "$carto_api_key" "$turnstile_mode" "$turnstile_site_key" > "$runtime_config_path"
+  printf '{"CARTO_API_KEY":"%s","TURNSTILE_MODE":"%s","TURNSTILE_SITE_KEY":"%s"%s}\n' \
+    "$carto_api_key" "$turnstile_mode" "$turnstile_site_key" "$workspace_json" > "$runtime_config_path"
 else
-  printf '{"CARTO_API_KEY":"%s"}\n' "$carto_api_key" > "$runtime_config_path"
+  printf '{"CARTO_API_KEY":"%s"%s}\n' "$carto_api_key" "$workspace_json" > "$runtime_config_path"
 fi

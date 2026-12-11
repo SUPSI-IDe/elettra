@@ -1,3 +1,8 @@
+import { currentWorkspace, workspaceCacheKey } from './workspace-context.js';
+
+const dataStorage = () => currentWorkspace() ? sessionStorage : localStorage;
+const readData = key => dataStorage().getItem(workspaceCacheKey(key));
+
 const CURRENT_USER_KEY = 'cache.currentUser.id';
 const CURRENT_AGENCY_KEY = 'cache.currentUser.agencyId';
 const OWNED_BUSES_KEY = 'cache.buses.owned';
@@ -22,7 +27,7 @@ const safeParse = (value, fallback) => {
 
 const safeSetItem = (key, value) => {
     try {
-        localStorage.setItem(key, value);
+        dataStorage().setItem(workspaceCacheKey(key), value);
     } catch {
         // non-fatal
     }
@@ -51,7 +56,7 @@ export const getCurrentUserId = () => {
         return currentUserId;
     }
 
-    const stored = localStorage.getItem(CURRENT_USER_KEY) ?? '';
+    const stored = readData(CURRENT_USER_KEY) ?? '';
     currentUserId = typeof stored === 'string' ? stored : '';
     currentUserResolved = true;
     return currentUserId;
@@ -64,7 +69,7 @@ export const setCurrentAgencyId = (id = '') => {
     currentAgencyId = typeof id === 'string' ? id : String(id ?? '');
     currentAgencyResolved = true;
     if (currentAgencyId) safeSetItem(CURRENT_AGENCY_KEY, currentAgencyId);
-    else safeRemoveItem(localStorage, CURRENT_AGENCY_KEY);
+    else safeRemoveItem(dataStorage(), workspaceCacheKey(CURRENT_AGENCY_KEY));
     return currentAgencyId;
 };
 
@@ -73,7 +78,7 @@ export const getCurrentAgencyId = () => {
         return currentAgencyId;
     }
 
-    const stored = localStorage.getItem(CURRENT_AGENCY_KEY) ?? '';
+    const stored = readData(CURRENT_AGENCY_KEY) ?? '';
     currentAgencyId = typeof stored === 'string' ? stored : '';
     currentAgencyResolved = true;
     return currentAgencyId;
@@ -85,7 +90,7 @@ let ownedBusesResolved = false;
 const normalizeArray = (value) => (Array.isArray(value) ? value : []);
 
 const readStoredOwnedBuses = () =>
-    normalizeArray(safeParse(localStorage.getItem(OWNED_BUSES_KEY), []));
+    normalizeArray(safeParse(readData(OWNED_BUSES_KEY), []));
 
 export const setOwnedBuses = (buses = []) => {
     ownedBuses = normalizeArray(buses);
@@ -112,7 +117,7 @@ export const getOwnedBuses = () => {
     }
 
     const storedList = normalizeArray(
-        safeParse(localStorage.getItem(BUSES_LIST_KEY), []),
+        safeParse(readData(BUSES_LIST_KEY), []),
     );
     const userId = getCurrentUserId();
 
@@ -185,7 +190,7 @@ export const getModelsById = () => {
         return modelsById;
     }
     modelsById = toObject(
-        safeParse(localStorage.getItem(BUS_MODELS_BY_ID_KEY), {}),
+        safeParse(readData(BUS_MODELS_BY_ID_KEY), {}),
     );
     return modelsById;
 };
@@ -194,7 +199,7 @@ export const getBusesById = () => {
     if (busesById !== null) {
         return busesById;
     }
-    busesById = toObject(safeParse(localStorage.getItem(BUSES_BY_ID_KEY), {}));
+    busesById = toObject(safeParse(readData(BUSES_BY_ID_KEY), {}));
     return busesById;
 };
 
@@ -203,19 +208,19 @@ export const getBusesByModelId = () => {
         return busesByModelId;
     }
     busesByModelId = toObject(
-        safeParse(localStorage.getItem(BUSES_BY_MODEL_ID_KEY), {}),
+        safeParse(readData(BUSES_BY_MODEL_ID_KEY), {}),
     );
     return busesByModelId;
 };
 
 export const writeFlash = (message = '') => {
     if (!message) {
-        safeRemoveItem(sessionStorage, FLASH_KEY);
+        safeRemoveItem(sessionStorage, workspaceCacheKey(FLASH_KEY));
         return;
     }
 
     try {
-        sessionStorage.setItem(FLASH_KEY, message);
+        sessionStorage.setItem(workspaceCacheKey(FLASH_KEY), message);
     } catch {
         // non-fatal
     }
@@ -223,11 +228,11 @@ export const writeFlash = (message = '') => {
 
 export const readFlash = () => {
     try {
-        const stored = sessionStorage.getItem(FLASH_KEY);
+        const stored = sessionStorage.getItem(workspaceCacheKey(FLASH_KEY));
         if (!stored) {
             return null;
         }
-        sessionStorage.removeItem(FLASH_KEY);
+        sessionStorage.removeItem(workspaceCacheKey(FLASH_KEY));
         return stored;
     } catch {
         return null;
@@ -267,16 +272,13 @@ export const nextBusName = () => {
  */
 export const clearDataCache = () => {
     // Clear localStorage cache
-    safeRemoveItem(localStorage, OWNED_BUSES_KEY);
-    safeRemoveItem(localStorage, BUSES_LIST_KEY);
-    safeRemoveItem(localStorage, BUSES_BY_ID_KEY);
-    safeRemoveItem(localStorage, BUS_MODELS_LIST_KEY);
-    safeRemoveItem(localStorage, BUS_MODELS_BY_ID_KEY);
-    safeRemoveItem(localStorage, BUSES_BY_MODEL_ID_KEY);
-    safeRemoveItem(localStorage, CURRENT_USER_KEY);
-    safeRemoveItem(localStorage, CURRENT_AGENCY_KEY);
+    for (const key of [OWNED_BUSES_KEY, BUSES_LIST_KEY, BUSES_BY_ID_KEY, BUS_MODELS_LIST_KEY,
+                       BUS_MODELS_BY_ID_KEY, BUSES_BY_MODEL_ID_KEY, CURRENT_USER_KEY, CURRENT_AGENCY_KEY]) {
+        safeRemoveItem(localStorage, key);
+        if (currentWorkspace()) safeRemoveItem(sessionStorage, workspaceCacheKey(key));
+    }
     safeRemoveItem(localStorage, 'cache.activeYearlyAnalysis');
-    safeRemoveItem(globalThis.sessionStorage, FLASH_KEY);
+    safeRemoveItem(globalThis.sessionStorage, workspaceCacheKey(FLASH_KEY));
 
     // Clear agency centroid cache
     try {

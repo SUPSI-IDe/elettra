@@ -1,4 +1,5 @@
 import "./settings.css";
+import { currentWorkspace } from "../../workspace-context.js";
 import {
   changePassword,
   fetchAgencyById,
@@ -34,6 +35,7 @@ const resolveDisplayName = (user) =>
 const resolveAgencyName = async (user) => {
   if (user.agency_scope === "global") return "";
   const companyId = user.company_id;
+  if (currentWorkspace()?.owner === user.id) return currentWorkspace().items.find(item => item.agency_id === companyId)?.agency_name ?? "";
   const cachedAgencyName =
     localStorage.getItem("user_company") ||
     localStorage.getItem("user_agency_name") ||

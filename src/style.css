@@ -558,6 +558,29 @@ body {
   display: none;
 }
 
+#workspace-selector {
+  max-width: min(12rem, 28vw);
+  min-width: 0;
+  padding: .2rem;
+  font: inherit;
+  color: var(--text-main);
+  background: var(--bg-white, white);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+}
+.workspace-error {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  width: max-content;
+  max-width: 18rem;
+  padding: .6rem;
+  background: white;
+  color: var(--text-main);
+  box-shadow: 0 2px 8px #0002;
+}
+
 .user-menu-toggle {
   display: flex;
   align-items: center;

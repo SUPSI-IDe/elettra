@@ -1,3 +1,4 @@
+import { currentWorkspace, isWorkspaceRequest, workspaceRequired, workspaceSignal } from '../workspace-context.js';
 import { API_ROOT } from "../config.js";
 
 export const readAccessToken = () =>
@@ -36,7 +37,6 @@ export const installAuthRedirectHandler = (onUnauthorized) => {
   }
 
   globalThis.fetch = async (input, init) => {
-    const response = await nativeFetch(input, init);
     const url =
       typeof input === "string"
         ? input
@@ -49,6 +49,20 @@ export const installAuthRedirectHandler = (onUnauthorized) => {
         undefined
     );
 
+    let options = init;
+    let signal;
+    if (workspaceRequired() && isWorkspaceRequest(input, API_ROOT, globalThis.location.href)) {
+      const workspace = currentWorkspace();
+      if (!workspace || headers.get("Authorization") !== `Bearer ${workspace.token}` ||
+          workspace.token !== readAccessToken()) throw new DOMException("Workspace unavailable", "AbortError");
+      const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
+      signal = callerSignal ? AbortSignal.any([workspaceSignal(), callerSignal]) : workspaceSignal();
+      signal.throwIfAborted();
+      headers.set("X-Workspace-ID", workspace.active.id);
+      options = { ...init, headers, signal, cache: "no-store" };
+    }
+    const response = await nativeFetch(input, options);
+    signal?.throwIfAborted();
     if (shouldRedirectUnauthorizedResponse({
       url,
       headers,

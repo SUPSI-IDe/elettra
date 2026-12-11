@@ -1,3 +1,5 @@
+import { getCurrentAgencyId } from '../store.js';
+import { currentWorkspace, workspaceCacheKey } from '../workspace-context.js';
 /**
  * Agency location resolver using GTFS data.
  * Calculates the centroid of all stops from the agency's routes.
@@ -9,6 +11,7 @@ import { authHeaders, API_ROOT } from "../api/client";
 export const DEFAULT_LOCATION = { lat: 46.8182, lon: 8.2275, name: "Switzerland" };
 
 // Cache key prefix
+const centroidStorage = () => currentWorkspace() ? sessionStorage : localStorage;
 const CACHE_KEY_PREFIX = "cache.agencyCentroid.";
 
 /**
@@ -107,7 +110,7 @@ const getCachedCentroid = (agencyId) => {
   if (!agencyId) return null;
 
   try {
-    const cached = localStorage.getItem(`${CACHE_KEY_PREFIX}${agencyId}`);
+    const cached = centroidStorage().getItem(workspaceCacheKey(`${CACHE_KEY_PREFIX}${agencyId}`));
     if (!cached) return null;
 
     const parsed = JSON.parse(cached);
@@ -135,8 +138,8 @@ const cacheCentroid = (agencyId, location) => {
   if (!agencyId || !location) return;
 
   try {
-    localStorage.setItem(
-      `${CACHE_KEY_PREFIX}${agencyId}`,
+    centroidStorage().setItem(
+      workspaceCacheKey(`${CACHE_KEY_PREFIX}${agencyId}`),
       JSON.stringify(location)
     );
   } catch {
@@ -247,7 +250,7 @@ export const getAgencyCentroid = async (agencyId) => {
  * @returns {Promise<{ lat: number, lon: number, name: string }>}
  */
 export const getUserAgencyCentroid = async () => {
-  const agencyId = localStorage.getItem("cache.currentUser.agencyId") || "";
+  const agencyId = getCurrentAgencyId();
   return getAgencyCentroid(agencyId);
 };
 
@@ -258,7 +261,7 @@ export const getUserAgencyCentroid = async () => {
  * @returns {{ lat: number, lon: number, name: string }}
  */
 export const getUserAgencyCentroidSync = () => {
-  const agencyId = localStorage.getItem("cache.currentUser.agencyId") || "";
+  const agencyId = getCurrentAgencyId();
   if (!agencyId) {
     return DEFAULT_LOCATION;
   }
@@ -274,7 +277,7 @@ export const getUserAgencyCentroidSync = () => {
 export const clearCachedCentroid = (agencyId) => {
   if (!agencyId) return;
   try {
-    localStorage.removeItem(`${CACHE_KEY_PREFIX}${agencyId}`);
+    centroidStorage().removeItem(workspaceCacheKey(`${CACHE_KEY_PREFIX}${agencyId}`));
   } catch {
     // Ignore
   }

@@ -94,6 +94,7 @@
                 <span class="user-name" data-role="user-name"></span>
                 <span class="user-separator">|</span>
                 <span class="user-company" data-role="user-company"></span>
+                <select id="workspace-selector" aria-label="Active company" data-i18n-aria-label="workspace.active" hidden></select>
               </div>
             </div>
             <button class="user-menu-toggle" aria-expanded="false" aria-haspopup="true" aria-label="User menu" data-i18n-aria-label="common.user_menu">
@@ -101,6 +102,7 @@
                 <path d="M3 5L8 10L13 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
               </svg>
             </button>
+            <span class="workspace-error" data-role="workspace-error" role="alert" data-i18n="workspace.switch_failed" hidden></span>
             <div class="user-menu-dropdown" hidden>
               <div class="dropdown-user-info">
                 <span class="dropdown-email" data-role="user-email"></span>

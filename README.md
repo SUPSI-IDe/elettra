@@ -42,6 +42,19 @@ outbound Cloudflare access and do not provide real bot detection. Follow the
 [Turnstile setup and flow](docs/technical/turnstile.md) before testing registration
 or a challenged login.
 
+## Personal company workspaces
+
+Enable `PERSONAL_WORKSPACES_ENABLED=true` on the frontend container together with
+`personal_workspaces_enabled: true` on the migrated backend. For the Vite development
+server, use `VITE_PERSONAL_WORKSPACES_ENABLED=true`. Deployments using the single-company
+backend use the default setting of false.
+
+An ordinary account selects its active company in the upper-right account area.
+Each tab remembers its selection. Changing company reloads the current section
+and opens its list when leaving a detail or editor. The saved preference supplies
+the default for a new tab. If the workspace directory is unavailable, the session
+offers a retry before displaying private data.
+
 ## Supervisor workspace
 
 Verified supervisor accounts enter a dedicated read-only workspace, with

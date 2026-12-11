@@ -1,4 +1,7 @@
 const messages = {
+  "workspace.active": ["Active company", "Azienda attiva", "Entreprise active", "Aktives Unternehmen"],
+  "workspace.discard": ["Discard unsaved changes and switch to {company}?", "Scartare le modifiche non salvate e passare a {company}?", "Abandonner les modifications non enregistrées et passer à {company} ?", "Ungespeicherte Änderungen verwerfen und zu {company} wechseln?"],
+  "workspace.switch_failed": ["Could not switch company. Try again.", "Cambio di azienda non riuscito. Riprova.", "Impossible de changer d’entreprise. Réessayez.", "Unternehmen konnte nicht gewechselt werden. Bitte erneut versuchen."],
   "session.scope.global": ["Global supervision", "Supervisione globale", "Supervision globale", "Globale Aufsicht"],
   "session.scope.global_description": ["This supervisor account has no agency affiliation.", "Questo account supervisore non è associato a un’agenzia.", "Ce compte de supervision n’est rattaché à aucune agence.", "Dieses Aufsichtskonto ist keiner Agentur zugeordnet."],
   "supervision.title": ["Supervision", "Supervisione", "Supervision", "Aufsicht"],

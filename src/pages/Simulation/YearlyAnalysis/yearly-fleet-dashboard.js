@@ -1,3 +1,4 @@
+import { workspaceSignal } from '../../../workspace-context.js';
 import { getCurrentLang, t } from '../../../i18n';
 import { escapeHtml } from '../../../utils/html.js';
 import { formatNumber as n, formatChf as chf } from '../../../utils/number-format.js';
@@ -581,7 +582,7 @@ export function createYearlyFleetDashboard({ features, model, predictionRuns, on
     autosave.queue(payload()); void autosave.flush();
   };
   const beforeUnload = event => {
-    if (!autosave.unsaved) return;
+    if (workspaceSignal().aborted || !autosave.unsaved) return;
     void autosave.flush();
     event.preventDefault(); event.returnValue = '';
   };

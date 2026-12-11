@@ -1,3 +1,4 @@
+import { workspaceRouteScope } from './workspace-context.js';
 const WINDOW_ROUTE_STATE_PREFIX = "elettra:route:";
 export const SESSION_AUTHENTICATED_EVENT = "session:authenticated";
 export const SESSION_CHANGED_EVENT = "session:changed";
@@ -31,7 +32,7 @@ export const openPartialInNewTab = (slug, detail = {}) => {
     }
 
     popup.name = `${WINDOW_ROUTE_STATE_PREFIX}${JSON.stringify({
-        slug,
+        slug, workspace: workspaceRouteScope(),
         options: normalizeRouteOptions(detail),
     })}`;
 
@@ -55,7 +56,7 @@ export const consumeWindowRouteState = (slug = "") => {
             return null;
         }
         window.name = "";
-        return normalizeRouteOptions(payload?.options ?? {});
+        return (payload?.workspace || "") === workspaceRouteScope() ? normalizeRouteOptions(payload?.options ?? {}) : null;
     } catch {
         window.name = "";
         return null;

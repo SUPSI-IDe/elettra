@@ -1,3 +1,5 @@
+import { workspaceRouteScope } from './workspace-context.js';
+import { workspaceLanding } from './workspace-switcher.js';
 import { captureRecoveryToken, isRecoveryRoute, getRecoveryRevision } from "./utils/recovery-token.js";
 import { initializeResetPassword } from "./pages/Auth/reset-password.js";
 import { initializeForgotPassword } from "./pages/Auth/forgot-password.js";
@@ -339,7 +341,7 @@ export const initializeNavigation = (root = document) => {
     if (hashAction !== "none") {
       const hash = buildHash(resolvedSlug, routeOptions);
       const method = hashAction === "replace" ? "replaceState" : "pushState";
-      history[method]({ route: { slug: resolvedSlug, options: routeOptions } }, "", `#${hash}`);
+      history[method]({ workspace: workspaceRouteScope(), route: { slug: resolvedSlug, options: routeOptions } }, "", `#${hash}`);
     }
 
     return loadPartial(resolvedSlug, loaderOptions).then((state) => {
@@ -449,7 +451,9 @@ export const initializeNavigation = (root = document) => {
   const defaultSlug = resolveRoute("");
   const initialSlug = fromHistory?.slug || fromHash?.slug || defaultSlug;
   const initialOptions = fromHistory?.options || fromWindow || fromHash?.options || {};
-  loadAndInitialize(initialSlug, initialOptions, { hashAction: "replace" });
+  const foreignHistory = state => state?.route && (state.workspace || "") !== workspaceRouteScope();
+  const stale = foreignHistory(history.state);
+  loadAndInitialize(stale ? workspaceLanding(initialSlug) : initialSlug, stale ? {} : initialOptions, { hashAction: "replace" });
 
   document.addEventListener("partial:request", (event) => {
     const detail = event.detail ?? {};
@@ -467,7 +471,7 @@ export const initializeNavigation = (root = document) => {
   document.addEventListener("supervision:view-changed", event => {
     if (currentRoute.slug !== "supervision" || getSessionRole() !== "supervisor") return;
     currentRoute.options.view = supervisionView(event.detail?.view);
-    history.replaceState({ route: currentRoute }, "", `#${buildHash("supervision", currentRoute.options)}`);
+    history.replaceState({ workspace: workspaceRouteScope(), route: currentRoute }, "", `#${buildHash("supervision", currentRoute.options)}`);
     updateShellActiveState("supervision");
   });
 
@@ -490,6 +494,10 @@ export const initializeNavigation = (root = document) => {
   });
 
   window.addEventListener("popstate", (event) => {
+    if (foreignHistory(event.state)) {
+      loadAndInitialize(workspaceLanding(event.state.route.slug), {}, { hashAction: "replace", force: true });
+      return;
+    }
     const fromHash = parseHash();
     const fromHistoryState = event.state?.route?.slug &&
       (fromHash?.slug !== "supervision-detail" || (event.state.route.slug === fromHash.slug && event.state.route.options?.kind === fromHash.options.kind && event.state.route.options?.id === fromHash.options.id))

@@ -4,10 +4,10 @@ export function createRuntimeConfigLoader({
   fetchImpl = (...args) => fetch(...args),
 } = {}) {
   let pending;
-  return () => {
+  return ({ required = false } = {}) => {
     if (!pending) {
       pending = Promise.resolve()
-        .then(() => fetchImpl(`${baseUrl}runtime-config.json`, { cache: "no-store" }))
+        .then(() => fetchImpl(`${baseUrl}runtime-config.json`, { cache: "no-store", signal: AbortSignal.timeout(8000) }))
         .then((response) => {
           if (!response.ok) throw new Error("Runtime configuration unavailable");
           return response.json();
@@ -18,12 +18,12 @@ export function createRuntimeConfigLoader({
           }
           return config;
         })
-        .catch(() => {
+        .catch(error => {
           pending = undefined;
-          return {};
+          throw error;
         });
     }
-    return pending;
+    return required ? pending : pending.catch(() => ({}));
   };
 }
 
