@@ -115,7 +115,9 @@ export function registerInspectionTests(test, expect) {
    await expect(content(page)).toContainText('Historical Alpha');
   }
   expect(state.requests.length).toBe(before);
-  await page.locator('[data-inspect="workspace"]').click();await tab(page,'runs');
+  await page.locator('[data-inspect="workspace"]').click();
+  await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy','false');
+  await tab(page,'runs');
   await page.locator('[name="agency_context_source"]').selectOption('preserved_before_global_scope');
   await page.locator('[data-monitor="list-filters"] button').click();
   await expect(rows(page)).toHaveCount(1);await expect(rows(page)).toContainText('Historical Alpha');
