@@ -1,7 +1,7 @@
 import "./settings.css";
 import { verificationRequest } from "../../api/email-verification.js";
 import { getCurrentLang } from "../../i18n/index.js";
-import { initializeCompanySettings, renderLinkedCompanies } from "./workspace-settings.js";
+import { renderLinkedCompanies } from "./workspace-settings.js";
 import { currentWorkspace } from "../../workspace-context.js";
 import {
   changePassword,
@@ -10,6 +10,7 @@ import {
   updateCurrentUser,
 } from "../../api/user";
 import {
+  canManageCompanies,
   handleUnauthorizedSession,
   refreshSessionUserInfo,
   requireNewLogin,
@@ -78,6 +79,7 @@ const fillForms = async (section, user) => {
       if (agencyName) renderLinkedCompanies(section, [{ agency_name: agencyName }]);
     }
   }
+  section.querySelector('[data-role="manage-companies"]').hidden = !canManageCompanies(user);
   const scope = section.querySelector('[data-role="settings-scope"]');
   if (scope) scope.hidden = user.agency_scope !== "global";
 };
@@ -113,9 +115,6 @@ export const initializeSettings = async (root = document) => {
     currentUser = normalizeSessionUser(await fetchCurrentUser({ signal: controller.signal }));
     if (!active()) return () => controller.abort();
     await fillForms(section, currentUser);
-    if (active() && currentWorkspace()?.owner === currentUser.id && currentUser.role !== 'supervisor') {
-      initializeCompanySettings(section, currentUser, token, controller.signal);
-    }
     if (!active()) return () => controller.abort();
     toggleFormDisabled(profileForm, false);
     toggleFormDisabled(passwordForm, false);

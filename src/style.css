@@ -637,7 +637,8 @@ body {
   padding: var(--space-xs) 0;
 }
 
-.user-menu-dropdown[hidden] {
+.user-menu-dropdown[hidden],
+.user-menu-dropdown button[hidden] {
   display: none;
 }
 

@@ -1,6 +1,7 @@
 const messages = {
   "workspace.companies": ["My companies", "Le mie aziende", "Mes entreprises", "Meine Unternehmen"],
   "workspace.personal": ["Each company has its own private workspace.", "Per ogni azienda hai uno spazio di lavoro personale.", "Chaque entreprise dispose de son propre espace de travail privé.", "Für jedes Unternehmen haben Sie einen eigenen privaten Arbeitsbereich."],
+  "workspace.manage": ["Manage companies", "Gestisci aziende", "Gérer les entreprises", "Unternehmen verwalten"],
   "workspace.linked": ["Linked companies", "Aziende collegate", "Entreprises associées", "Verknüpfte Unternehmen"],
   "workspace.search_company": ["Search by name or GTFS ID", "Cerca per nome o codice GTFS", "Rechercher par nom ou identifiant GTFS", "Nach Name oder GTFS-ID suchen"],
   "workspace.company_to_add": ["Company to add", "Azienda da aggiungere", "Entreprise à ajouter", "Hinzuzufügendes Unternehmen"],

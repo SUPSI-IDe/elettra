@@ -19,6 +19,10 @@ let sessionNotice = null;
 let retiredWorkspace = false;
 
 export const getSessionUser = () => identity.get(readAccessToken());
+export const canManageCompanies = (user = getSessionUser()) => {
+  const context = currentWorkspace();
+  return Boolean(user && user.role !== 'supervisor' && context?.owner === user.id && context.token === readAccessToken());
+};
 export const getSessionRole = () => getSessionUser()?.role ?? null;
 export const isAuthenticated = () => Boolean(getSessionUser());
 export const getSessionNotice = () => sessionNotice;
@@ -33,6 +37,7 @@ const updateUI = (user = getSessionUser(), company = localStorage.getItem("user_
   if (!elements) return;
   const loggedIn = Boolean(user);
   renderWorkspaceSelector(user);
+  if (elements.myCompanies) elements.myCompanies.hidden = !canManageCompanies(user);
   if (elements.loginButton) elements.loginButton.hidden = loggedIn;
   if (elements.userMenu) elements.userMenu.hidden = !loggedIn;
   if (elements.userName) elements.userName.textContent = user?.full_name || user?.email || "";
@@ -201,6 +206,7 @@ const initializeUserMenu = () => {
   document.addEventListener("click", event => { if (!menu.contains(event.target)) close(); });
   dropdown.addEventListener("click", event => {
     const action = event.target.closest("button[data-action]")?.dataset.action;
+    if (action === "my-companies" && canManageCompanies()) { close(); triggerPartialLoad("companies"); }
     if (action === "logout") { close(); void logoutSession(); }
     if (action === "account-settings") { close(); triggerPartialLoad("settings"); }
   });
@@ -211,6 +217,7 @@ export const initializeSession = async loginButton => {
   elements = { loginButton, userMenu: menu,
     userName: menu?.querySelector('[data-role="user-name"]'), userCompany: menu?.querySelector('[data-role="user-company"]'),
     separator: menu?.querySelector(".user-separator"), userEmail: menu?.querySelector('[data-role="user-email"]'),
+    myCompanies: menu?.querySelector('[data-action="my-companies"]'),
     roleBadge: menu?.querySelector('[data-role="session-role"]'),
   };
   updateUI(null);

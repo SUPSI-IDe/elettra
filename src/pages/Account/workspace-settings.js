@@ -27,12 +27,17 @@ export function renderLinkedCompanies(section, companies, activeId) {
   table.hidden = false;
 }
 
-export function initializeCompanySettings(section, user, token, pageSignal) {
+export function initializeCompanyPage(root, user, token) {
+  const section = root.querySelector('.companies-page');
+  const context = currentWorkspace();
+  if (!section || !user || context?.owner !== user.id || context.token !== token) return;
+  const controller = new AbortController();
+  renderLinkedCompanies(section, context.items, context.active.id);
   const card = section.querySelector('.settings-workspaces');
   const form = card.querySelector('form');
   const submit = form.querySelector('[type="submit"]');
   const feedback = form.querySelector('[data-role="company-feedback"]');
-  const signal = AbortSignal.any([pageSignal, workspaceSignal()]);
+  const signal = AbortSignal.any([controller.signal, workspaceSignal()]);
   const active = () => !signal.aborted && card.isConnected && readAccessToken() === token && currentWorkspace()?.owner === user.id;
   let selectedId = '';
   let saving = false;
@@ -86,5 +91,5 @@ export function initializeCompanySettings(section, user, token, pageSignal) {
       }
     }
   }, { signal });
-  card.hidden = false;
+  return () => controller.abort();
 }

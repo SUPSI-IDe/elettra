@@ -11,7 +11,7 @@ const parents = {
 };
 
 export const workspaceLanding = slug => parents[slug] ||
-  (['buses','custom-stops','shifts','simulation-runs','yearly-analysis-runs','analysis-comparison','settings','about'].includes(slug) ? slug : 'home');
+  (['buses','custom-stops','shifts','simulation-runs','yearly-analysis-runs','analysis-comparison','settings','companies','about'].includes(slug) ? slug : 'home');
 
 export function renderWorkspaceSelector(user) {
   const select = document.querySelector('#workspace-selector');

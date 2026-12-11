@@ -22,3 +22,12 @@ test("protected deep links are preserved only with an active session", () => {
   assert.equal(resolveRouteSlug("about", true, "analyst"), "about");
   assert.equal(resolveRouteSlug("about", false), "about");
 });
+
+test("company management requires an ordinary account with personal workspaces", () => {
+  for (const role of ["analyst", "viewer", "admin"]) {
+    assert.equal(resolveRouteSlug("companies", true, role, true, true), "companies");
+    assert.equal(resolveRouteSlug("companies", true, role), "settings");
+  }
+  assert.equal(resolveRouteSlug("companies", true, "supervisor", true, true), "supervision");
+  assert.equal(resolveRouteSlug("companies", false), "login");
+});

@@ -56,8 +56,10 @@ try {
   await page.locator('#login-password').fill(password);
   await page.locator('[data-action=submit-login]').click();
   await expect(page.locator('#workspace-selector')).toBeVisible();
-  await page.goto(origin+'/elettra/#settings');
-  const card = page.getByRole('region',{name:'My companies'});
+  await page.locator('.user-menu-toggle').click();
+  await page.getByRole('button',{name:'My companies'}).click();
+  await expect(page).toHaveURL(/#companies$/);
+  const card = page.getByRole('region',{name:'Add company'});
   await card.getByRole('combobox').click();
   await card.locator('[role=option][data-agency-id="'+second+'"]').click();
   await card.getByRole('button',{name:'Add company'}).click();

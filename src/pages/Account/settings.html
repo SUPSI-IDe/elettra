@@ -57,6 +57,7 @@
           <thead><tr><th scope="col" id="settings-linked-title" data-i18n="workspace.linked">Linked companies</th></tr></thead>
           <tbody data-role="owned-companies"></tbody>
         </table>
+        <a href="#companies" data-role="manage-companies" data-i18n="workspace.manage" hidden>Manage companies</a>
 
         <div class="form-actions">
           <button type="submit" data-i18n="settings.profile_submit">Save profile</button>
@@ -141,24 +142,5 @@
       </form>
     </section>
 
-    <section class="settings-card settings-workspaces" aria-labelledby="settings-companies-title" hidden>
-      <header class="settings-card-header">
-        <h2 id="settings-companies-title" data-i18n="workspace.companies">My companies</h2>
-        <p class="card-subtitle" data-i18n="workspace.personal">Each company has its own private workspace.</p>
-      </header>
-      <div class="settings-company-picker">
-        <form data-form="add-workspace">
-          <div class="form-group">
-            <label for="settings-add-company" data-i18n="workspace.company_to_add">Company to add</label>
-            <div data-agency-input="settings-add-company"></div>
-          </div>
-          <div class="form-actions">
-            <button type="submit" data-i18n="workspace.add" disabled>Add company</button>
-          </div>
-          <p data-role="company-feedback" class="form-feedback" role="status" aria-live="polite" hidden></p>
-        </form>
-        <aside class="agency-network-preview" data-role="agency-network-preview" data-state="idle" aria-live="polite"></aside>
-      </div>
-    </section>
   </main>
 </section>

@@ -10,7 +10,7 @@ const ORDINARY_ROLES = new Set(["admin", "analyst", "viewer"]);
 export const defaultWorkspace = role => role === "supervisor" ? "supervision" : "home";
 
 // Use the same destination for startup, in-app navigation and browser history.
-export const resolveRouteSlug = (slug, authenticated, role = null, hasToken = authenticated) => {
+export const resolveRouteSlug = (slug, authenticated, role = null, hasToken = authenticated, personalCompanies = false) => {
   if (["forgot-password", "reset-password", "resend-verification", "verify-email", "accept-invitation", "confirm-email-change"].includes(slug)) return slug;
   if (!authenticated || (!ORDINARY_ROLES.has(role) && role !== "supervisor")) {
     if (hasToken) return slug === "about" ? "about" : "session-unavailable";
@@ -20,5 +20,6 @@ export const resolveRouteSlug = (slug, authenticated, role = null, hasToken = au
   if (slug === "about" || slug === "settings") return slug;
   const home = defaultWorkspace(role);
   if (role === "supervisor") return slug === "supervision-detail" ? slug : home;
+  if (slug === "companies") return personalCompanies ? slug : "settings";
   return ORDINARY_ROUTES.has(slug) ? slug : home;
 };

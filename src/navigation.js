@@ -24,6 +24,7 @@ import { initializeLogin } from "./pages/Auth/login";
 import { initializeLanding } from "./pages/Auth/landing";
 import { initializeRegister } from "./pages/Auth/register";
 import { initializeAbout } from "./pages/About/about";
+import { initializeCompanyPage } from "./pages/Account/workspace-settings.js";
 import { initializeSettings } from "./pages/Account/settings";
 import { initializeHome } from "./pages/Home/home";
 import { initializeSupervisionEntry, initializeSessionUnavailable } from "./pages/Supervision/supervision-entry.js";
@@ -31,7 +32,7 @@ import { initializeInspection } from "./pages/Supervision/inspection.js";
 import { inspectionHash } from "./utils/inspection-target.js";
 import { supervisionView } from "./utils/supervision-views.js";
 import { applyTranslations, getCurrentLang, I18N_CHANGE_EVENT, t } from "./i18n";
-import { isAuthenticated, getSessionRole, getSessionUser } from "./api/session";
+import { isAuthenticated, getSessionRole, getSessionUser, canManageCompanies } from "./api/session";
 import { readAccessToken } from "./api/client.js";
 import { consumeWindowRouteState, normalizeRouteOptions, SESSION_CHANGED_EVENT } from "./events";
 import { resolveRouteSlug, defaultWorkspace } from "./utils/route-access";
@@ -48,6 +49,7 @@ const SHELL_SECTION_BY_SLUG = {
   "supervision-detail": "supervision",
   about: "about",
   settings: "settings",
+  companies: "settings",
   buses: "buses",
   "add-bus-model": "buses",
   "custom-stops": "custom-stops",
@@ -176,7 +178,7 @@ export const initializeNavigation = (root = document) => {
     const user = getSessionUser();
     return user ? `${user.id}:${user.role}:${user.company_id}` : "";
   };
-  const resolveRoute = slug => resolveRouteSlug(slug, isAuthenticated(), getSessionRole(), Boolean(readAccessToken()));
+  const resolveRoute = slug => resolveRouteSlug(slug, isAuthenticated(), getSessionRole(), Boolean(readAccessToken()), canManageCompanies());
 
   const runCleanup = () => {
     if (typeof currentCleanup === "function") {
@@ -269,6 +271,9 @@ export const initializeNavigation = (root = document) => {
         break;
       case "register":
         cleanup = initializeRegister(target, options);
+        break;
+      case "companies":
+        cleanup = initializeCompanyPage(target, getSessionUser(), readAccessToken());
         break;
       case "settings":
         cleanup = await initializeSettings(target, options);

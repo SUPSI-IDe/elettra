@@ -154,12 +154,20 @@ test('Profile shows the first linked company and the email action, alongside Pas
   expect(state.unexpected).toEqual([]);
 });
 
-test('Settings adds a personal company, handles a retry and preserves the active workspace',async({page,context})=>{
+test('The user menu opens My companies, adds a personal company, handles a retry and preserves the active workspace',async({page,context})=>{
   const state=await setup(context);
   state.user.role='viewer';
   state.catalogStatus=503;
   await page.goto('./#settings');
-  const card=page.getByRole('region',{name:'My companies'});
+  await expect(page.locator('#settings-name')).toBeEnabled();
+  await expect(page.getByRole('link',{name:'Manage companies'})).toBeVisible();
+  await expect(page.locator('#settings-add-company')).toHaveCount(0);
+  await page.locator('.user-menu-toggle').click();
+  const entry=page.getByRole('button',{name:'My companies',exact:true});
+  await expect(page.locator('[data-action=account-settings] + [data-action=my-companies]')).toBeVisible();
+  await entry.click();
+  await expect(page).toHaveURL(/#companies$/);
+  const card=page.getByRole('region',{name:'Add company'});
   const rows=page.getByRole('table',{name:'Linked companies'}).locator('tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('Alpha Transit');
@@ -199,6 +207,11 @@ test('Settings adds a personal company, handles a retry and preserves the active
   for (const req of state.additions) expect(req).toEqual({body:{agency_id:third.agency_id},auth:'Bearer workspace-token',header:undefined});
   await page.reload();
   await expect(rows).toHaveCount(3);
+  await page.goBack();
+  await expect(page).toHaveURL(/#settings$/);
+  await expect(page.getByRole('table',{name:'Linked companies'}).locator('tbody tr')).toHaveCount(3);
+  await page.getByRole('link',{name:'Manage companies'}).click();
+  await expect(page).toHaveURL(/#companies$/);
   await expect(select).toBeDisabled();
   expect(state.unexpected).toEqual([]);
 });
@@ -208,6 +221,9 @@ test('global supervisors keep account Settings without a personal selector or co
   state.user={...user,role:'supervisor',company_id:null};
   await page.goto('./#settings');
   await expect(page.locator('#settings-name')).toBeEnabled();
+  await page.locator('.user-menu-toggle').click();
+  await expect(page.locator('[data-action=my-companies]')).toBeHidden();
+  await expect(page.getByRole('link',{name:'Manage companies'})).toBeHidden();
   await expect(page.locator('.settings-workspaces')).toBeHidden();
   await expect(page.locator('#workspace-selector')).toBeHidden();
   expect(state.requests.some(r=>r.path.includes('/workspaces') || r.path.includes('agency-options'))).toBeFalsy();
