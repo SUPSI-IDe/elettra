@@ -246,18 +246,20 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await expect(page.locator("#settings-agency")).toBeDisabled();
   });
 
-  test("email changes clear the revoked credential without requesting a profile with it", async ({ page }) => {
+  test("email change requests keep the current address and credential until confirmation", async ({ page }) => {
     const state = fixtures.get(page);
     await page.goto("./#supervision");
     await expect(page.locator(".supervision-page")).toBeVisible();
     await state.openSettings();
-    const before = state.requests.filter(r => r.path === "/auth/me" && r.method === "GET").length;
-    await page.locator("#settings-email").fill("changed@example.invalid");
-    await page.locator('[data-form="profile-settings"] button[type="submit"]').click();
-    await expect(page.locator(".login-page")).toBeVisible();
-    await expect(page.locator('[data-role="login-feedback"]')).toHaveText(translations.en["session.email_changed"]);
-    expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBeNull();
-    expect(state.requests.filter(r => r.path === "/auth/me" && r.method === "GET")).toHaveLength(before);
+    const old = await page.locator("#settings-email").inputValue();
+    await page.route("**/auth/email-change/request", route => route.fulfill({status:202,json:{status:"accepted"}}));
+    await page.locator("#settings-new-email").fill("changed@example.com");
+    await page.locator("#settings-email-password").fill("existing-password");
+    await page.locator('[data-form="email-change"] button').click();
+    await expect(page.locator('[data-role="email-feedback"]')).toHaveText(translations.en["verification.pending_change"]);
+    await expect(page.locator("#settings-email")).toHaveValue(old);
+    await expect(page.locator("#settings-email-password")).toHaveValue("");
+    expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("session-test-1");
   });
 
   test("password changes return to login and never retain the new password", async ({ page }) => {

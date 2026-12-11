@@ -1,4 +1,6 @@
 import "./settings.css";
+import { verificationRequest } from "../../api/email-verification.js";
+import { getCurrentLang } from "../../i18n/index.js";
 import { initializeCompanySettings } from "./workspace-settings.js";
 import { currentWorkspace } from "../../workspace-context.js";
 import {
@@ -138,6 +140,24 @@ export const initializeSettings = async (root = document) => {
     return () => controller.abort();
   }
 
+  const emailChange = section.querySelector('[data-form="email-change"]');
+  emailChange.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!active() || emailChange.inert) return;
+    const feedback = emailChange.querySelector('[data-role="email-feedback"]');
+    const body = {email:emailChange.elements.email.value.trim(), current_password:emailChange.elements.current_password.value,
+                  language:getCurrentLang()};
+    emailChange.inert = true;
+    feedback.textContent = "";
+    try {
+      await verificationRequest("email-change/request", body, controller.signal, {authenticated:true});
+      if (active()) { emailChange.reset(); feedback.textContent = t("verification.pending_change"); }
+    } catch (error) {
+      if (active()) feedback.textContent = t(error.code === "email_verification_reauthentication" ? "verification.reauthenticate" :
+        error.status === 429 ? "verification.limited" : "verification.unavailable");
+    } finally { emailChange.inert = false; emailChange.elements.current_password.value = ""; }
+  }, {signal: controller.signal});
+
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
     if (!active()) return;
@@ -162,7 +182,6 @@ export const initializeSettings = async (root = document) => {
     try {
       const updated = await updateCurrentUser({
         full_name: fullName,
-        email,
       }, { signal: controller.signal });
       if (!active()) return;
       if ((updated?.email ?? email).trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) {

@@ -44,7 +44,7 @@
             <label for="settings-email" data-i18n="settings.email">Email</label>
             <input
               type="email"
-              id="settings-email"
+              id="settings-email" readonly
               name="email"
               required
               autocomplete="email"
@@ -67,6 +67,15 @@
         <div class="form-actions">
           <button type="submit" data-i18n="settings.profile_submit">Save profile</button>
         </div>
+      </form>
+      <form class="settings-form" data-form="email-change">
+        <h3 data-i18n="verification.change_request">Change email address</h3>
+        <label for="settings-new-email" data-i18n="verification.new_email">New email address</label>
+        <input type="email" id="settings-new-email" name="email" required autocomplete="email" maxlength="254">
+        <label for="settings-email-password" data-i18n="password.current">Current password</label>
+        <input type="password" id="settings-email-password" name="current_password" required autocomplete="current-password">
+        <button type="submit" class="settings-submit" data-i18n="verification.request">Send verification link</button>
+        <p data-role="email-feedback" role="status" aria-live="polite"></p>
       </form>
     </section>
 

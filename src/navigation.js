@@ -1,6 +1,7 @@
 import { workspaceRouteScope } from './workspace-context.js';
 import { workspaceLanding } from './workspace-switcher.js';
-import { captureRecoveryToken, isRecoveryRoute, getRecoveryRevision } from "./utils/recovery-token.js";
+import { initializeVerification } from "./pages/Auth/verify-email.js";
+import { isProofRoute, captureRecoveryToken, isRecoveryRoute, getRecoveryRevision } from "./utils/recovery-token.js";
 import { initializeResetPassword } from "./pages/Auth/reset-password.js";
 import { initializeForgotPassword } from "./pages/Auth/forgot-password.js";
 import { initializeAddBusModel } from "./pages/Fleet/Buses/add-bus-model";
@@ -90,6 +91,7 @@ const parseHash = () => {
 };
 
 const getLoader = (slug) => {
+  if (["accept-invitation", "confirm-email-change"].includes(slug)) slug = "verify-email";
   if (slug === "resend-verification") slug = "forgot-password";
   const key = Object.keys(partials).find((k) => k.endsWith(`/${slug}.html`));
   return partials[key];
@@ -248,6 +250,11 @@ export const initializeNavigation = (root = document) => {
       case "landing":
         cleanup = initializeLanding(target, options);
         break;
+      case "verify-email":
+      case "accept-invitation":
+      case "confirm-email-change":
+        cleanup = initializeVerification(target, slug);
+        break;
       case "reset-password":
         cleanup = initializeResetPassword(target, options);
         break;
@@ -333,7 +340,7 @@ export const initializeNavigation = (root = document) => {
     currentScope = sessionScope();
     const redirected = resolvedSlug !== slug;
     const routeOptions = redirected || isRecoveryRoute(`#${resolvedSlug}`) ? {} : normalizeRouteOptions(options);
-    if (resolvedSlug === "reset-password") recoveryRevision = getRecoveryRevision();
+    if (isProofRoute(resolvedSlug)) recoveryRevision = getRecoveryRevision();
 
     const route = { slug: resolvedSlug, options: routeOptions };
     currentRoute = route;
@@ -492,9 +499,9 @@ export const initializeNavigation = (root = document) => {
     const route = parseHash();
     const sameInspection = route?.slug === "supervision-detail" && currentRoute.slug === route.slug &&
       route.options.kind === currentRoute.options.kind && route.options.id === currentRoute.options.id;
-    if ((route?.slug !== "reset-password" || recoveryRevision === getRecoveryRevision()) && route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection) &&
+    if ((!isProofRoute(route?.slug) || recoveryRevision === getRecoveryRevision()) && route?.slug === currentRoute.slug && (route.slug !== "supervision-detail" || sameInspection) &&
       (route.slug !== "supervision" || supervisionView(route.options.view) === supervisionView(currentRoute.options.view))) return;
-    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: ["supervision-detail", "reset-password"].includes(route?.slug) });
+    loadAndInitialize(route?.slug || "", route?.options || {}, { hashAction: "replace", force: (route?.slug === "supervision-detail" || isProofRoute(route?.slug)) });
   });
 
   window.addEventListener("popstate", (event) => {
@@ -515,7 +522,7 @@ export const initializeNavigation = (root = document) => {
       ? { slug: fromHash.slug, options: windowRoute || fromHash.options || {} }
       : null);
     updateNavVisibility();
-    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none", force: targetRoute?.slug === "supervision-detail" || (targetRoute?.slug === "reset-password" && recoveryRevision !== getRecoveryRevision()) });
+    loadAndInitialize(targetRoute?.slug || "", targetRoute?.options || {}, { hashAction: "none", force: targetRoute?.slug === "supervision-detail" || (isProofRoute(targetRoute?.slug) && recoveryRevision !== getRecoveryRevision()) });
   });
 
   document.addEventListener(I18N_CHANGE_EVENT, () => {
