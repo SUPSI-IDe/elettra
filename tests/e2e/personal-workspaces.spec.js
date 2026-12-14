@@ -305,6 +305,10 @@ for (const {scenario, status, detail, message} of [
     await page.getByRole('button', {name: 'Send verification link'}).click();
     const dialog = page.getByRole('dialog', {name: message, exact: true});
     await expect(dialog).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    const viewport = page.viewportSize();
+    expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(1);
     await expect(dialog.getByRole('button', {name: 'Close'})).toBeFocused();
     await dialog.getByRole('button', {name: 'Close'}).click();
     await expect(dialog).toBeHidden();
