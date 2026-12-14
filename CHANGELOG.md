@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.6.0-rc.1] - 2026-12-14
+## [1.6.0-rc.2] - 2026-12-14
 
 - Add CAPTCHA-aware registration and conditional login, including translated loading/error/retry states and protected runtime site-key configuration.
 - Verify session identity and role before selecting a workspace. Revoke logout sessions on the server and require login again after credential changes or expiry.
@@ -8,6 +8,12 @@
 - Keep inspection independent of calculation/editing flows, clear private workspace state on identity changes, and display retained-history coverage conservatively, including after backend pruning or restore.
 - Add password recovery, email verification and account settings for managing personal company workspaces.
 - Require the public Turnstile site key to match the selected deployment environment before starting Nginx. Pair with backend 1.11.0-rc.1.
+
+- Align the bundled user guide and all seven Markdown chapters with the frontend and backend candidates.
+
+## [1.6.0-rc.1] - 2026-12-14
+
+- The guide version check blocked publication of this candidate.
 
 ## [1.5.0] - 2026-12-04
 

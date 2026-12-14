@@ -121,6 +121,6 @@ for the complete workflow and the distinction from yearly exports.
 
 ---
 
-> Reference versions: Frontend v1.5.0 · Backend v1.10.0
+> Reference versions: Frontend v1.6.0-rc.2 · Backend v1.11.0-rc.1
 >
 > Last updated: 2026-12-11
