@@ -9,10 +9,12 @@ const browser = await chromium.launch();
 let stage = 'registration';
 try {
   const page = await browser.newPage();
+  const serverErrors = [];
   page.on('response', response => {
     const url = new URL(response.url());
     if (url.origin === origin && response.status() >= 400) {
       const path = url.pathname.replace(/[0-9a-f-]{36}/gi, '{id}');
+      if (response.status() >= 500) serverErrors.push([path, response.status()]);
       process.stderr.write('Local test API returned '+response.status()+' for '+path+'\n');
     }
   });
@@ -67,7 +69,55 @@ try {
   const other = await choices.locator('option').evaluateAll(items=>items.find(i=>!i.selected).value);
   await Promise.all([page.waitForEvent('load'), choices.selectOption(other)]);
   await expect(choices).toHaveValue(other);
-} catch {
+
+  stage = 'opening account settings';
+  await page.evaluate(() => localStorage.setItem('elettra_lang', 'it'));
+  await page.goto(origin + '/elettra/?lang=it#settings');
+  await expect(page.locator('[data-role=current-email]')).toHaveText('journey@example.com');
+  await expect(page.getByRole('button', {name:'Invia il link di verifica'})).toBeVisible();
+  const replacement = 'journey+replacement@example.com';
+  const cases = [
+    [replacement, 'wrong', 403, 3, 'La password inserita non è corretta.'],
+    ['journey@example.com', password, 409, 2, 'Questo indirizzo email è già in uso.'],
+    [replacement, password, 202, 1, 'Riceverai il link di verifica a ' + replacement + '.'],
+    ['journey@example.com', password, 409, 0, 'Questo indirizzo email è già in uso.'],
+    [replacement, password, 429, 0, 'Hai effettuato troppi tentativi.'],
+  ];
+  for (const [email, credential, status, remaining, message] of cases) {
+    stage = 'email change response ' + status + ' with ' + remaining + ' remaining';
+    await page.locator('#settings-new-email').fill(email);
+    await page.locator('#settings-email-password').fill(credential);
+    const submit = page.getByRole('button', {name:'Invia il link di verifica'});
+    await expect(submit).toBeEnabled();
+    assert.deepEqual(await submit.evaluate(button =>
+      Array.from(button.form.querySelectorAll('input:invalid'), input => [input.name, input.validationMessage])), []);
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + '/auth/email-change/request', {timeout: 15000}),
+      submit.click({timeout: 10000}),
+    ]);
+    assert.equal(response.status(), status);
+    assert.equal(await response.headerValue('X-Email-Change-Attempts-Remaining'), String(remaining));
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(message);
+    await expect(dialog).toContainText('Tentativi rimasti: ' + remaining + '.');
+    if (status === 429) {
+      const seconds = Number(await response.headerValue('Retry-After'));
+      assert(Number.isInteger(seconds) && seconds > 0 && seconds <= 3600);
+      const minutes = Math.ceil(seconds / 60);
+      await expect(dialog).toContainText('Riprova tra ' + minutes + (minutes === 1 ? ' minuto.' : ' minuti.'));
+    }
+    await dialog.getByRole('button', {name:'Chiudi'}).click();
+    await expect(page.locator('[data-role=current-email]')).toHaveText('journey@example.com');
+  }
+  stage = 'email change delivery';
+  await expect.poll(async () => {
+    const result = await (await fetch(new URL('/api/v1/messages', inbox))).json();
+    return result.messages.filter(m => m.To.some(r => r.Address === replacement)).map(m => m.Subject);
+  }, {timeout:25000}).toEqual(['Conferma il nuovo indirizzo e-mail Elettra']);
+  stage = 'checking API responses for server errors';
+  assert.deepEqual(serverErrors, []);
+} catch (error) {
   process.stderr.write('Synthetic verification journey failed at '+stage+'\n');
+  if (stage.startsWith('email change response')) process.stderr.write(error.message.split('\n').slice(0, 9).join('\n') + '\n');
   process.exitCode = 1;
 } finally { await browser.close(); }
