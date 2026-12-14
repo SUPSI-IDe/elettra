@@ -171,12 +171,12 @@
   line-height: 1.4;
 }
 
-.settings-email-conflict {
+.settings-email-notice {
   box-sizing: border-box;
   width: min(26rem, calc(100% - 2rem));
   padding: var(--space-lg);
   border: 1px solid var(--border-light);
   border-radius: 0.5rem;
 }
-.settings-email-conflict p { margin: 0; }
-.settings-email-conflict::backdrop { background: rgb(0 0 0 / 40%); }
+.settings-email-notice p { margin: 0; }
+.settings-email-notice::backdrop { background: rgb(0 0 0 / 40%); }

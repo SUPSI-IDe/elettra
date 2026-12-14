@@ -75,8 +75,8 @@ export const initializeSettings = async (root = document) => {
   }
 
   const emailChange = section.querySelector('[data-form="email-change"]');
-  const conflictDialog = section.querySelector(".settings-email-conflict");
-  conflictDialog.addEventListener("close", () => emailChange.elements.email.focus(), {signal: controller.signal});
+  const emailDialog = section.querySelector(".settings-email-notice");
+  emailDialog.addEventListener("close", () => emailChange.elements.email.focus(), {signal: controller.signal});
   emailChange.addEventListener("submit", async event => {
     event.preventDefault();
     if (!active() || emailChange.inert) return;
@@ -90,12 +90,14 @@ export const initializeSettings = async (root = document) => {
       if (active()) { emailChange.reset(); feedback.textContent = t("verification.pending_change"); }
     } catch (error) {
       if (!active()) return;
-      if (error.status === 409 && error.code === "email_verification_address_in_use") {
-        conflictDialog.showModal();
+      const addressInUse = error.status === 409 && error.code === "email_verification_address_in_use";
+      if (addressInUse || error.status === 429) {
+        emailDialog.querySelector("#settings-email-notice-message").textContent =
+          t(addressInUse ? "verification.address_in_use" : "verification.limited");
+        emailDialog.showModal();
         return;
       }
-      feedback.textContent = t(error.code === "email_verification_reauthentication" ? "verification.reauthenticate" :
-        error.status === 429 ? "verification.limited" : "verification.unavailable");
+      feedback.textContent = t(error.code === "email_verification_reauthentication" ? "verification.reauthenticate" : "verification.unavailable");
     } finally { emailChange.inert = false; emailChange.elements.current_password.value = ""; }
   }, {signal: controller.signal});
   emailChange.inert = false;
