@@ -285,3 +285,27 @@ test('global supervisors keep account Settings without a personal selector or co
   expect(state.requests.some(r=>r.path.includes('/workspaces') || r.path.includes('agency-options'))).toBeFalsy();
   expect(state.unexpected).toEqual([]);
 });
+
+test('An occupied email address opens a dialog and lets the user correct it', async ({page,context}) => {
+  const state = await setup(context);
+  await page.route('**/auth/email-change/request', route => route.fulfill({
+    status: 409, json: {detail: {code: 'email_verification_address_in_use'}},
+  }));
+  await page.goto('./#settings');
+  const email = page.getByLabel('New email address');
+  const password = page.locator('#settings-email-password');
+  await email.fill('taken@example.org');
+  await password.fill('test-password');
+  await page.getByRole('button', {name: 'Send verification link'}).click();
+  const dialog = page.getByRole('dialog', {name: /This email address is already in use/});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Close'})).toBeFocused();
+  await dialog.getByRole('button', {name: 'Close'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue('taken@example.org');
+  await expect(password).toHaveValue('');
+  await expect(page.locator('[data-role="email-feedback"]')).toBeEmpty();
+  await expect(page.locator('[data-role="current-email"]')).toHaveText(user.email);
+  expect(state.unexpected).toEqual([]);
+});

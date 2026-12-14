@@ -9,6 +9,7 @@ const labels = {
   change_request: ["Change email address","Cambia indirizzo email","Changer d’adresse e-mail","E-Mail-Adresse ändern"],
   current_email: ["current address","indirizzo attuale","adresse actuelle","aktuelle Adresse"],
   new_email: ["New email address","Nuovo indirizzo email","Nouvelle adresse e-mail","Neue E-Mail-Adresse"],
+  address_in_use: ["This email address is already in use. Enter a different address.","Questo indirizzo email è già in uso. Inserisci un altro indirizzo.","Cette adresse e-mail est déjà utilisée. Saisissez une autre adresse.","Diese E-Mail-Adresse wird bereits verwendet. Geben Sie eine andere Adresse ein."],
   pending_change: ["Check your new mailbox to confirm the change. Your current address remains active until confirmation.","Controlla la nuova casella per confermare. L’indirizzo attuale resta attivo fino alla conferma.","Consultez la nouvelle boîte pour confirmer. Votre adresse actuelle reste active jusque-là.","Prüfen Sie das neue Postfach. Ihre bisherige Adresse bleibt bis zur Bestätigung aktiv."],
   reauthenticate: ["Check your current password.","Controlla la password attuale.","Vérifiez le mot de passe actuel.","Prüfen Sie Ihr aktuelles Passwort."],
   first_company: ["First company", "Prima azienda", "Première entreprise", "Erstes Unternehmen"],
