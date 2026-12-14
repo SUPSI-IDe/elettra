@@ -18,35 +18,44 @@ case "$carto_api_key" in
     ;;
 esac
 
-# Optional so other app pages can start without CAPTCHA configuration. Registration
-# and challenged logins need a complete, valid pair. Never read or publish
-# TURNSTILE_SECRET_KEY here.
-if [ -n "$turnstile_mode$turnstile_site_key" ]; then
-  case "$turnstile_mode" in
-    local|staging|production) ;;
-    *) echo "TURNSTILE_MODE must be local, staging or production." >&2; exit 1 ;;
-  esac
-  case "$turnstile_site_key" in
-    ''|*[!A-Za-z0-9_-]*)
-      echo "TURNSTILE_SITE_KEY is missing or contains unsupported characters." >&2
-      exit 1
-      ;;
-  esac
-  case "$turnstile_site_key" in
-    1x00000000000000000000AA|2x00000000000000000000AB|1x00000000000000000000BB|2x00000000000000000000BB|3x00000000000000000000FF)
-      if [ "$turnstile_mode" != local ]; then
-        echo "Turnstile test sitekeys are forbidden in staging and production." >&2
-        exit 1
-      fi
-      ;;
-    *)
-      if [ "$turnstile_mode" = local ]; then
-        echo "Local Turnstile mode requires an official test sitekey." >&2
-        exit 1
-      fi
-      ;;
-  esac
+# The deployment supplies its target independently of the widget file.
+# Existing development stacks explicitly select the legacy local mode.
+mode="$turnstile_mode"
+[ "$mode" != local ] || mode=development
+target=${ELETTRA_DEPLOYMENT_ENV-}
+if [ "$turnstile_mode" = local ] && [ -z "${ELETTRA_DEPLOYMENT_ENV+x}" ]; then
+  target=development
 fi
+[ "$target" != local ] || target=development
+if [ -z "$target" ] || [ "$target" != "$mode" ]; then
+  echo "TURNSTILE_MODE must match the explicit ELETTRA_DEPLOYMENT_ENV." >&2
+  exit 1
+fi
+
+case "$turnstile_mode" in
+  local|development|staging|production) ;;
+  *) echo "TURNSTILE_MODE must explicitly select development, staging or production." >&2; exit 1 ;;
+esac
+case "$turnstile_site_key" in
+  ''|*[!A-Za-z0-9_-]*)
+    echo "TURNSTILE_SITE_KEY is missing or contains unsupported characters." >&2
+    exit 1
+    ;;
+esac
+case "$turnstile_site_key" in
+  1x00000000000000000000AA|2x00000000000000000000AB|1x00000000000000000000BB|2x00000000000000000000BB|3x00000000000000000000FF)
+    if [ "$mode" != development ]; then
+      echo "Turnstile test sitekeys are forbidden in staging and production." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    if [ "$mode" = development ]; then
+      echo "Local Turnstile mode requires an official test sitekey." >&2
+      exit 1
+    fi
+    ;;
+esac
 
 case "${PERSONAL_WORKSPACES_ENABLED:-false}" in
   true) workspace_json=',"PERSONAL_WORKSPACES_ENABLED":true' ;;
@@ -54,10 +63,11 @@ case "${PERSONAL_WORKSPACES_ENABLED:-false}" in
   *) echo "PERSONAL_WORKSPACES_ENABLED must be true or false." >&2; exit 1 ;;
 esac
 
-umask 022
-if [ -n "$turnstile_mode" ]; then
-  printf '{"CARTO_API_KEY":"%s","TURNSTILE_MODE":"%s","TURNSTILE_SITE_KEY":"%s"%s}\n' \
-    "$carto_api_key" "$turnstile_mode" "$turnstile_site_key" "$workspace_json" > "$runtime_config_path"
-else
-  printf '{"CARTO_API_KEY":"%s"%s}\n' "$carto_api_key" "$workspace_json" > "$runtime_config_path"
+if [ "${1:-}" = --check ]; then
+  echo "Frontend deployment configuration valid."
+  exit 0
 fi
+
+umask 022
+printf '{"CARTO_API_KEY":"%s","TURNSTILE_MODE":"%s","TURNSTILE_SITE_KEY":"%s"%s}\n' \
+  "$carto_api_key" "$turnstile_mode" "$turnstile_site_key" "$workspace_json" > "$runtime_config_path"

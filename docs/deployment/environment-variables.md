@@ -16,7 +16,7 @@ These variables are embedded into the frontend bundle at build time. They must b
 | `VITE_TEST_EMAIL` | Pre-filled email on the login form for development convenience. | Empty | `.env.example` |
 | `VITE_TEST_PASSWORD` | Pre-filled password on the login form for development convenience. | Empty | `.env.example` |
 | `VITE_CARTO_API_KEY` | CARTO browser API key used only by the local Vite development server or static builds. Prefer the runtime variable for containers. | Empty | `.env.example` |
-| `VITE_TURNSTILE_MODE` | CAPTCHA mode for local Vite/static builds: `local`, `staging`, or `production`. Runtime configuration takes precedence as a complete pair. | `local` in Vite development; otherwise `production` | `.env.example` |
+| `VITE_TURNSTILE_MODE` | CAPTCHA mode for local Vite/static builds: `development` (alias `local`), `staging`, or `production`. Runtime configuration takes precedence as a complete pair. | `development` in Vite development; otherwise `production` | `.env.example` |
 | `VITE_TURNSTILE_SITE_KEY` | Public Turnstile sitekey. Local Vite development defaults to the official always-pass test key. | Test key only in Vite development | `.env.example` |
 
 ---
@@ -40,8 +40,9 @@ Used by Docker containers at runtime (not embedded in the bundle).
 |----------|---------|---------|--------|
 | `API_BACKEND_URL` | Backend URL used by the nginx container to proxy `/auth` and `/api` requests at runtime. | `http://isaac-elettra.dacd.supsi.ch:8002` | `docker/env.example`, `docker-compose.yml` |
 | `CARTO_API_KEY` | CARTO browser API key injected into `runtime-config.json` when the nginx container starts. Required for container deployments. | None | `docker/env.example`, `docker-compose.yml` |
+| `ELETTRA_DEPLOYMENT_ENV` | Deployment target selected independently from the widget configuration. | Required for release deployments | Deployment command |
 | `TURNSTILE_MODE` | Public CAPTCHA mode injected into runtime configuration; set together with the sitekey for registration and challenged logins. | Unset | `docker/env.example`, `docker-compose.yml` |
-| `TURNSTILE_SITE_KEY` | Public Turnstile sitekey for the matching environment. Test keys are accepted only in `local` mode. | Unset | `docker/env.example`, `docker-compose.yml` |
+| `TURNSTILE_SITE_KEY` | Public Turnstile sitekey for the matching environment. Test keys are accepted only in development. | Unset | `docker/env.example`, `docker-compose.yml` |
 | `RUNTIME_CONFIG_PATH` | Output path for the public configuration writer; useful for isolated script tests. Container deployments normally keep the default. | `/usr/share/nginx/html/elettra/runtime-config.json` | `docker/40-write-runtime-config.sh` |
 | `ELETTRA_FRONTEND_IMAGE` | Immutable GHCR tag or digest used by the local staging service. | `ghcr.io/supsi-ide/elettra:staging` | `docker/.env.staging` |
 | `ELETTRA_STAGING_BIND_ADDRESS` | Host address used to publish the local staging service. Set `0.0.0.0` only when network access is required. | `127.0.0.1` | `docker/.env.staging` |

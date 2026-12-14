@@ -15,7 +15,7 @@ import { translations } from "../src/i18n/translations.js";
 
 test("Vite development defaults to an official public test key", () => {
   assert.deepEqual(resolveTurnstileConfig({}, { DEV: true }), {
-    mode: "local", siteKey: TURNSTILE_TEST_SITE_KEY,
+    mode: "development", siteKey: TURNSTILE_TEST_SITE_KEY,
   });
 });
 
@@ -170,20 +170,25 @@ function writeRuntime(env = {}) {
   }
 }
 
-test("runtime writer preserves existing deployments until CAPTCHA is connected", () => {
-  assert.deepEqual(writeRuntime().config, { CARTO_API_KEY: "carto-test" });
+test("runtime writer requires a matching deployment target and widget", () => {
+  assert.notEqual(writeRuntime().status, 0);
+  assert.notEqual(writeRuntime({ ELETTRA_DEPLOYMENT_ENV: "production" }).status, 0);
+  assert.notEqual(writeRuntime({ ELETTRA_DEPLOYMENT_ENV: "production",
+    TURNSTILE_MODE: "local", TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY }).status, 0);
+  assert.notEqual(writeRuntime({ TURNSTILE_MODE: "production", TURNSTILE_SITE_KEY: "live" }).status, 0);
 });
 
-test("runtime writer explicitly enables personal workspaces without changing previous deployments", () => {
-  assert.equal(writeRuntime({ PERSONAL_WORKSPACES_ENABLED: "true" }).config.PERSONAL_WORKSPACES_ENABLED, true);
-  assert.deepEqual(writeRuntime({ PERSONAL_WORKSPACES_ENABLED: "false" }).config, { CARTO_API_KEY: "carto-test" });
-  assert.notEqual(writeRuntime({ PERSONAL_WORKSPACES_ENABLED: "invalid" }).status, 0);
+test("runtime writer explicitly enables personal workspaces", () => {
+  const dev = { TURNSTILE_MODE: "local", TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY };
+  assert.equal(writeRuntime({ ...dev, PERSONAL_WORKSPACES_ENABLED: "true" }).config.PERSONAL_WORKSPACES_ENABLED, true);
+  assert.equal(writeRuntime(dev).config.PERSONAL_WORKSPACES_ENABLED, undefined);
+  assert.notEqual(writeRuntime({ ...dev, PERSONAL_WORKSPACES_ENABLED: "invalid" }).status, 0);
 });
 
-for (const mode of ["staging", "production", "local"]) {
+for (const mode of ["staging", "production", "local", "development"]) {
   test(`runtime writer publishes only the public ${mode} configuration`, () => {
-    const key = mode === "local" ? TURNSTILE_TEST_SITE_KEY : "0x-live-key";
-    const result = writeRuntime({ TURNSTILE_MODE: mode, TURNSTILE_SITE_KEY: key });
+    const key = ["development", "local"].includes(mode) ? TURNSTILE_TEST_SITE_KEY : "0x-live-key";
+    const result = writeRuntime({ ELETTRA_DEPLOYMENT_ENV: mode, TURNSTILE_MODE: mode, TURNSTILE_SITE_KEY: key });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.config, {
       CARTO_API_KEY: "carto-test", TURNSTILE_MODE: mode, TURNSTILE_SITE_KEY: key,
@@ -203,7 +208,7 @@ for (const env of [
   { TURNSTILE_MODE: "production", TURNSTILE_SITE_KEY: "key\nnewline" },
 ]) {
   test(`runtime writer refuses invalid configuration ${JSON.stringify(env)}`, () => {
-    assert.notEqual(writeRuntime(env).status, 0);
+    assert.notEqual(writeRuntime({ ELETTRA_DEPLOYMENT_ENV: env.TURNSTILE_MODE, ...env }).status, 0);
   });
 }
 

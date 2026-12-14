@@ -77,8 +77,8 @@ precedence as a complete pair over Vite build settings.
 
 | Environment | Mode | Public sitekey |
 | --- | --- | --- |
-| Local Vite development | `local` by default | `1x00000000000000000000AA` by default |
-| Local container validation | Explicit `local` | An official test sitekey |
+| Local Vite development | `development` by default | `1x00000000000000000000AA` by default |
+| Local container validation | Explicit `development` (legacy alias `local`) | An official test sitekey |
 | Staging | `staging` | Real staging widget sitekey |
 | Production | `production` | Real production widget sitekey |
 
@@ -88,10 +88,10 @@ back to test keys. For containers, set `TURNSTILE_MODE` and `TURNSTILE_SITE_KEY`
 at startup; the existing entrypoint writes only these public values alongside
 the CARTO key. Do not provide backend secret keys to the frontend.
 
-Omitting both runtime variables still allows other app pages to load, but a
-production bundle without public Turnstile configuration cannot register users
-or complete a login that requires verification. Clean logins still work.
-If either runtime variable is configured, both must be valid.
+The container requires both widget variables before starting Nginx. Set
+`ELETTRA_DEPLOYMENT_ENV` independently to the target environment. A mismatch
+stops startup. Existing stacks that explicitly supply `TURNSTILE_MODE=local`
+can continue using their development widget.
 Staging/production modes reject all official test sitekeys. Explicit local mode
 accepts only those test keys. A bad runtime pair never falls back to a developer's
 local build settings. Runtime JSON remains served without browser caching.
