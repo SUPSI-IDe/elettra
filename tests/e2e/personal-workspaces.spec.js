@@ -329,8 +329,8 @@ test('Email change notices show the budget from each response', async ({page,con
   const replies = [
     [403, {detail:{code:'email_verification_reauthentication'}}, 3, 'La password inserita non è corretta. Inserisci la password con cui accedi a Elettra e riprova. Nessuna email di verifica è stata inviata.'],
     [409, {detail:{code:'email_verification_address_in_use'}}, 2, 'Questo indirizzo email è già in uso.'],
-    [202, {status:'accepted'}, 1, 'Controlla la nuova casella'],
-    [202, {status:'accepted'}, 0, 'Controlla la nuova casella'],
+    [202, {status:'accepted'}, 1, 'Riceverai il link di verifica a prova+$&@example.org.'],
+    [202, {status:'accepted'}, 0, 'Riceverai il link di verifica a prova+$&@example.org.'],
     [429, {detail:'Too many requests'}, 0, 'Troppi tentativi.'],
   ];
   let index = 0;
@@ -340,7 +340,7 @@ test('Email change notices show the budget from each response', async ({page,con
   });
   await page.goto('./#settings');
   for (const [, , remaining, message] of replies) {
-    await page.locator('#settings-new-email').fill('new@example.org');
+    await page.locator('#settings-new-email').fill('prova+$&@example.org');
     await page.locator('#settings-email-password').fill('test-password');
     await page.getByRole('button',{name:'Invia il link di verifica'}).click();
     const dialog = page.getByRole('dialog');

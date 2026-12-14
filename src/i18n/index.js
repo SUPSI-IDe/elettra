@@ -76,7 +76,7 @@ export const t = (key, params = {}) => {
 
   if (params) {
     Object.entries(params).forEach(([k, v]) => {
-      text = text.replace(`{${k}}`, v);
+      text = text.replace(`{${k}}`, () => v);
     });
   }
 

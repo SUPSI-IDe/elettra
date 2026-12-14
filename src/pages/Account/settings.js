@@ -96,7 +96,7 @@ export const initializeSettings = async (root = document) => {
       const result = await verificationRequest("email-change/request", body, controller.signal, {authenticated:true});
       if (!active()) return;
       emailChange.reset();
-      feedback.textContent = t("verification.pending_change");
+      feedback.textContent = t("verification.pending_change", {email: body.email});
       if (result.remainingAttempts !== undefined) showEmailNotice(feedback.textContent, result.remainingAttempts);
     } catch (error) {
       if (!active()) return;

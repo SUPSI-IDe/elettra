@@ -182,4 +182,6 @@
   border-radius: 0.5rem;
 }
 .settings-email-notice p { margin: 0; }
+.settings-email-notice p,
+.settings-page [data-role="email-feedback"] { overflow-wrap: anywhere; }
 .settings-email-notice::backdrop { background: rgb(0 0 0 / 40%); }

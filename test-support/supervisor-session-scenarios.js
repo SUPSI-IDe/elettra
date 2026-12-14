@@ -257,7 +257,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
     await page.locator("#settings-new-email").fill("changed@example.com");
     await page.locator("#settings-email-password").fill("existing-password");
     await page.locator('[data-form="email-change"] button').click();
-    await expect(page.locator('[data-role="email-feedback"]')).toHaveText(translations.en["verification.pending_change"]);
+    await expect(page.locator('[data-role="email-feedback"]')).toHaveText(translations.en["verification.pending_change"].replace("{email}", "changed@example.com"));
     await expect(page.locator('[data-role="current-email"]')).toHaveText(old);
     await expect(page.locator("#settings-email-password")).toHaveValue("");
     expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe("session-test-1");
