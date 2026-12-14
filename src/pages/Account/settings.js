@@ -76,8 +76,10 @@ export const initializeSettings = async (root = document) => {
 
   const emailChange = section.querySelector('[data-form="email-change"]');
   const emailDialog = section.querySelector(".settings-email-notice");
-  emailDialog.addEventListener("close", () => emailChange.elements.email.focus(), {signal: controller.signal});
-  const showEmailNotice = (message, remaining) => {
+  let noticeFocusTarget = emailChange.elements.email;
+  emailDialog.addEventListener("close", () => noticeFocusTarget.focus(), {signal: controller.signal});
+  const showEmailNotice = (message, remaining, focusTarget = emailChange.elements.email) => {
+    noticeFocusTarget = focusTarget;
     const count = remaining === undefined ? "" : " " + t("verification.attempts_remaining", {count: remaining});
     emailDialog.querySelector("#settings-email-notice-message").textContent = message + count;
     emailDialog.showModal();
@@ -99,10 +101,13 @@ export const initializeSettings = async (root = document) => {
     } catch (error) {
       if (!active()) return;
       const addressInUse = error.status === 409 && error.code === "email_verification_address_in_use";
+      if (error.code === "email_verification_reauthentication") {
+        showEmailNotice(t("verification.reauthenticate"), error.remainingAttempts, emailChange.elements.current_password);
+        return;
+      }
       let message = t("verification.unavailable");
       if (addressInUse) message = t("verification.address_in_use");
       else if (error.status === 429) message = t("verification.limited");
-      else if (error.code === "email_verification_reauthentication") message = t("verification.reauthenticate");
       if (addressInUse || error.status === 429 || error.remainingAttempts !== undefined) {
         showEmailNotice(message, error.remainingAttempts);
       } else {

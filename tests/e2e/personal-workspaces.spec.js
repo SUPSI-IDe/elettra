@@ -286,7 +286,9 @@ test('global supervisors keep account Settings without a personal selector or co
   expect(state.unexpected).toEqual([]);
 });
 
-for (const {scenario, status, detail, message} of [
+for (const {scenario, status, detail, message, focusPassword} of [
+  {scenario: 'An incorrect Elettra password', status: 403, detail: {code: 'email_verification_reauthentication'}, focusPassword: true,
+    message: 'The password you entered is incorrect. Enter the password you use to sign in to Elettra and try again. No verification email was sent.'},
   {scenario: 'An occupied email address', status: 409, detail: {code: 'email_verification_address_in_use'},
     message: 'This email address is already in use. Enter a different address.'},
   {scenario: 'A rate-limited email change', status: 429, detail: 'Too many requests',
@@ -312,7 +314,7 @@ for (const {scenario, status, detail, message} of [
     await expect(dialog.getByRole('button', {name: 'Close'})).toBeFocused();
     await dialog.getByRole('button', {name: 'Close'}).click();
     await expect(dialog).toBeHidden();
-    await expect(email).toBeFocused();
+    await expect(focusPassword ? password : email).toBeFocused();
     await expect(email).toHaveValue('taken@example.org');
     await expect(password).toHaveValue('');
     await expect(page.locator('[data-role="email-feedback"]')).toBeEmpty();
@@ -325,7 +327,7 @@ test('Email change notices show the budget from each response', async ({page,con
   const state = await setup(context);
   await context.addInitScript(() => localStorage.setItem('elettra_lang','it'));
   const replies = [
-    [403, {detail:{code:'email_verification_reauthentication'}}, 3, 'Controlla la password attuale.'],
+    [403, {detail:{code:'email_verification_reauthentication'}}, 3, 'La password inserita non è corretta. Inserisci la password con cui accedi a Elettra e riprova. Nessuna email di verifica è stata inviata.'],
     [409, {detail:{code:'email_verification_address_in_use'}}, 2, 'Questo indirizzo email è già in uso.'],
     [202, {status:'accepted'}, 1, 'Controlla la nuova casella'],
     [202, {status:'accepted'}, 0, 'Controlla la nuova casella'],
