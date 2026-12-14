@@ -1,12 +1,13 @@
 # Changelog
 
-## [Unreleased] — CAPTCHA and supervision
+## [1.6.0-rc.1] - 2026-12-14
 
 - Add CAPTCHA-aware registration and conditional login, including translated loading/error/retry states and protected runtime site-key configuration.
 - Verify session identity and role before selecting a workspace. Revoke logout sessions on the server and require login again after credential changes or expiry.
 - Add the supervisor workspace with cross-agency users, sessions, activity and saved-work filters, plus read-only inspection of saved assumptions, results and references.
 - Keep inspection independent of calculation/editing flows, clear private workspace state on identity changes, and display retained-history coverage conservatively, including after backend pruning or restore.
-- Ship together with the compatible backend CAPTCHA/supervision release. Database migration, activation and deployment follow the paired rollout runbook; release versions are selected separately.
+- Add password recovery, email verification and account settings for managing personal company workspaces.
+- Require the public Turnstile site key to match the selected deployment environment before starting Nginx. Pair with backend 1.11.0-rc.1.
 
 ## [1.5.0] - 2026-12-04
 
