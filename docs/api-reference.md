@@ -36,7 +36,7 @@ confirms their name, first company and new password. The new analyst then signs 
 | POST | `/auth/email-verification/resend` | Conditional receipt for the same address with Turnstile action `email_verification_request` |
 | POST | `/auth/email-verification/context` | Read the proved email and suggested name and first agency using the proof in the body |
 | POST | `/auth/email-verification/confirm` | Atomically create the account and first workspace with the proof and confirmed password |
-| POST | `/auth/email-change/request` | Request a new address with the authenticated account's current password. An address already in use returns 409 (`email_verification_address_in_use`). |
+| POST | `/auth/email-change/request` | Request a new address with the authenticated account's current password. Four attempts per rolling hour, with the balance in `X-Email-Change-Attempts-Remaining`. An address already in use returns 409 (`email_verification_address_in_use`). |
 | POST | `/auth/email-change/context`, `/auth/email-change/confirm` | Review and confirm the replacement address. Sign in again after completion |
 | POST | `/auth/invitation/context`, `/auth/invitation/confirm` | Review and complete a scoped administrator's invitation |
 

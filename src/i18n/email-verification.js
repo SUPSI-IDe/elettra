@@ -5,6 +5,7 @@ const labels = {
   confirm: ["Confirm","Conferma","Confirmer","Bestätigen"],
   completed: ["Your account is ready. You can now sign in.","Il tuo account è pronto. Ora puoi accedere.","Votre compte est prêt. Vous pouvez vous connecter.","Ihr Konto ist bereit. Sie können sich jetzt anmelden."],
   validation: ["Check the company, name and password.","Controlla azienda, nome e password.","Vérifiez l’entreprise, le nom et le mot de passe.","Prüfen Sie Unternehmen, Namen und Passwort."],
+  attempts_remaining: ["Attempts remaining: {count}.","Tentativi rimasti: {count}.","Tentatives restantes : {count}.","Verbleibende Versuche: {count}."],
   limited: ["Too many attempts. Try again later.","Troppi tentativi. Riprova più tardi.","Trop de tentatives. Réessayez plus tard.","Zu viele Versuche. Versuchen Sie es später erneut."],
   change_request: ["Change email address","Cambia indirizzo email","Changer d’adresse e-mail","E-Mail-Adresse ändern"],
   current_email: ["current address","indirizzo attuale","adresse actuelle","aktuelle Adresse"],

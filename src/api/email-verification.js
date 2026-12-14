@@ -9,13 +9,19 @@ export async function verificationRequest(path, body, signal, { authenticated = 
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => null);
+  const remaining = path === "email-change/request" ? response.headers.get("X-Email-Change-Attempts-Remaining") : null;
+  const remainingAttempts = /^[0-4]$/.test(remaining) ? Number(remaining) : undefined;
   if (!response.ok) {
     const error = new Error("Verification request failed");
     error.status = response.status;
+    error.remainingAttempts = remainingAttempts;
     error.code = result?.detail?.code;
     const wait = Number(response.headers.get("Retry-After"));
     error.retryAfter = Number.isSafeInteger(wait) ? Math.max(0, Math.min(wait, 3600)) : 0;
     throw error;
+  }
+  if (remainingAttempts !== undefined && response.status === 202 && result?.status === "accepted") {
+    return {...result, remainingAttempts};
   }
   if (path.endsWith("/config")) {
     if (response.status === 200 && ["registration_enabled","resend_enabled","confirmation_enabled"].every(k => typeof result?.[k] === "boolean")) return result;

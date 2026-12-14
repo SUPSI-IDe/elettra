@@ -77,6 +77,11 @@ export const initializeSettings = async (root = document) => {
   const emailChange = section.querySelector('[data-form="email-change"]');
   const emailDialog = section.querySelector(".settings-email-notice");
   emailDialog.addEventListener("close", () => emailChange.elements.email.focus(), {signal: controller.signal});
+  const showEmailNotice = (message, remaining) => {
+    const count = remaining === undefined ? "" : " " + t("verification.attempts_remaining", {count: remaining});
+    emailDialog.querySelector("#settings-email-notice-message").textContent = message + count;
+    emailDialog.showModal();
+  };
   emailChange.addEventListener("submit", async event => {
     event.preventDefault();
     if (!active() || emailChange.inert) return;
@@ -86,18 +91,23 @@ export const initializeSettings = async (root = document) => {
     emailChange.inert = true;
     feedback.textContent = "";
     try {
-      await verificationRequest("email-change/request", body, controller.signal, {authenticated:true});
-      if (active()) { emailChange.reset(); feedback.textContent = t("verification.pending_change"); }
+      const result = await verificationRequest("email-change/request", body, controller.signal, {authenticated:true});
+      if (!active()) return;
+      emailChange.reset();
+      feedback.textContent = t("verification.pending_change");
+      if (result.remainingAttempts !== undefined) showEmailNotice(feedback.textContent, result.remainingAttempts);
     } catch (error) {
       if (!active()) return;
       const addressInUse = error.status === 409 && error.code === "email_verification_address_in_use";
-      if (addressInUse || error.status === 429) {
-        emailDialog.querySelector("#settings-email-notice-message").textContent =
-          t(addressInUse ? "verification.address_in_use" : "verification.limited");
-        emailDialog.showModal();
-        return;
+      let message = t("verification.unavailable");
+      if (addressInUse) message = t("verification.address_in_use");
+      else if (error.status === 429) message = t("verification.limited");
+      else if (error.code === "email_verification_reauthentication") message = t("verification.reauthenticate");
+      if (addressInUse || error.status === 429 || error.remainingAttempts !== undefined) {
+        showEmailNotice(message, error.remainingAttempts);
+      } else {
+        feedback.textContent = message;
       }
-      feedback.textContent = t(error.code === "email_verification_reauthentication" ? "verification.reauthenticate" : "verification.unavailable");
     } finally { emailChange.inert = false; emailChange.elements.current_password.value = ""; }
   }, {signal: controller.signal});
   emailChange.inert = false;

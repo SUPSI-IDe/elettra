@@ -320,3 +320,32 @@ for (const {scenario, status, detail, message} of [
     expect(state.unexpected).toEqual([]);
   });
 }
+
+test('Email change notices show the budget from each response', async ({page,context}) => {
+  const state = await setup(context);
+  await context.addInitScript(() => localStorage.setItem('elettra_lang','it'));
+  const replies = [
+    [403, {detail:{code:'email_verification_reauthentication'}}, 3, 'Controlla la password attuale.'],
+    [409, {detail:{code:'email_verification_address_in_use'}}, 2, 'Questo indirizzo email è già in uso.'],
+    [202, {status:'accepted'}, 1, 'Controlla la nuova casella'],
+    [202, {status:'accepted'}, 0, 'Controlla la nuova casella'],
+    [429, {detail:'Too many requests'}, 0, 'Troppi tentativi.'],
+  ];
+  let index = 0;
+  await page.route('**/auth/email-change/request', route => {
+    const [status,json,remaining] = replies[index++];
+    return route.fulfill({status,json,headers:{'X-Email-Change-Attempts-Remaining':String(remaining)}});
+  });
+  await page.goto('./#settings');
+  for (const [, , remaining, message] of replies) {
+    await page.locator('#settings-new-email').fill('new@example.org');
+    await page.locator('#settings-email-password').fill('test-password');
+    await page.getByRole('button',{name:'Invia il link di verifica'}).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(message);
+    await expect(dialog).toContainText('Tentativi rimasti: ' + remaining + '.');
+    await dialog.getByRole('button',{name:'Chiudi'}).click();
+  }
+  expect(index).toBe(replies.length);
+  expect(state.unexpected).toEqual([]);
+});
