@@ -70,8 +70,10 @@ Global supervisors retain their dedicated supervision surface.
 
 The page requests GET /api/v1/workspaces/removal once for batch eligibility.
 Remove stays disabled during checking, when the backend reports a blocker, and
-when eligibility is unavailable. Blocking text is visible next to the company
-and connected to the button through its accessible description. Check again
+when eligibility is unavailable. For saved data, an information button beside
+Remove explains how to empty the company's workspace. It opens on hover, focus
+or tap. Other reasons appear below the row. All reasons are part of the Remove
+button's accessible description. Check again
 reconciles the directory and eligibility after a failure.
 
 Confirmation uses the existing native confirmation pattern and names the

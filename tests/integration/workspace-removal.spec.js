@@ -26,7 +26,7 @@ test('compiled company removal preserves real SQL data, sessions and separate ta
   await expect(page.locator('#workspace-selector')).toHaveValue(initial);
   await expect(remove(page,'Alpha')).toBeEnabled();
   await expect(remove(page,'Beta')).toBeDisabled();
-  await expect(companyRow(page,'Beta')).toContainText('This company has saved data.');
+  await expect(remove(page,'Beta')).toHaveAccessibleDescription(/first delete all saved data from its workspace/);
   const other=await context.newPage();
   other.on('pageerror',error=>errors.push(error.message));
   await other.goto('./#settings');

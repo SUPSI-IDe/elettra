@@ -6,6 +6,25 @@ import { bindWorkspace, currentWorkspace, workspaceSignal, validateWorkspaceList
 import { renderWorkspaceSelector } from '../../workspace-switcher.js';
 import { I18N_CHANGE_EVENT, t } from '../../i18n/index.js';
 import { updateFeedback } from '../../ui-helpers.js';
+import { bindInfoTooltips } from '../../utils/info-tooltips.js';
+
+function savedDataInfo(company) {
+  const tip = document.createElement('span');
+  tip.id = 'workspace-removal-data-' + company.id;
+  tip.className = 'info-tooltip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  tip.textContent = t('workspace.remove_has_resources');
+
+  const info = document.createElement('button');
+  info.type = 'button';
+  info.className = 'info-icon settings-company-info';
+  info.setAttribute('aria-label', t('workspace.remove_why', { company: company.agency_name }));
+  info.setAttribute('aria-expanded', 'false');
+  info.setAttribute('aria-describedby', tip.id);
+  info.append('i', tip);
+  return info;
+}
 
 export function renderLinkedCompanies(section, companies, activeId, { eligibility, unavailable = false, busy = false } = {}) {
   const table = section.querySelector('.settings-companies-table');
@@ -29,21 +48,29 @@ export function renderLinkedCompanies(section, companies, activeId, { eligibilit
     entry.append(name);
     details.append(entry);
     const status = eligibility?.get(company.id);
-    const reason = document.createElement('p');
-    reason.className = 'settings-company-removal-reason';
-    reason.id = 'workspace-removal-reason-' + company.id;
-    const reasonKeys = status?.reasons.map(code => 'workspace.remove_' + code)
+    const descriptions = [];
+    if (status?.reasons.includes('has_resources')) {
+      const info = savedDataInfo(company);
+      entry.append(info);
+      descriptions.push(info.getAttribute('aria-describedby'));
+    }
+    const reasonKeys = status?.reasons.filter(code => code !== 'has_resources').map(code => 'workspace.remove_' + code)
       ?? [unavailable ? 'workspace.remove_unavailable' : 'workspace.remove_loading'];
-    reason.textContent = reasonKeys.map(key => t(key)).join(' ');
-    reason.hidden = reasonKeys.length === 0;
-    details.append(reason);
+    if (reasonKeys.length) {
+      const reason = document.createElement('p');
+      reason.className = 'settings-company-removal-reason';
+      reason.id = 'workspace-removal-reason-' + company.id;
+      reason.textContent = reasonKeys.map(key => t(key)).join(' ');
+      details.append(reason);
+      descriptions.push(reason.id);
+    }
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'list-danger-action';
     remove.dataset.removeWorkspace = company.id;
     remove.textContent = t('workspace.remove');
     remove.setAttribute('aria-label', t('workspace.remove_named', { company: company.agency_name }));
-    remove.setAttribute('aria-describedby', reason.id);
+    if (descriptions.length) remove.setAttribute('aria-describedby', descriptions.join(' '));
     remove.disabled = busy || !status?.removable;
     entry.append(remove);
     return row;
@@ -62,6 +89,7 @@ export function initializeCompanyPage(root, user, token) {
   const submit = form.querySelector('[type="submit"]');
   const feedback = form.querySelector('[data-role="company-feedback"]');
   const signal = AbortSignal.any([controller.signal, workspaceSignal()]);
+  const unbindInfo = bindInfoTooltips(section, '.settings-company-info');
   const active = () => !signal.aborted && card.isConnected && readAccessToken() === token && currentWorkspace()?.owner === user.id;
   let selectedId = '';
   let saving = false;
@@ -158,6 +186,7 @@ export function initializeCompanyPage(root, user, token) {
     },
   });
   signal.addEventListener('abort', () => {
+    unbindInfo();
     picker.destroy();
     eligibilityRequest?.abort();
   }, { once: true });

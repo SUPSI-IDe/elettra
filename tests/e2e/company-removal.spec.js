@@ -120,12 +120,51 @@ test('blocked removals explain resources, pending work and the last remaining co
   state.reasons.set(beta.id,['has_resources','pending_work']);
   await page.goto('./#companies');
   await expect(removeButton(page,beta)).toBeDisabled();
-  await expect(rowFor(page,beta)).toContainText('This company has saved data.');
-  await expect(rowFor(page,beta)).toContainText('Processing or cleanup is still pending.');
+  await expect(removeButton(page,beta)).toHaveAccessibleDescription(/delete all saved data.*Processing or cleanup is still pending\./);
+  await expect(rowFor(page,beta).getByText('Processing or cleanup is still pending.')).toBeVisible();
   state.items=[alpha];
   await page.reload();
   await expect(removeButton(page,alpha)).toBeDisabled();
   await expect(rowFor(page,alpha)).toContainText('At least one company must remain.');
+  expect(state.deletes).toHaveLength(0);
+  expect(state.unexpected).toEqual([]);
+});
+
+test('saved data has an accessible info button next to Remove', async ({ page, context, isMobile }) => {
+  const state = await setup(context, 'it');
+  state.reasons.set(beta.id, ['has_resources']);
+  await page.goto('./#companies');
+  const row = rowFor(page, beta);
+  const info = row.getByRole('button', { name: 'Perché non posso rimuovere Beta Transit?' });
+  const tip = row.getByRole('tooltip', { includeHidden: true });
+  await expect(info).toBeVisible();
+  await expect(removeButton(page, beta)).toBeDisabled();
+  await expect(info).toHaveAccessibleDescription(/devi prima eliminare tutti i dati salvati nel suo spazio di lavoro/);
+  await expect(tip).toBeHidden();
+  await expect(row.locator('.settings-company-removal-reason')).toHaveCount(0);
+  await expect(rowFor(page, alpha).getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+
+  if (isMobile) {
+    await info.tap();
+  } else {
+    await info.hover();
+    await expect(tip).toBeVisible();
+    await page.getByRole('heading', { level: 1 }).hover();
+    await expect(tip).toBeHidden();
+    await removeButton(page, alpha).focus();
+    await page.keyboard.press('Tab');
+    await expect(info).toBeFocused();
+  }
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('fermate personalizzate, turni macchina');
+  await expect(info).toHaveAttribute('aria-expanded', 'true');
+  const box = await tip.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+  if (isMobile) await page.getByRole('heading', { level: 1 }).tap();
+  else await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await expect(info).toHaveAttribute('aria-expanded', 'false');
   expect(state.deletes).toHaveLength(0);
   expect(state.unexpected).toEqual([]);
 });
@@ -140,7 +179,7 @@ test('a conflict refreshes eligibility and preserves an add-company selection',a
   state.deleteStatus=409;state.deleteReasons=['has_resources'];
   page.once('dialog',dialog=>dialog.accept());
   await removeButton(page,beta).click();
-  await expect(feedback(page)).toContainText('This company has saved data.');
+  await expect(feedback(page)).toContainText('first delete all saved data from its workspace');
   await expect(removeButton(page,beta)).toBeDisabled();
   await expect(input).toHaveValue('Gamma Transit');
   await expect(page.getByRole('button',{name:'Add company',exact:true})).toBeEnabled();

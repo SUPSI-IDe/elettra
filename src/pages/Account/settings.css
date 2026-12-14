@@ -140,7 +140,7 @@
 
 .settings-company-entry {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-md);
 }
 .settings-company-entry .settings-company-name {
@@ -156,6 +156,10 @@
 }
 .settings-company-entry button {
   flex-shrink: 0;
+}
+.settings-company-entry .settings-company-info {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 .companies-page [data-action="retry-removal"][hidden] {
   display: none;
