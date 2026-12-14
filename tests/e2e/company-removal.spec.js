@@ -97,7 +97,7 @@ test('cancel preserves the company and confirmed removal refreshes the list, sel
   page.once('dialog',dialog=>dialog.accept());
   await button.click();
   await expect(rowFor(page,beta)).toHaveCount(0);
-  await expect(feedback(page)).toHaveText('Beta Transit has been removed.');
+  await expect(feedback(page)).toBeHidden();
   await expect(page.locator('#workspace-selector')).toHaveValue(alpha.id);
   await expect(page.locator('#workspace-selector option')).toHaveCount(1);
   await expect(input).toHaveValue('Gamma Transit');
@@ -246,7 +246,7 @@ test('a lost success response reconciles the directory before another attempt',a
   page.once('dialog',dialog=>dialog.accept());
   await removeButton(page,beta).click();
   await expect(rowFor(page,beta)).toHaveCount(0);
-  await expect(feedback(page)).toHaveText('Beta Transit is no longer associated with your account.');
+  await expect(feedback(page)).toBeHidden();
   await expect(removeButton(page,alpha)).toBeDisabled();
   expect(state.deletes).toHaveLength(1);
   expect(state.unexpected).toEqual([]);

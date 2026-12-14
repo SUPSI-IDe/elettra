@@ -225,7 +225,7 @@ export function initializeCompanyPage(root, user, token) {
       }
       updateCompanies(result);
       picker.refresh();
-      updateFeedback(removalFeedback, t('workspace.removed', { company: company.agency_name }), 'success');
+      updateFeedback(removalFeedback);
       await refreshEligibility();
     } catch (error) {
       if (!active()) return;
@@ -236,7 +236,7 @@ export function initializeCompanyPage(root, user, token) {
       try {
         await reconcileCompanies();
         if (active() && !currentWorkspace().items.some(item => item.id === company.id)) {
-          updateFeedback(removalFeedback, t('workspace.remove_absent', { company: company.agency_name }), 'success');
+          updateFeedback(removalFeedback);
         }
       } catch {
         if (active()) {
