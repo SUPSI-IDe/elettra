@@ -1,20 +1,40 @@
 <section class="login-page recovery-page">
   <div class="login-container">
-    <h1 class="page-title" data-role="proof-title"></h1>
-    <p role="status" tabindex="-1" data-role="proof-feedback" aria-live="polite"></p>
+    <div class="login-header">
+      <h1 id="proof-heading" class="page-title" data-role="proof-title"></h1>
+    </div>
+    <p class="form-feedback" role="status" tabindex="-1" data-role="proof-feedback" aria-live="polite" hidden></p>
     <button type="button" class="list-secondary-action" data-action="retry-proof" data-i18n="session.retry" hidden>Retry</button>
     <form class="login-form" data-form="verification" hidden>
-      <div class="form-group"><label for="proved-email" data-i18n="login.email">Email</label>
-        <input id="proved-email" type="email" name="email" readonly autocomplete="username"></div>
-      <fieldset data-role="new-account">
-        <div class="form-group"><label for="proved-name" data-i18n="account.display_name">Username</label>
-          <input id="proved-name" name="full_name" autocomplete="nickname" maxlength="200" required></div>
-        <div class="form-group"><label for="proved-company" data-i18n="verification.first_company">First company</label>
-          <select id="proved-company" name="company_id" required></select></div>
-        <div class="form-group"><label for="proved-password" data-i18n="recovery.new_password">New password</label>
-          <input id="proved-password" type="password" name="new_password" minlength="12" maxlength="72" autocomplete="new-password" required></div>
-        <div class="form-group"><label for="proved-confirmation" data-i18n="recovery.confirm_password">Confirm password</label>
-          <input id="proved-confirmation" type="password" name="confirm_password" minlength="12" maxlength="72" autocomplete="new-password" required></div>
+      <div class="form-group">
+        <label for="proved-email" data-i18n="login.email">Email</label>
+        <div class="input-wrapper">
+          <input id="proved-email" type="email" name="email" readonly autocomplete="username">
+        </div>
+      </div>
+      <fieldset class="verification-fields" data-role="new-account" aria-labelledby="proof-heading">
+        <div class="form-group">
+          <label for="proved-name" data-i18n="account.display_name">Username</label>
+          <div class="input-wrapper">
+            <input id="proved-name" type="text" name="full_name" autocomplete="nickname" maxlength="200" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="proved-company" data-i18n="verification.first_company">First company</label>
+          <select class="form-select" id="proved-company" name="company_id" required></select>
+        </div>
+        <div class="form-group">
+          <label for="proved-password" data-i18n="recovery.new_password">New password</label>
+          <div class="input-wrapper">
+            <input id="proved-password" type="password" name="new_password" minlength="12" maxlength="72" autocomplete="new-password" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="proved-confirmation" data-i18n="recovery.confirm_password">Confirm new password</label>
+          <div class="input-wrapper">
+            <input id="proved-confirmation" type="password" name="confirm_password" minlength="12" maxlength="72" autocomplete="new-password" required>
+          </div>
+        </div>
       </fieldset>
       <button class="login-submit" type="submit" data-i18n="verification.confirm">Confirm</button>
     </form>

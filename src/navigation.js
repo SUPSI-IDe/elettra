@@ -1,6 +1,7 @@
 import { workspaceRouteScope } from './workspace-context.js';
 import { workspaceLanding } from './workspace-switcher.js';
 import { initializeVerification } from "./pages/Auth/verify-email.js";
+import verificationTemplate from "./pages/Auth/verify-email.html?raw";
 import { isProofRoute, captureRecoveryToken, isRecoveryRoute, getRecoveryRevision } from "./utils/recovery-token.js";
 import { initializeResetPassword } from "./pages/Auth/reset-password.js";
 import { initializeForgotPassword } from "./pages/Auth/forgot-password.js";
@@ -37,7 +38,7 @@ import { readAccessToken } from "./api/client.js";
 import { consumeWindowRouteState, normalizeRouteOptions, SESSION_CHANGED_EVENT } from "./events";
 import { resolveRouteSlug, defaultWorkspace } from "./utils/route-access";
 
-const partials = import.meta.glob("./pages/**/*.html", {
+const partials = import.meta.glob(["./pages/**/*.html", "!./pages/Auth/verify-email.html"], {
   query: "?raw",
   import: "default",
 });
@@ -93,7 +94,8 @@ const parseHash = () => {
 };
 
 const getLoader = (slug) => {
-  if (["accept-invitation", "confirm-email-change"].includes(slug)) slug = "verify-email";
+  // A link opened from email must not depend on a second download for its form.
+  if (["verify-email", "accept-invitation", "confirm-email-change"].includes(slug)) return () => verificationTemplate;
   if (slug === "resend-verification") slug = "forgot-password";
   const key = Object.keys(partials).find((k) => k.endsWith(`/${slug}.html`));
   return partials[key];

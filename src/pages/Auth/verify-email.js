@@ -4,6 +4,8 @@ import { loadPublicAgencies } from "../../api/public-agencies.js";
 import { getCurrentLang, t, I18N_CHANGE_EVENT } from "../../i18n/index.js";
 import { readAccessToken } from "../../api/client.js";
 
+import "./password-recovery.css";
+
 const purposes = {
   "verify-email": ["email-verification", "verification.complete"],
   "accept-invitation": ["invitation", "verification.invitation"],
@@ -26,8 +28,10 @@ export function initializeVerification(container, slug) {
   fields.hidden = fields.disabled = !account;
   const paint = () => {
     heading.textContent = t(title);
-    feedback.textContent = message ? t(message) : "";
-    retry.hidden = !token || ready || busy;
+    const status = busy && !ready ? "common.loading" : message;
+    feedback.hidden = !status;
+    feedback.textContent = status ? t(status) : "";
+    retry.hidden = !message || !token || ready || busy;
     form.hidden = !ready || !token;
     form.inert = busy;
     submit.disabled = busy || !ready;

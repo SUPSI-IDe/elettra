@@ -23,7 +23,26 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
     expect(page.url()).toMatch(new RegExp('#'+slug+'$'));
     expect(posts).toEqual(['/auth/'+api+'/context']);
     await expect(form.locator('[name=email]')).toHaveValue('recipient@example.com');
-    if (slug !== 'confirm-email-change') {
+    const fields = form.locator('fieldset');
+    if (slug === 'confirm-email-change') {
+      await expect(fields).toBeHidden();
+      await expect(form.locator('[name=new_password]')).toBeDisabled();
+    } else {
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('text-align', 'center');
+      await expect(fields).toHaveCSS('border-top-width', '0px');
+      const bounds = await form.locator('input, select').evaluateAll(controls =>
+        controls.map(control => {
+          const { left, right, top, bottom, height } = control.getBoundingClientRect();
+          return { left, right, top, bottom, height };
+        })
+      );
+      for (const [index, field] of bounds.entries()) {
+        expect(field.height).toBeGreaterThanOrEqual(40);
+        expect(Math.abs(field.left - bounds[0].left)).toBeLessThan(2);
+        expect(Math.abs(field.right - bounds[0].right)).toBeLessThan(2);
+        expect(field.right).toBeLessThanOrEqual(page.viewportSize().width);
+        if (index > 0) expect(field.top - bounds[index - 1].bottom).toBeGreaterThan(20);
+      }
       const displayName = form.getByLabel('Username', {exact:true});
       await expect(displayName).toHaveValue('Recipient');
       await displayName.fill('  mrossi  ');
@@ -38,5 +57,44 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
     await page.reload();
     await expect(page.locator('[data-role=proof-feedback]')).toContainText('invalid');
     expect(posts).toHaveLength(2);
+  });
+}
+
+for (const failure of ['identity', 'agencies']) {
+  test('registration can retry a temporary ' + failure + ' failure without reopening the email', async ({ page }) => {
+    const proof = 't'.repeat(43);
+    const contextPath = '**/auth/email-verification/context';
+    const agenciesPath = '**/api/v1/agency/agency-options';
+    let attempts = 0;
+    let firstRequest;
+    const held = new Promise(resolve => { firstRequest = resolve; });
+    const identity = { email: 'recipient@example.com', full_name: 'Recipient', company_id: agency };
+    const agencies = { schema_version: 1, items: [{ id: agency, agency_name: 'Alpha', gtfs_agency_id: 'A' }] };
+    await page.route(contextPath, route => {
+      expect(route.request().postDataJSON().token).toBe(proof);
+      if (failure === 'identity' && ++attempts === 1) return firstRequest(route);
+      return route.fulfill({ json: identity });
+    });
+    await page.route(agenciesPath, route => {
+      if (failure === 'agencies' && ++attempts === 1) return firstRequest(route);
+      return route.fulfill({ json: agencies });
+    });
+
+    await page.goto('./#verify-email?token=' + proof);
+    const request = await held;
+    const status = page.locator('[data-role=proof-feedback]');
+    const retry = page.locator('[data-action=retry-proof]');
+    await expect(status).toHaveText('Loading…');
+    await expect(retry).toBeHidden();
+    await request.fulfill({ status: 503, json: {} });
+    await expect(status).toContainText('temporarily unavailable');
+    await retry.click();
+    await expect(page.locator('#proved-email')).toHaveValue(identity.email);
+    await expect(page.locator('#proved-password')).toBeVisible();
+    await expect(status).toBeHidden();
+    await expect(retry).toBeHidden();
+    await expect(page.locator('.page-load-error')).toHaveCount(0);
+    expect(attempts).toBe(2);
+    expect(page.url()).toMatch(/#verify-email$/);
   });
 }
