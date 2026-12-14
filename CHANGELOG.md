@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.6.0-rc.3] - 2026-12-14
+
+- Show a centered dialog when an email change is accepted, the current password is incorrect, the address is already in use or the request limit is reached.
+- Show the requested address after acceptance, the remaining attempts after each response and the wait in minutes when the account reaches its limit. Pair with backend 1.11.0-rc.2.
+
 ## [1.6.0-rc.2] - 2026-12-14
 
 - Add CAPTCHA-aware registration and conditional login, including translated loading/error/retry states and protected runtime site-key configuration.
