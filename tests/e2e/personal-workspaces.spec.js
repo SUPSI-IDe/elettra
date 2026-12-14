@@ -331,12 +331,16 @@ test('Email change notices show the budget from each response', async ({page,con
     [409, {detail:{code:'email_verification_address_in_use'}}, 2, 'Questo indirizzo email è già in uso.'],
     [202, {status:'accepted'}, 1, 'Riceverai il link di verifica a prova+$&@example.org.'],
     [202, {status:'accepted'}, 0, 'Riceverai il link di verifica a prova+$&@example.org.'],
-    [429, {detail:'Too many requests'}, 0, 'Troppi tentativi.'],
+    [429, {detail:'Too many requests'}, 0, 'Troppi tentativi. Riprova tra 2 minuti.', '61'],
+    [429, {detail:'Too many requests'}, 0, 'Troppi tentativi. Riprova tra 1 minuto.', '15'],
+    [429, {detail:'Too many requests'}, 0, 'Troppi tentativi. Riprova tra 1 minuto.', '60'],
   ];
   let index = 0;
   await page.route('**/auth/email-change/request', route => {
-    const [status,json,remaining] = replies[index++];
-    return route.fulfill({status,json,headers:{'X-Email-Change-Attempts-Remaining':String(remaining)}});
+    const [status,json,remaining,,retryAfter] = replies[index++];
+    const headers = {'X-Email-Change-Attempts-Remaining':String(remaining)};
+    if (retryAfter) headers['Retry-After'] = retryAfter;
+    return route.fulfill({status,json,headers});
   });
   await page.goto('./#settings');
   for (const [, , remaining, message] of replies) {

@@ -107,7 +107,12 @@ export const initializeSettings = async (root = document) => {
       }
       let message = t("verification.unavailable");
       if (addressInUse) message = t("verification.address_in_use");
-      else if (error.status === 429) message = t("verification.limited");
+      else if (error.status === 429) {
+        const minutes = Math.ceil(error.retryAfter / 60);
+        message = minutes > 0
+          ? t(minutes === 1 ? "verification.retry_one_minute" : "verification.retry_minutes", {minutes})
+          : t("verification.limited");
+      }
       if (addressInUse || error.status === 429 || error.remainingAttempts !== undefined) {
         showEmailNotice(message, error.remainingAttempts);
       } else {
