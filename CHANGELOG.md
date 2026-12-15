@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.6.0-rc.4] - 2026-12-15
+
+- Use the ELETTRA account layout for the registration completion form opened from an email link.
+- Preserve drafts, selections and pending requests when switching language in account settings, transport companies, custom stops, feasibility evaluations and yearly analyses.
+
 ## [1.6.0-rc.3] - 2026-12-14
 
 - Show a centered dialog when an email change is accepted, the current password is incorrect, the address is already in use or the request limit is reached.
