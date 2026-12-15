@@ -131,6 +131,29 @@ test('unavailable workspace directory blocks business views while preserving the
 });
 
 
+for (const eventName of ['focus', 'visibilitychange']) {
+  test(`account settings stay accessible after a workspace check on ${eventName}`, async ({ page, context }) => {
+    const state = await setup(context);
+    await page.goto('./#companies');
+    await expect(page.locator('#settings-add-company')).toBeVisible();
+    // Wait for the refreshed directory to reach the UI before using the account menu.
+    state.items = [{...first, agency_name: 'Updated transit name'}, second];
+    state.user = {...state.user, full_name: 'Updated account name'};
+    await page.evaluate(name => {
+      const target = name === 'focus' ? window : document;
+      target.dispatchEvent(new Event(name));
+    }, eventName);
+    await expect(page.locator('#workspace-selector option:checked')).toHaveText('Updated transit name');
+    await page.locator('.user-menu-toggle').click();
+    await page.locator('[data-action="account-settings"]').click();
+    await expect(page).toHaveURL(/#settings$/);
+    await expect(page.locator('#settings-name')).toHaveValue('Updated account name');
+    await expect(page.locator('.user-name')).toHaveText('Updated account name');
+    await expect(page.locator('.session-unavailable-page')).toHaveCount(0);
+    expect(state.unexpected).toEqual([]);
+  });
+}
+
 test('Account settings show name, verified email change and password in order', async ({page,context}) => {
   const state = await setup(context);
   const company = { ...first, agency_name: 'Lugano-Ponte Tresa Ersatzverkehr' };

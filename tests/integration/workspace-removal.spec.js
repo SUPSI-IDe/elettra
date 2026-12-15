@@ -61,5 +61,13 @@ test('compiled company removal preserves real SQL data, sessions and separate ta
   expect(sql(data,`SELECT count(*) FROM buses_models WHERE personal_workspace_id='${added}'`)).toBe('0');
   expect(sql(data,`SELECT security_agency_id FROM workspace_account_security WHERE user_id='${user.id}'`)).toBe(data.agencies.alpha);
   expect(sql(data,`SELECT count(*) FROM audit_events WHERE owner_user_id='${user.id}' AND action='account.updated' AND resource_type='workspace'`)).toBe('2');
+  await page.evaluate(() => new Promise(resolve => {
+    document.addEventListener('workspace:directory-changed', () => resolve(), {once: true});
+    window.dispatchEvent(new Event('focus'));
+  }));
+  await page.locator('.user-menu-toggle').click();
+  await page.locator('[data-action="account-settings"]').click();
+  await expect(page).toHaveURL(/#settings$/);
+  await expect(page.locator('#settings-name')).toHaveValue(user.full_name ?? 'Integration ' + surface);
   expect(errors).toEqual([]);
 });

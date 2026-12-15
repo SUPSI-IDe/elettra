@@ -69,7 +69,7 @@ export function initializeWorkspaceSync({ refreshIdentity }) {
       renderWorkspaceSelector(user);
       // Account reference changes need a new verified identity; forms stay in
       // their original document and workspace while that identity is refreshed.
-      await refreshIdentity();
+      await refreshIdentity(user);
       document.dispatchEvent(new CustomEvent('workspace:directory-changed'));
     } catch { /* A transient check cannot change the selection or erase a draft. */ }
   }
