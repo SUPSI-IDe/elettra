@@ -78,7 +78,13 @@ export const initializeSettings = async (root = document) => {
   const emailChange = section.querySelector('[data-form="email-change"]');
   const emailDialog = section.querySelector(".settings-email-notice");
   let noticeFocusTarget = emailChange.elements.email;
-  emailDialog.addEventListener("close", () => noticeFocusTarget.focus(), {signal: controller.signal});
+  const dismissEmailNotice = event => {
+    event.preventDefault();
+    emailDialog.close();
+    noticeFocusTarget.focus();
+  };
+  emailDialog.addEventListener("submit", dismissEmailNotice, {signal: controller.signal});
+  emailDialog.addEventListener("cancel", dismissEmailNotice, {signal: controller.signal});
   const showEmailNotice = (message, remaining, focusTarget = emailChange.elements.email) => {
     noticeFocusTarget = focusTarget;
     setLocalizedText(emailDialog.querySelector("#settings-email-notice-message"), () =>

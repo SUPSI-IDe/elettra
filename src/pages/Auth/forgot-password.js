@@ -23,6 +23,7 @@ export const initializeForgotPassword = (container, { verification = false } = {
     }
   }
   const unavailable = verification ? "verification.unavailable" : "recovery.unavailable";
+  const quotaMessage = verification ? "verification.resend_wait" : "recovery.quota_address";
   const paint = () => {
     if (!active) return;
     const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
@@ -36,7 +37,7 @@ export const initializeForgotPassword = (container, { verification = false } = {
     submit.disabled = pending || completed || seconds > 0 || !captcha?.getToken();
     feedback.hidden = !message;
     const wait = seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`;
-    feedback.textContent = message ? t(seconds > 0 ? "recovery.quota_address" : message === "recovery.accepted" ? "recovery.accepted_address" : message, { email: submittedEmail, wait }) : "";
+    feedback.textContent = message ? t(seconds > 0 ? quotaMessage : message === "recovery.accepted" ? "recovery.accepted_address" : message, { email: submittedEmail, wait }) : "";
     retry.hidden = pending || enabled || completed;
   };
   const load = async () => {

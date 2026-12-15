@@ -346,6 +346,32 @@ for (const {scenario, status, detail, message, focusPassword} of [
   });
 }
 
+test('closing an email notice preserves the next field chosen by the user', async ({page,context}) => {
+  const state = await setup(context);
+  await page.route('**/auth/email-change/request', route => route.fulfill({
+    status: 409, json: {detail: {code: 'email_verification_address_in_use'}},
+  }));
+  await page.goto('./#settings');
+  await page.locator('#settings-new-email').fill('taken@example.org');
+  const password = page.locator('#settings-email-password');
+  await password.fill('test-password');
+  await page.locator('[data-form=email-change] [type=submit]').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // The close event arrives after the page is interactive again.
+  const initialFocus = await dialog.evaluate(async element => {
+    const closed = new Promise(resolve => element.addEventListener('close', resolve, {once: true}));
+    element.querySelector('button').click();
+    const restored = document.activeElement.id;
+    document.querySelector('#settings-email-password').focus();
+    await closed;
+    return restored;
+  });
+  expect(initialFocus).toBe('settings-new-email');
+  await expect(password).toBeFocused();
+  expect(state.unexpected).toEqual([]);
+});
+
 test('Email change notices show the budget from each response', async ({page,context}) => {
   const state = await setup(context);
   await context.addInitScript(() => localStorage.setItem('elettra_lang','it'));

@@ -47,8 +47,9 @@ export function initializeVerification(container, slug) {
     token = null;
     form.reset();
   };
+  const invalidLink = account ? "recovery.invalid" : "verification.change_link_invalid";
   const fail = err => {
-    if (err.code === "email_verification_invalid") { clear(); message = "recovery.invalid"; }
+    if (err.code === "email_verification_invalid") { clear(); message = invalidLink; }
     else if (err.status === 422) message = "verification.validation";
     else if (err.status === 429) message = "verification.limited";
     else message = "verification.unavailable";
@@ -75,6 +76,22 @@ export function initializeVerification(container, slug) {
     } catch (err) { if (!signal.aborted) fail(err); }
     finally { if (!signal.aborted) { busy = false; paint(); } }
   }
+  async function checkSessionAfterChange(confirmed) {
+    paint();
+    // A public link may be opened by a different signed-in user.
+    try {
+      await loadSessionUserInfo({ signal, notify: true });
+    } catch {
+      if (signal.aborted) return;
+      if (readAccessToken()) {
+        if (confirmed) triggerPartialLoad("session-unavailable");
+        return;
+      }
+    }
+    if (!signal.aborted && !readAccessToken()) {
+      requireNewLogin(confirmed ? "session.email_changed" : "verification.change_sign_in");
+    }
+  }
   async function confirm(event) {
     event.preventDefault();
     if (!token || busy || !ready) return;
@@ -91,21 +108,15 @@ export function initializeVerification(container, slug) {
       await verificationRequest(path + "/confirm", body, signal);
       if (signal.aborted) return;
       clear(); message = account ? "verification.completed" : "session.email_changed";
-      if (!account) {
-        paint();
-        // A public confirmation link can be opened while signed in to another account.
-        try {
-          await loadSessionUserInfo({ signal, notify: true });
-        } catch {
-          if (!signal.aborted && readAccessToken()) {
-            triggerPartialLoad("session-unavailable");
-            return;
-          }
-        }
-        if (!signal.aborted && !readAccessToken()) requireNewLogin("session.email_changed");
-      }
-    } catch (err) { if (!signal.aborted) fail(err); }
-    finally { if (!signal.aborted) { busy = false; paint(); feedback.focus(); } }
+      if (!account) await checkSessionAfterChange(true);
+    } catch (err) {
+      if (signal.aborted) return;
+      if (!account && (!err.status || err.status >= 500)) {
+        // The server may have committed the address change before the response was lost.
+        message = "verification.change_unconfirmed";
+        if (readAccessToken()) await checkSessionAfterChange(false);
+      } else fail(err);
+    } finally { if (!signal.aborted) { busy = false; paint(); feedback.focus(); } }
   }
   form.addEventListener("submit", confirm, {signal});
   retry.addEventListener("click", load, {signal});

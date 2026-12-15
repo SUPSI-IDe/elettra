@@ -146,11 +146,23 @@ try {
   stage = 'loading the active session in the confirmation tab';
   await expect(confirmation.locator('.user-menu-toggle')).toBeVisible();
   await expect(confirmation).toHaveURL(origin + '/elettra/#confirm-email-change');
+  // Exercise a lost acknowledgement only after the real API has committed the change.
+  const dropChangeResponse = process.env.VERIFICATION_TEST_DROP_CHANGE_RESPONSE === '1';
+  if (dropChangeResponse) {
+    await confirmation.route('**/auth/email-change/confirm', async route => {
+      const response = await route.fetch({ maxRetries: 0 });
+      assert.equal(response.status(), 200);
+      assert.deepEqual(await response.json(), {status:'completed'});
+      await response.dispose();
+      await route.abort('failed');
+    }, {times:1});
+  }
   stage = 'submitting the email confirmation';
   await changeForm.locator('[type=submit]').click();
   stage = 'showing the login with the email change notice';
   await expect(confirmation.locator('[data-role=login-feedback]')).toHaveText(
-    'L’indirizzo email è stato aggiornato. Accedi di nuovo con il nuovo indirizzo.');
+    dropChangeResponse ? 'Accedi di nuovo. Se il cambio è avvenuto, usa il nuovo indirizzo email.'
+      : 'L’indirizzo email è stato aggiornato. Accedi di nuovo con il nuovo indirizzo.');
   await expect(confirmation).toHaveURL(origin + '/elettra/#login');
   stage = 'synchronizing the original tab';
   await expect(page.locator('[data-form=login]')).toBeVisible();

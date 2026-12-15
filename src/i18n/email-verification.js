@@ -2,6 +2,21 @@ const labels = {
   complete: ["Complete registration","Completa la registrazione","Finaliser l’inscription","Registrierung abschließen"],
   invitation: ["Accept invitation","Accetta l’invito","Accepter l’invitation","Einladung annehmen"],
   change: ["Confirm the new email address","Conferma il nuovo indirizzo email","Confirmer la nouvelle adresse e-mail","Neue E-Mail-Adresse bestätigen"],
+  change_unconfirmed: [
+    "We couldn’t verify the outcome. You can retry here. If the change was saved, you can sign in with your new email address.",
+    "Non è stato possibile verificare l’esito. Puoi riprovare qui. Se il cambio è già avvenuto, puoi accedere con il nuovo indirizzo email.",
+    "Impossible de vérifier le résultat. Vous pouvez réessayer ici. Si le changement a été enregistré, vous pouvez vous connecter avec votre nouvelle adresse e-mail.",
+    "Das Ergebnis konnte nicht bestätigt werden. Sie können es hier erneut versuchen. Wurde die Änderung bereits gespeichert, können Sie sich mit Ihrer neuen E-Mail-Adresse anmelden."],
+  change_sign_in: [
+    "Please sign in again. If your email address was updated, use the new address.",
+    "Accedi di nuovo. Se il cambio è avvenuto, usa il nuovo indirizzo email.",
+    "Veuillez vous reconnecter. Si votre adresse e-mail a été modifiée, utilisez la nouvelle adresse.",
+    "Bitte melden Sie sich erneut an. Wenn Ihre E-Mail-Adresse geändert wurde, verwenden Sie die neue Adresse."],
+  change_link_invalid: [
+    "This link is no longer usable. If you already confirmed the change, try signing in with your new email address. Otherwise request a new link in Account settings.",
+    "Questo link non è più utilizzabile. Se hai già confermato il cambio, prova ad accedere con il nuovo indirizzo email. Altrimenti richiedi un nuovo link dalle impostazioni account.",
+    "Ce lien n’est plus utilisable. Si vous avez déjà confirmé le changement, essayez de vous connecter avec votre nouvelle adresse e-mail. Sinon, demandez un nouveau lien dans les paramètres du compte.",
+    "Dieser Link ist nicht mehr verwendbar. Wenn Sie die Änderung bereits bestätigt haben, versuchen Sie, sich mit Ihrer neuen E-Mail-Adresse anzumelden. Andernfalls fordern Sie in den Kontoeinstellungen einen neuen Link an."],
   confirm: ["Confirm","Conferma","Confirmer","Bestätigen"],
   completed: ["Your account is ready. You can now sign in.","Il tuo account è pronto. Ora puoi accedere.","Votre compte est prêt. Vous pouvez vous connecter.","Ihr Konto ist bereit. Sie können sich jetzt anmelden."],
   validation: ["Check the company, name and password.","Controlla azienda, nome e password.","Vérifiez l’entreprise, le nom et le mot de passe.","Prüfen Sie Unternehmen, Namen und Passwort."],
@@ -22,6 +37,11 @@ const labels = {
     "Consultez votre messagerie. Si l’inscription peut aboutir, vous recevrez un lien pour confirmer votre première entreprise et choisir un mot de passe dans les 24 heures.",
     "Prüfen Sie Ihr Postfach. Wenn die Registrierung fortgesetzt werden kann, erhalten Sie einen Link, um innerhalb von 24 Stunden Ihr erstes Unternehmen zu bestätigen und ein Passwort zu wählen."],
   resend: ["Resend registration email","Richiedi di nuovo l’email di registrazione","Renvoyer l’e-mail d’inscription","Registrierungs-E-Mail erneut anfordern"],
+  resend_wait: [
+    "You can request another registration email for {email} in {wait}.",
+    "Potrai richiedere una nuova email di registrazione per {email} tra {wait}.",
+    "Vous pourrez demander un nouvel e-mail d’inscription pour {email} dans {wait}.",
+    "Sie können in {wait} eine neue Registrierungs-E-Mail für {email} anfordern."],
   resend_intro: ["Enter the address used for registration. The original expiry still applies.","Inserisci l’indirizzo usato per registrarti. La scadenza del primo link resta valida.","Saisissez l’adresse utilisée lors de l’inscription. La date d’expiration initiale reste valable.","Geben Sie die bei der Registrierung verwendete Adresse ein. Die ursprüngliche Frist gilt weiterhin."],
   unavailable: ["Email verification is temporarily unavailable.","La verifica via email è temporaneamente indisponibile.","La vérification par e-mail est temporairement indisponible.","Die E-Mail-Bestätigung ist vorübergehend nicht verfügbar."],
 };

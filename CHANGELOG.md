@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.0-rc.7] - 2026-12-15
+
+- Explain how to sign in when an email change may have succeeded despite a lost confirmation response. Recheck the open session and preserve a different signed-in account.
+- Show the registration email address and remaining wait when a resend request is rate-limited.
+- Return focus to the relevant field as the email change notice closes, so typing continues in the field the user selects.
+
 ## [1.6.0-rc.6] - 2026-12-15
 
 - Keep login usable after a network error or an incomplete server response. Show which action to take after a Cloudflare check.

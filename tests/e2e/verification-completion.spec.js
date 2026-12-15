@@ -67,41 +67,47 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
   });
 }
 
-for (const status of [401, 200, 503]) {
-  test('confirmed email change checks the open session before continuing, HTTP ' + status, async ({ page }) => {
-    let confirmed = false;
-    let holdCheck;
-    const checking = new Promise(resolve => { holdCheck = resolve; });
-    const user = { id: 'other-user', full_name: 'Test User', email: 'profile@example.com',
-      role: 'supervisor', company_id: null };
-    await page.addInitScript(() => localStorage.setItem('access_token', 'test-session'));
-    await page.route('**/auth/me', route => confirmed ? holdCheck(route) : route.fulfill({ json: user }));
-    await page.route('**/auth/email-change/context', route => route.fulfill({ json: { email: 'new@example.com' } }));
-    await page.route('**/auth/email-change/confirm', route => {
-      confirmed = true;
-      return route.fulfill({ json: { status: 'completed' } });
-    });
-    await page.goto('./#confirm-email-change?token=' + 's'.repeat(43));
-    await expect(page.locator('.user-menu-toggle')).toBeVisible();
-    await page.locator('[data-form="verification"] [type=submit]').click();
-    const request = await checking;
-    await expect(page.locator('.login-footer a')).toBeHidden();
-    await expect(page.locator('.home-page')).toHaveCount(0);
-    await request.fulfill({ status, json: status === 200 ? user : {} });
-    if (status === 401) {
-      await expect(page).toHaveURL(/#login$/);
-      await expect(page.locator('[data-role="login-feedback"]')).toHaveText(translations.en['session.email_changed']);
-      expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBeNull();
-    } else {
-      if (status === 200) {
-        await expect(page.locator('.login-footer a')).toBeVisible();
-        await expect(page.locator('.login-footer a')).toHaveText(translations.en['recovery.continue']);
+for (const scenario of ['confirmed email change', 'lost email change response']) {
+  const lost = scenario === 'lost email change response';
+  for (const status of [401, 200, 503]) {
+    test(scenario + ' checks the open session before continuing, HTTP ' + status, async ({ page }) => {
+      let confirmed = false;
+      let holdCheck;
+      const checking = new Promise(resolve => { holdCheck = resolve; });
+      const user = { id: 'other-user', full_name: 'Test User', email: 'profile@example.com',
+        role: 'supervisor', company_id: null };
+      await page.addInitScript(() => localStorage.setItem('access_token', 'test-session'));
+      await page.route('**/auth/me', route => confirmed ? holdCheck(route) : route.fulfill({ json: user }));
+      await page.route('**/auth/email-change/context', route => route.fulfill({ json: { email: 'new@example.com' } }));
+      await page.route('**/auth/email-change/confirm', route => {
+        confirmed = true;
+        return lost ? route.abort('failed') : route.fulfill({ json: { status: 'completed' } });
+      });
+      await page.goto('./#confirm-email-change?token=' + 's'.repeat(43));
+      await expect(page.locator('.user-menu-toggle')).toBeVisible();
+      await page.locator('[data-form="verification"] [type=submit]').click();
+      const request = await checking;
+      await expect(page.locator('.login-footer a')).toBeHidden();
+      await expect(page.locator('.home-page')).toHaveCount(0);
+      await request.fulfill({ status, json: status === 200 ? user : {} });
+      if (status === 401) {
+        await expect(page).toHaveURL(/#login$/);
+        await expect(page.locator('[data-role="login-feedback"]')).toHaveText(translations.en[lost ? 'verification.change_sign_in' : 'session.email_changed']);
+        expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBeNull();
       } else {
-        await expect(page.locator('.session-unavailable-page')).toBeVisible();
+        if (lost) {
+          await expect(page.locator('[data-role=proof-feedback]')).toHaveText(translations.en['verification.change_unconfirmed']);
+          await expect(page.locator('[data-form=verification] [type=submit]')).toBeEnabled();
+        } else if (status === 200) {
+          await expect(page.locator('.login-footer a')).toBeVisible();
+          await expect(page.locator('.login-footer a')).toHaveText(translations.en['recovery.continue']);
+        } else {
+          await expect(page.locator('.session-unavailable-page')).toBeVisible();
+        }
+        expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('test-session');
       }
-      expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('test-session');
-    }
-  });
+    });
+  }
 }
 
 for (const failure of ['identity', 'agencies']) {

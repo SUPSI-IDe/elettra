@@ -10,6 +10,28 @@ const routes = [
 ];
 
 export function registerVerificationProofTests(test, expect) {
+  test('a lost email change response followed by a used link explains how to sign in', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('elettra_lang', 'it'));
+    await page.route('**/auth/email-change/context', route => route.fulfill({ json: { email } }));
+    let attempts = 0;
+    await page.route('**/auth/email-change/confirm', route => {
+      attempts++;
+      if (attempts === 1) return route.abort('failed');
+      return route.fulfill({ status: 400, json: { detail: { code: 'email_verification_invalid' } } });
+    });
+    await page.goto('./#confirm-email-change?token=' + 'q'.repeat(43));
+    const submit = page.locator('[data-form=verification] [type=submit]');
+    const feedback = page.locator('[data-role=proof-feedback]');
+    await submit.click();
+    await expect(feedback).toHaveText(translations.it['verification.change_unconfirmed']);
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(feedback).toContainText('prova ad accedere con il nuovo indirizzo email');
+    await expect(submit).toBeHidden();
+    await page.locator('.login-footer a').click();
+    await expect(page.locator('[data-form=login]')).toBeVisible();
+    expect(attempts).toBe(2);
+  });
   for (const [slug, api] of routes) {
     const accountForm = slug !== 'confirm-email-change';
     if (accountForm) {
@@ -81,13 +103,13 @@ export function registerVerificationProofTests(test, expect) {
         await expect(submit).toBeDisabled();
         if (failure === 'expired') {
           await request.fulfill({ status: 400, json: { detail: { code: 'email_verification_invalid' } } });
-          await expect(feedback).toHaveText(translations.it['recovery.invalid']);
+          await expect(feedback).toHaveText(translations.it[accountForm ? 'recovery.invalid' : 'verification.change_link_invalid']);
           await expect(form).toBeHidden();
           await expect(page.locator('[data-action=retry-proof]')).toBeHidden();
           expect(attempts).toBe(1);
         } else {
           await request.fulfill({ status: 503, json: {} });
-          await expect(feedback).toHaveText(translations.it['verification.unavailable']);
+          await expect(feedback).toHaveText(translations.it[accountForm ? 'verification.unavailable' : 'verification.change_unconfirmed']);
           await expect(submit).toBeEnabled();
           await submit.click();
           if (accountForm) await expect(feedback).toHaveText(translations.it['verification.completed']);
