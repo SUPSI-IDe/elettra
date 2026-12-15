@@ -94,13 +94,17 @@ test('localizes the vehicle block model category while retaining custom names an
     localStorage.setItem('elettra_lang', 'en');
   });
   await page.route('**/auth/me', route => route.fulfill({ json: { role: "analyst", company_id: "test-agency", id: 'user', email: 'local@example.invalid' } }));
+  let shiftListReads = 0;
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
     if (path.endsWith('/version')) data = { version: 'test' };
     else if (path.endsWith('/bus-models/')) data = models;
     else if (path.endsWith('/buses/')) data = buses;
-    else if (path.endsWith('/shifts/')) data = shifts;
+    else if (path.endsWith('/shifts/')) {
+      shiftListReads++;
+      data = shifts;
+    }
     else if (path.endsWith('/simulation/charging-stops/candidates')) data = [{
       stop_id: depotId, stop_name: 'Deposito Nord', is_depot: true, is_custom: true, depot_bus_count: 1,
     }];
@@ -117,19 +121,16 @@ test('localizes the vehicle block model category while retaining custom names an
   const stop = page.locator(`tr[data-stop-id="${depotId}"]`);
   await expect(stop.locator('.stop-name')).toHaveText('Deposito Nord');
 
-  const refreshedShifts = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/shifts/'));
-  await page.evaluate(async () => {
-    const { setLanguage } = await import('/elettra/src/i18n/index.js');
-    setLanguage('fr');
-  });
-  await refreshedShifts;
-  await page.locator('#simulation-service-weekday').selectOption('monday');
+  expect(shiftListReads).toBe(1);
+  await page.locator('.language-select').selectOption('fr');
+  await expect(page.locator('#simulation-service-weekday')).toHaveValue('monday');
   await expect(category).toContainText('Bus électrique articulé — 18 m');
   await expect(custom).toContainText('TPL custom model');
-  await category.getByRole('checkbox').check();
-  await page.locator('#var-optimization-mode').selectOption('battery_only');
+  await expect(category.getByRole('checkbox')).toBeChecked();
+  await expect(page.locator('#var-optimization-mode')).toHaveValue('battery_only');
   await expect(stop.locator('.stop-name')).toHaveText('Deposito Nord');
   await page.locator('#sim-shift-filter').fill('électrique articulé');
   await expect(category).toBeVisible();
   await expect(custom).toHaveCount(0);
+  expect(shiftListReads).toBe(1);
 });
