@@ -280,3 +280,17 @@ test("editing a current stop preserves its complete feature payload", async ({
 });
 
 installIdentityAgencyFixture(test);
+
+test('language changes preserve a custom stop draft and translate its edit title', async ({page}) => {
+  await installSession(page);
+  await installDepotApi(page, {...legacyStop, features: {city: 'Lugano', type: 'depot'}});
+  await openEditForm(page);
+  await page.locator('#custom-stop-name').fill('Deposito provvisorio');
+  await page.locator('#custom-stop-type').selectOption('hub');
+  await page.locator('#custom-stop-notes').fill('Bozza');
+  await page.locator('.language-select').selectOption('de');
+  await expect(page.getByRole('heading', {name: translations.de['custom_stops.edit_title']})).toBeVisible();
+  await expect(page.locator('#custom-stop-name')).toHaveValue('Deposito provvisorio');
+  await expect(page.locator('#custom-stop-type')).toHaveValue('hub');
+  await expect(page.locator('#custom-stop-notes')).toHaveValue('Bozza');
+});

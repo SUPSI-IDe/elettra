@@ -1,5 +1,7 @@
 import { translations } from "./translations.js";
 
+import { refreshLocalizedText } from "./localized-text.js";
+
 const STORAGE_KEY = "elettra_lang";
 const DEFAULT_LANG = "en";
 export const I18N_CHANGE_EVENT = "i18n:change";
@@ -48,6 +50,8 @@ export const applyTranslations = (lang) => {
     const key = el.getAttribute("data-i18n-title");
     if (dict[key]) el.setAttribute("title", dict[key]);
   });
+
+  refreshLocalizedText(document);
 
   const titleEl = document.querySelector("title[data-i18n-title]");
   if (titleEl) {

@@ -3,7 +3,8 @@ import { summarizePredictionModels } from "../../../utils/prediction-model-prove
 import "../evaluation-dialogs.css";
 import "./create-yearly-analysis.css";
 import { createYearlyDialogs } from "./yearly-dialogs";
-import { t } from "../../../i18n";
+import { t, I18N_CHANGE_EVENT } from "../../../i18n";
+import { setLocalizedText } from "../../../i18n/localized-text.js";
 import { fetchAllBusModels, fetchBusModelById } from "../../../api";
 import {
   createYearlyPredictionRuns,
@@ -178,8 +179,9 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
 
   const setFeedback = (msg, tone = "error") => {
     if (!feedbackEl) return;
-    if (msg) { feedbackEl.textContent = msg; feedbackEl.dataset.tone = tone; feedbackEl.hidden = false; }
-    else { feedbackEl.textContent = ""; feedbackEl.hidden = true; }
+    setLocalizedText(feedbackEl, msg);
+    if (msg) { feedbackEl.dataset.tone = tone; feedbackEl.hidden = false; }
+    else { feedbackEl.hidden = true; }
   };
   const showProgress = dialogs.showProgress;
   const hideProgress = dialogs.closeProgress;
@@ -315,7 +317,11 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
   const renderScenariosPlaceholder = (msg) => {
     if (!scenariosTbody) return;
     scenarioRows = [];
-    scenariosTbody.innerHTML = `<tr><td colspan="3" class="ya-scenarios-placeholder">${textContent(msg)}</td></tr>`;
+    scenariosTbody.replaceChildren();
+    const cell = scenariosTbody.insertRow().insertCell();
+    cell.colSpan = 3;
+    cell.className = "ya-scenarios-placeholder";
+    setLocalizedText(cell, msg);
     updateTotalOcc();
   };
 
@@ -350,6 +356,15 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     updateTotalOcc();
   };
 
+  const translateScenarioRows = () => {
+    for (const [index, swatch] of [...scenariosTbody.querySelectorAll(".ya-scenarios-swatch")].entries()) {
+      const value = formatScenarioValue(scenarioRows[index].temperature, 1);
+      swatch.setAttribute("aria-label", t("yearly_analysis.temperature_degrees_celsius", { value }));
+    }
+  };
+  document.addEventListener(I18N_CHANGE_EVENT, translateScenarioRows);
+  cleanups.push(() => document.removeEventListener(I18N_CHANGE_EVENT, translateScenarioRows));
+
   const parseClusters = (payload) => {
     if (!payload) return [];
     const raw = payload.clusters ?? (Array.isArray(payload) ? payload : []);
@@ -371,10 +386,10 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     if (weatherReferenceNote) weatherReferenceNote.hidden = true;
     const sids = resolveShiftIds(run);
     if (!sids.length) {
-      renderScenariosPlaceholder(t("yearly_analysis.no_shifts_for_clusters"));
+      renderScenariosPlaceholder(() => t("yearly_analysis.no_shifts_for_clusters"));
       return;
     }
-    renderScenariosPlaceholder(t("yearly_analysis.loading_temperature_clusters"));
+    renderScenariosPlaceholder(() => t("yearly_analysis.loading_temperature_clusters"));
     try {
       const reference = copiedScenarios && prefill.weatherSeriesId
         ? {
@@ -386,7 +401,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       if (copiedScenarios?.length) {
         weatherReference = { ...reference, runId: text(run.id) };
         if (weatherReferenceNote && reference.depot_name) {
-          weatherReferenceNote.textContent = t("yearly_analysis.weather_reference", { depot: reference.depot_name });
+          setLocalizedText(weatherReferenceNote, () => t("yearly_analysis.weather_reference", { depot: reference.depot_name }));
           weatherReferenceNote.hidden = false;
         }
         renderClusterScenarios(copiedScenarios, { preserveOrder: true });
@@ -397,31 +412,31 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       if (version !== weatherRequestVersion) return;
 
       if (!payload) {
-        renderScenariosPlaceholder(t("yearly_analysis.creating_temperature_clusters"));
+        renderScenariosPlaceholder(() => t("yearly_analysis.creating_temperature_clusters"));
         await fetchPvgisTmy({ latitude: loc.lat, longitude: loc.lon });
         await createWeatherTemperatureClusters({ latitude: loc.lat, longitude: loc.lon });
         payload = await fetchWeatherTemperatureClusters({ latitude: loc.lat, longitude: loc.lon });
       }
 
       if (!payload) {
-        renderScenariosPlaceholder(t("yearly_analysis.no_weather_cluster_data"));
+        renderScenariosPlaceholder(() => t("yearly_analysis.no_weather_cluster_data"));
         return;
       }
       if (version !== weatherRequestVersion) return;
       const clusters = parseClusters(payload);
       if (!clusters.length) {
-        renderScenariosPlaceholder(t("yearly_analysis.no_clusters_returned"));
+        renderScenariosPlaceholder(() => t("yearly_analysis.no_clusters_returned"));
         return;
       }
       weatherReference = {...reference, runId: text(run.id)};
       if (weatherReferenceNote) {
-        weatherReferenceNote.textContent = t('yearly_analysis.weather_reference', {depot: reference.depot_name});
+        setLocalizedText(weatherReferenceNote, () => t('yearly_analysis.weather_reference', {depot: reference.depot_name}));
         weatherReferenceNote.hidden = false;
       }
       renderClusterScenarios(clusters);
     } catch (err) {
       if (version !== weatherRequestVersion) return;
-      renderScenariosPlaceholder(t("yearly_analysis.failed_load_clusters", { message: err?.message ?? t("buses.unknown") }));
+      renderScenariosPlaceholder(() => t("yearly_analysis.failed_load_clusters", { message: err?.message ?? t("buses.unknown") }));
     }
   };
 
@@ -449,7 +464,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     }
 
     if (occupancyNote) {
-      occupancyNote.textContent = t("yearly_analysis.default_occupancy_note", { occupancy: feasOcc });
+      setLocalizedText(occupancyNote, () => t("yearly_analysis.default_occupancy_note", { occupancy: feasOcc }));
       occupancyNote.hidden = false;
     }
   };
@@ -486,6 +501,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     </tr>`;
     configSummary.hidden = false;
 
+    setLocalizedText(configSummaryBody.rows[0].cells[1], () => modeLabel(mode));
     setOccupancyFromRun(run);
   };
 
@@ -500,7 +516,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     if (weatherReferenceNote) weatherReferenceNote.hidden = true;
     if (occupancyNote) occupancyNote.hidden = true;
     renderConfigSummary(null);
-    renderScenariosPlaceholder(t("yearly_analysis.select_evaluation_for_scenarios"));
+    renderScenariosPlaceholder(() => t("yearly_analysis.select_evaluation_for_scenarios"));
     return ++runSelectionVersion;
   };
 
@@ -514,7 +530,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       scenarioHelp.textContent = t(helpKey);
       scenarioHelp.hidden = false;
     }
-    setFeedback(t("yearly_analysis.loading_evaluations"), "info");
+    setFeedback(() => t("yearly_analysis.loading_evaluations"), "info");
     try {
       const run = await hydrateRunForSelection(design);
       if (options.copyWithCurrentModel) {
@@ -532,14 +548,20 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       selectedRun = run;
       submitBtn.disabled = false;
     } catch (error) {
-      if (version === runSelectionVersion) setFeedback(error?.message ?? t("yearly_analysis.failed_load_simulations"));
+      if (version === runSelectionVersion) setFeedback(() => error?.message ?? t("yearly_analysis.failed_load_simulations"));
     }
+  };
+
+  const translatedOption = (key, {selected = false} = {}) => {
+    const option = new Option(t(key), "", selected, selected);
+    option.dataset.i18n = key;
+    return option;
   };
 
   const loadEvaluation = async (preferredRunId) => {
     const version = resetSelection();
     designs = new Map();
-    basisSelect.replaceChildren(new Option(t("yearly_analysis.loading_evaluations"), ""));
+    basisSelect.replaceChildren(translatedOption("yearly_analysis.loading_evaluations"));
     basisSelect.disabled = true;
     const summary = evaluations.find((item) => text(item.id) === baseSelect.value);
     if (!summary) return;
@@ -563,27 +585,27 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       for (const key of keys) {
         const design = designs.get(key);
         const issue = sizingIssue(design);
-        const label = t(basisLabelKeys[key]);
-        const option = new Option(issue ? `${label} — ${t(issue)}` : label, key);
+        const option = new Option("", key);
+        setLocalizedText(option, () => issue ? `${t(basisLabelKeys[key])} — ${t(issue)}` : t(basisLabelKeys[key]));
         option.disabled = Boolean(issue);
         basisSelect.add(option);
         if (!issue && !chosen && (!preferredRunId || text(design.id) === preferredRunId)) chosen = key;
       }
       basisSelect.disabled = ![...basisSelect.options].some((item) => !item.disabled);
       if (!chosen) {
-        const placeholder = new Option(t("yearly_analysis.select_basis"), "");
+        const placeholder = translatedOption("yearly_analysis.select_basis");
         placeholder.disabled = true;
         basisSelect.prepend(placeholder);
         basisSelect.value = "";
-        setFeedback(t("yearly_analysis.select_feasibility"));
+        setFeedback(() => t("yearly_analysis.select_feasibility"));
         return;
       }
       basisSelect.value = chosen;
       await handleBasisChange();
     } catch (error) {
       if (version !== runSelectionVersion) return;
-      basisSelect.replaceChildren(new Option(t("yearly_analysis.basis_unavailable"), ""));
-      setFeedback(error?.message ?? t("yearly_analysis.failed_load_simulations"));
+      basisSelect.replaceChildren(translatedOption("yearly_analysis.basis_unavailable"));
+      setFeedback(() => error?.message ?? t("yearly_analysis.failed_load_simulations"));
     }
   };
 
@@ -633,7 +655,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
     const predictionGroups = buildYearlyPredictionGroups(fixedConfiguration);
 
     if (weatherReference?.runId !== text(baseRun.id)) {
-      setFeedback(t('yearly_analysis.loading_temperature_clusters'));
+      setFeedback(() => t('yearly_analysis.loading_temperature_clusters'));
       return;
     }
     const scenarios = normalizeYearlyScenarios(readScenarios());
@@ -700,7 +722,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       const totalPredictions = scenarios.length * shiftIds.length;
 
       // 2) Create the yearly analysis record on the backend FIRST
-      showProgress(t("yearly_analysis.creating_analysis"), 0, totalPredictions);
+      showProgress(() => t("yearly_analysis.creating_analysis"), 0, totalPredictions);
       const analysis = await createYearlyAnalysis({
         name: analysisName,
         optimization_run_id: text(baseRun.id) || null,
@@ -718,7 +740,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       // 3) Submit every weather scenario together, retaining each duty's battery.
       const outcomes = [];
       const reportPredictions = ({ completed = 0, total = totalPredictions } = {}) => {
-        showProgress(t("yearly_analysis.combined_prediction_progress", {
+        showProgress(() => t("yearly_analysis.combined_prediction_progress", {
           completed, total, scenarios: scenarios.length,
         }), completed, total);
       };
@@ -740,7 +762,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         }
       }
 
-      showProgress(t("yearly_analysis.saving_results"), totalPredictions, totalPredictions);
+      showProgress(() => t("yearly_analysis.saving_results"), totalPredictions, totalPredictions);
 
       // 4) Resolve nominal shift distance (reference/planned distance)
       const nominalDailyDistanceKmByShiftId = {};
@@ -776,7 +798,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       triggerPartialLoad("yearly-analysis-results", { analysisId });
     } catch (err) {
       hideProgress();
-      setFeedback(err?.message ?? t("yearly_analysis.failed"));
+      setFeedback(() => err?.message ?? t("yearly_analysis.failed"));
     } finally {
       hideProgress();
       submitting = false;
@@ -825,11 +847,11 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
       if (options.copyWithCurrentModel) {
         evaluations = evaluations.filter((item) => text(item.id) === primaryId);
         baseSelect.disabled = true;
-        if (!evaluations.length) setFeedback(t("simulation.prediction_model_annual_sizing_failed"));
+        if (!evaluations.length) setFeedback(() => t("simulation.prediction_model_annual_sizing_failed"));
       }
       const placeholderKey = evaluations.length
         ? "yearly_analysis.select_evaluation_placeholder" : "yearly_analysis.no_feasible_evaluations";
-      const placeholder = new Option(t(placeholderKey), "", true, true);
+      const placeholder = translatedOption(placeholderKey, {selected: true});
       placeholder.disabled = true;
       baseSelect.replaceChildren(placeholder);
       for (const run of evaluations) {
@@ -850,7 +872,7 @@ export const initializeCreateYearlyAnalysis = async (root = document, options = 
         }
       }
     } catch (err) {
-      setFeedback(err?.message ?? t("yearly_analysis.failed_load_simulations"));
+      setFeedback(() => err?.message ?? t("yearly_analysis.failed_load_simulations"));
     }
   }
 

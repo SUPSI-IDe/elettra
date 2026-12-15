@@ -43,6 +43,14 @@ const partials = import.meta.glob(["./pages/**/*.html", "!./pages/Auth/verify-em
   import: "default",
 });
 
+// Editors and authentication flows own their current draft and pending requests.
+// Use the route, even while its template or data is still loading.
+const inPlaceLanguageRoutes = new Set([
+  "supervision", "supervision-detail", "login", "register", "companies", "settings",
+  "add-custom-stop", "add-bus-model", "shift-form", "shift-planner",
+  "add-simulation", "create-yearly-analysis",
+]);
+
 const slugFrom = (node) => node?.dataset.partial?.trim() || "";
 const SHELL_SECTION_BY_SLUG = {
   home: "home",
@@ -374,10 +382,12 @@ export const initializeNavigation = (root = document) => {
       notice.className = "page-load-error";
       notice.setAttribute("role", "alert");
       const message = document.createElement("p");
+      message.dataset.i18n = "common.page_load_failed";
       message.textContent = t("common.page_load_failed");
       const retry = document.createElement("button");
       retry.type = "button";
       retry.dataset.action = "reload-page";
+      retry.dataset.i18n = "common.reload_page";
       retry.textContent = t("common.reload_page");
       retry.addEventListener("click", () => window.location.reload());
       notice.append(message, retry);
@@ -533,12 +543,8 @@ export const initializeNavigation = (root = document) => {
   });
 
   document.addEventListener(I18N_CHANGE_EVENT, () => {
-    // These forms translate their dynamic state in place. Reloading their
-    // partial would discard edited fields or an in-flight authentication request.
-    if (root.querySelector('.supervision-page, .supervision-detail-page, .recovery-page, form.shift-composer, form[data-form="shift-planner"], form[data-form="add-bus-model"], form[data-form="register"], form[data-form="login"]')) return;
-    if (!currentRoute.slug) {
-      return;
-    }
+    const { slug } = currentRoute;
+    if (!slug || inPlaceLanguageRoutes.has(slug) || isRecoveryRoute(`#${slug}`)) return;
 
     loadAndInitialize(currentRoute.slug, currentRoute.options, {
       force: true,

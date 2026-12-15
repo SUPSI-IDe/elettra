@@ -115,7 +115,7 @@ test('cancel preserves the company and confirmed removal refreshes the list, sel
   expect(state.unexpected).toEqual([]);
 });
 
-test('blocked removals explain resources, pending work and the last remaining company',async({page,context})=>{
+test('blocked removals explain saved data and pending work; the last company stays disabled',async({page,context})=>{
   const state=await setup(context);
   state.reasons.set(beta.id,['has_resources','pending_work']);
   await page.goto('./#companies');
@@ -125,7 +125,7 @@ test('blocked removals explain resources, pending work and the last remaining co
   state.items=[alpha];
   await page.reload();
   await expect(removeButton(page,alpha)).toBeDisabled();
-  await expect(rowFor(page,alpha)).toContainText('At least one company must remain.');
+  await expect(rowFor(page,alpha).locator('.settings-company-removal-reason')).toHaveCount(0);
   expect(state.deletes).toHaveLength(0);
   expect(state.unexpected).toEqual([]);
 });
@@ -215,6 +215,8 @@ test('an outstanding removal locks both mutations and cannot submit twice',async
   page.once('dialog',dialog=>dialog.accept());
   await button.click();
   await expect.poll(()=>state.deletes.length).toBe(1);
+  await page.locator('.language-select').selectOption('it');
+  await expect(feedback(page)).toHaveText('Rimozione di Beta Transit…');
   await expect(button).toBeDisabled();
   await expect(page.locator('#settings-add-company')).toBeDisabled();
   await button.dispatchEvent('click');
@@ -259,6 +261,10 @@ test('a late directory response cannot restore a removed company',async({page,co
   await page.goto('./#companies');
   await expect(removeButton(page,beta)).toBeEnabled();
   await expect.poll(()=>state.listReads).toBeGreaterThan(1);
+  const reads = state.listReads;
+  await page.locator('.language-select').selectOption('it');
+  await expect(page.getByRole('heading', {name: 'Aziende di trasporto'})).toBeVisible();
+  expect(state.listReads).toBe(reads);
   page.once('dialog',dialog=>dialog.accept());
   await removeButton(page,beta).click();
   await expect(rowFor(page,beta)).toHaveCount(0);
@@ -283,7 +289,7 @@ for(const [lang,title,remove,last] of [
     const button=page.locator('[data-remove-workspace]');
     await expect(button).toHaveText(remove);
     await expect(button).toBeDisabled();
-    await expect(page.getByRole('table')).toContainText(last);
+    await expect(page.getByRole('table')).not.toContainText(last);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     const [table,input] = await Promise.all([page.getByRole('table').boundingBox(),page.locator('#settings-add-company').boundingBox()]);
     expect(Math.abs(table.x+table.width-input.x-input.width)).toBeLessThan(2);
@@ -373,5 +379,33 @@ test('a scoped missing-workspace response triggers recovery without accepting it
     catch(e){return e.name;}
   })).toBe('AbortError');
   await expect(page.locator('.workspace-recovery')).toBeVisible();
+  expect(state.unexpected).toEqual([]);
+});
+
+test('changing language keeps the selected company and does not reload its data', async ({ page, context }) => {
+  const state = await setup(context);
+  await page.goto('./#companies');
+  const input = page.locator('#settings-add-company');
+  await input.fill('Gamma');
+  await page.getByRole('option', {name: 'Gamma Transit'}).click();
+  await expect(removeButton(page, beta)).toBeEnabled();
+  const reads = state.listReads;
+  // If a language switch reopens the directory, the page would now show Retry.
+  await page.route('**/api/v1/workspaces', route => {
+    if (route.request().method() === 'GET') {
+      state.listReads++;
+      return route.fulfill({status: 503, json: {}});
+    }
+    return route.fallback();
+  });
+  for (const [lang, title] of [['it','Aziende di trasporto'], ['de','Verkehrsunternehmen'], ['fr','Entreprises de transport'], ['en','Transport companies']]) {
+    await page.locator('.language-select').selectOption(lang);
+    await expect(page.getByRole('heading', {level: 1, name: title})).toBeVisible();
+    await expect(input).toHaveValue('Gamma Transit');
+    await expect(page.locator('[data-form="add-workspace"] [type=submit]')).toBeEnabled();
+    await expect(page.locator('[data-role="agency-directory-retry"]')).toBeHidden();
+    await expect(page.locator('.page-load-error')).toHaveCount(0);
+    expect(state.listReads).toBe(reads);
+  }
   expect(state.unexpected).toEqual([]);
 });

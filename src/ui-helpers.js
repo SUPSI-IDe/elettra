@@ -1,6 +1,8 @@
 import { inferVehicleCategoryFromSpecs } from "./config/vehicle-categories";
 import { escapeHtml, toText } from "./utils/html.js";
 
+import { setLocalizedText } from "./i18n/localized-text.js";
+
 export { escapeHtml, toText };
 
 // Existing template renderers import this name. Keep it as a safe alias while
@@ -74,13 +76,13 @@ export const updateFeedback = (node, message = '', tone = 'info') => {
     }
 
     if (!message) {
-        node.textContent = '';
+        setLocalizedText(node, '');
         node.hidden = true;
         node.removeAttribute('data-tone');
         return;
     }
 
-    node.textContent = message;
+    setLocalizedText(node, message);
     node.hidden = false;
     node.dataset.tone = tone;
 };

@@ -14,6 +14,7 @@ import {
 import { readAccessToken } from "../../api/client.js";
 import { normalizeSessionUser } from "../../utils/session-identity.js";
 import { t } from "../../i18n";
+import { setLocalizedText } from "../../i18n/localized-text.js";
 import { toggleFormDisabled, updateFeedback } from "../../ui-helpers";
 import { meetsPasswordMinimumLength } from "../../utils/password-policy";
 
@@ -68,7 +69,7 @@ export const initializeSettings = async (root = document) => {
 
     updateFeedback(
       profileFeedback,
-      error?.message || t("settings.load_error"),
+      () => error?.message || t("settings.load_error"),
       "error"
     );
     return () => controller.abort();
@@ -80,8 +81,8 @@ export const initializeSettings = async (root = document) => {
   emailDialog.addEventListener("close", () => noticeFocusTarget.focus(), {signal: controller.signal});
   const showEmailNotice = (message, remaining, focusTarget = emailChange.elements.email) => {
     noticeFocusTarget = focusTarget;
-    const count = remaining === undefined ? "" : " " + t("verification.attempts_remaining", {count: remaining});
-    emailDialog.querySelector("#settings-email-notice-message").textContent = message + count;
+    setLocalizedText(emailDialog.querySelector("#settings-email-notice-message"), () =>
+      message() + (remaining === undefined ? "" : " " + t("verification.attempts_remaining", {count: remaining})));
     emailDialog.showModal();
   };
   emailChange.addEventListener("submit", async event => {
@@ -91,32 +92,34 @@ export const initializeSettings = async (root = document) => {
     const body = {email:emailChange.elements.email.value.trim(), current_password:emailChange.elements.current_password.value,
                   language:getCurrentLang()};
     emailChange.inert = true;
-    feedback.textContent = "";
+    setLocalizedText(feedback, "");
     try {
       const result = await verificationRequest("email-change/request", body, controller.signal, {authenticated:true});
       if (!active()) return;
       emailChange.reset();
-      feedback.textContent = t("verification.pending_change", {email: body.email});
-      if (result.remainingAttempts !== undefined) showEmailNotice(feedback.textContent, result.remainingAttempts);
+      const email = body.email;
+      const notice = () => t("verification.pending_change", {email});
+      setLocalizedText(feedback, notice);
+      if (result.remainingAttempts !== undefined) showEmailNotice(notice, result.remainingAttempts);
     } catch (error) {
       if (!active()) return;
       const addressInUse = error.status === 409 && error.code === "email_verification_address_in_use";
       if (error.code === "email_verification_reauthentication") {
-        showEmailNotice(t("verification.reauthenticate"), error.remainingAttempts, emailChange.elements.current_password);
+        showEmailNotice(() => t("verification.reauthenticate"), error.remainingAttempts, emailChange.elements.current_password);
         return;
       }
-      let message = t("verification.unavailable");
-      if (addressInUse) message = t("verification.address_in_use");
+      let message = () => t("verification.unavailable");
+      if (addressInUse) message = () => t("verification.address_in_use");
       else if (error.status === 429) {
         const minutes = Math.ceil(error.retryAfter / 60);
-        message = minutes > 0
+        message = () => minutes > 0
           ? t(minutes === 1 ? "verification.retry_one_minute" : "verification.retry_minutes", {minutes})
           : t("verification.limited");
       }
       if (addressInUse || error.status === 429 || error.remainingAttempts !== undefined) {
         showEmailNotice(message, error.remainingAttempts);
       } else {
-        feedback.textContent = message;
+        setLocalizedText(feedback, message);
       }
     } finally { emailChange.inert = false; emailChange.elements.current_password.value = ""; }
   }, {signal: controller.signal});
@@ -130,11 +133,11 @@ export const initializeSettings = async (root = document) => {
     const fullName = formData.get("full_name")?.toString().trim() || "";
 
     if (!fullName) {
-      updateFeedback(profileFeedback, t("account.display_name_required"), "error");
+      updateFeedback(profileFeedback, () => t("account.display_name_required"), "error");
       return;
     }
 
-    updateFeedback(profileFeedback, t("settings.profile_saving"), "info");
+    updateFeedback(profileFeedback, () => t("settings.profile_saving"), "info");
     toggleFormDisabled(profileForm, true);
 
     try {
@@ -150,7 +153,7 @@ export const initializeSettings = async (root = document) => {
       if (!active() || !currentUser) return;
       showAccount(section, currentUser);
 
-      updateFeedback(profileFeedback, t("settings.profile_success"), "success");
+      updateFeedback(profileFeedback, () => t("settings.profile_success"), "success");
     } catch (error) {
       if (!active()) return;
       if (isUnauthorizedError(error)) {
@@ -160,7 +163,7 @@ export const initializeSettings = async (root = document) => {
 
       updateFeedback(
         profileFeedback,
-        error?.message || t("settings.profile_error"),
+        () => error?.message || t("settings.profile_error"),
         "error"
       );
     } finally {
@@ -181,16 +184,16 @@ export const initializeSettings = async (root = document) => {
       formData.get("confirm_password")?.toString() || "";
 
     if (newPassword !== confirmPassword) {
-      updateFeedback(passwordFeedback, t("password.mismatch"), "error");
+      updateFeedback(passwordFeedback, () => t("password.mismatch"), "error");
       return;
     }
 
     if (!meetsPasswordMinimumLength(newPassword)) {
-      updateFeedback(passwordFeedback, t("password.too_short"), "error");
+      updateFeedback(passwordFeedback, () => t("password.too_short"), "error");
       return;
     }
 
-    updateFeedback(passwordFeedback, t("settings.password_saving"), "info");
+    updateFeedback(passwordFeedback, () => t("settings.password_saving"), "info");
     toggleFormDisabled(passwordForm, true);
 
     try {
@@ -207,7 +210,7 @@ export const initializeSettings = async (root = document) => {
 
       updateFeedback(
         passwordFeedback,
-        error?.message || t("settings.password_error"),
+        () => error?.message || t("settings.password_error"),
         "error"
       );
     } finally {

@@ -49,7 +49,7 @@ test('compiled company removal preserves real SQL data, sessions and separate ta
   await remove(page,'Gamma').click();
   await expect(companyRow(page,'Gamma')).toHaveCount(0);
   await expect(remove(page,'Beta')).toBeDisabled();
-  await expect(companyRow(page,'Beta')).toContainText('At least one company must remain.');
+  await expect(companyRow(page,'Beta')).not.toContainText('At least one company must remain.');
   const picker=page.locator('#settings-add-company');
   await picker.fill('Integration Alpha');
   await page.getByRole('option',{name:'Integration Alpha'}).click();

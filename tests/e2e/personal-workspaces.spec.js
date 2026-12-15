@@ -355,3 +355,35 @@ test('Email change notices show the budget from each response', async ({page,con
   expect(index).toBe(replies.length);
   expect(state.unexpected).toEqual([]);
 });
+
+test('language changes preserve an account draft and an outstanding email request', async ({page, context}) => {
+  const state = await setup(context);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const requests = [];
+  await page.route('**/auth/email-change/request', async route => {
+    requests.push(route.request().method());
+    await pending;
+    await route.fulfill({status: 202, json: {status: 'accepted'}});
+  });
+  await page.goto('./#settings');
+  const draft = page.locator('#settings-name');
+  await draft.fill('Unsaved name');
+  await page.getByLabel('New email address').fill('pending@example.test');
+  await page.locator('#settings-email-password').fill('test-password');
+  await page.getByRole('button', {name: 'Send verification link'}).click();
+  try {
+    await expect.poll(() => requests.length).toBe(1);
+    for (const lang of ['de', 'fr', 'it']) {
+      await page.locator('.language-select').selectOption(lang);
+      await expect(draft).toHaveValue('Unsaved name');
+      await expect(page.locator('#settings-email-password')).toHaveValue('test-password');
+    }
+  } finally { release(); }
+  const status = page.locator('[data-role="email-feedback"]');
+  await expect(status).toContainText('pending@example.test');
+  await expect(status).toContainText('conferma');
+  await expect(page.locator('#settings-email-password')).toHaveValue('');
+  expect(requests).toEqual(['POST']);
+  expect(state.unexpected).toEqual([]);
+});

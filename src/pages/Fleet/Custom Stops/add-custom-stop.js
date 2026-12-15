@@ -80,7 +80,8 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
   if (isEditMode || isDuplicateMode) {
     const header = section.querySelector("header h1");
     if (header && isEditMode) {
-      header.textContent = t("custom_stops.edit_title");
+      header.dataset.i18n = "custom_stops.edit_title";
+      header.textContent = t(header.dataset.i18n);
     }
 
     // Pre-fill form
@@ -260,9 +261,7 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
 
   const setAddressSearchFeedback = (message = "", tone = "info") => {
     if (!addressSearchFeedback) return;
-    addressSearchFeedback.textContent = message;
-    addressSearchFeedback.dataset.tone = tone;
-    addressSearchFeedback.hidden = !message;
+    updateFeedback(addressSearchFeedback, message, tone);
   };
 
   const setAddressSearchBusy = (busy) => {
@@ -292,7 +291,7 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
       addressInput?.setAttribute("aria-invalid", "true");
       addressInput?.focus();
       setAddressSearchFeedback(
-        t("custom_stops.required_field_missing", {
+        () => t("custom_stops.required_field_missing", {
           field: t("custom_stops.field_address"),
         }),
         "error"
@@ -306,14 +305,14 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
     const controller = new AbortController();
     addressSearchController = controller;
     setAddressSearchBusy(true);
-    setAddressSearchFeedback(t("custom_stops.address_searching"), "info");
+    setAddressSearchFeedback(() => t("custom_stops.address_searching"), "info");
 
     try {
       const query = [address, city].filter(Boolean).join(", ");
       const [result] = await forwardGeocode(query, controller.signal);
       if (!result) {
         setAddressSearchFeedback(
-          t("custom_stops.address_search_no_results"),
+          () => t("custom_stops.address_search_no_results"),
           "error"
         );
         return;
@@ -337,14 +336,14 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
       skipReverseAt = { lat: latitude, lon: longitude };
       map.setView([latitude, longitude], Math.max(map.getZoom(), 16));
       setAddressSearchFeedback(
-        t("custom_stops.address_search_success"),
+        () => t("custom_stops.address_search_success"),
         "success"
       );
     } catch (error) {
       if (error?.name !== "AbortError") {
         console.warn("Could not search custom stop address", error);
         setAddressSearchFeedback(
-          t("custom_stops.address_search_failed"),
+          () => t("custom_stops.address_search_failed"),
           "error"
         );
       }
@@ -486,19 +485,19 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
     // Everything but notes is mandatory. Coordinates come from the address
     // search or map; address and city remain editable if geocoding is unavailable.
     const requiredFields = [
-      { name: "name", value: name, label: t("custom_stops.field_name") },
-      { name: "type", value: features.type, label: t("custom_stops.field_type") },
-      { name: "address", value: address, label: t("custom_stops.field_address") },
-      { name: "city", value: features.city, label: t("custom_stops.field_city") },
+      { name: "name", value: name, label: () => t("custom_stops.field_name") },
+      { name: "type", value: features.type, label: () => t("custom_stops.field_type") },
+      { name: "address", value: address, label: () => t("custom_stops.field_address") },
+      { name: "city", value: features.city, label: () => t("custom_stops.field_city") },
       {
         name: "latitude",
         value: latitude,
-        label: t("custom_stops.field_latitude"),
+        label: () => t("custom_stops.field_latitude"),
       },
       {
         name: "longitude",
         value: longitude,
-        label: t("custom_stops.field_longitude"),
+        label: () => t("custom_stops.field_longitude"),
       },
     ];
     const missingField = requiredFields.find(
@@ -515,13 +514,13 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
       field?.focus();
       updateFeedback(
         feedback,
-        t("custom_stops.required_field_missing", { field: missingField.label }),
+        () => t("custom_stops.required_field_missing", { field: missingField.label() }),
         "error"
       );
       return;
     }
 
-    updateFeedback(feedback, isEditMode ? t("custom_stops.updating") : t("custom_stops.saving"), "info");
+    updateFeedback(feedback, () => isEditMode ? t("custom_stops.updating") : t("custom_stops.saving"), "info");
     toggleFormDisabled(form, true);
 
     try {
@@ -536,7 +535,7 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
           features,
           userId,
         });
-        updateFeedback(feedback, t("custom_stops.updated"), "success");
+        updateFeedback(feedback, () => t("custom_stops.updated"), "success");
       } else {
         await createDepot({
           name,
@@ -546,7 +545,7 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
           features,
           userId,
         });
-        updateFeedback(feedback, t("custom_stops.added"), "success");
+        updateFeedback(feedback, () => t("custom_stops.added"), "success");
       }
 
       triggerPartialLoad("custom-stops", {
@@ -562,7 +561,7 @@ export const initializeAddCustomStop = (root = document, options = {}) => {
       );
       updateFeedback(
         feedback,
-        error?.message ??
+        () => error?.message ??
           (isEditMode ?
             t("custom_stops.unable_to_update")
           : t("custom_stops.unable_to_create")),

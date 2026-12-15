@@ -54,7 +54,9 @@ export function renderLinkedCompanies(section, companies, activeId, { eligibilit
       entry.append(info);
       descriptions.push(info.getAttribute('aria-describedby'));
     }
-    const reasonKeys = status?.reasons.filter(code => code !== 'has_resources').map(code => 'workspace.remove_' + code)
+    const reasonKeys = status?.reasons
+      .filter(code => code !== 'has_resources' && code !== 'last_workspace')
+      .map(code => 'workspace.remove_' + code)
       ?? [unavailable ? 'workspace.remove_unavailable' : 'workspace.remove_loading'];
     if (reasonKeys.length) {
       const reason = document.createElement('p');
@@ -99,6 +101,13 @@ export function initializeCompanyPage(root, user, token) {
   let eligibilityRequest = null;
   const removalFeedback = section.querySelector('[data-role="company-removal-feedback"]');
   const retryRemoval = section.querySelector('[data-action="retry-removal"]');
+
+  const visibleNotices = new Map();
+  function setNotice(node, translate, tone) {
+    if (translate) visibleNotices.set(node, translate);
+    else visibleNotices.delete(node);
+    updateFeedback(node, translate?.(), tone);
+  }
 
   const requestSignal = () => AbortSignal.any([signal, AbortSignal.timeout(8000)]);
   const render = () => {
@@ -190,7 +199,10 @@ export function initializeCompanyPage(root, user, token) {
     picker.destroy();
     eligibilityRequest?.abort();
   }, { once: true });
-  document.addEventListener(I18N_CHANGE_EVENT, render, { signal });
+  document.addEventListener(I18N_CHANGE_EVENT, () => {
+    render();
+    for (const [node, translate] of visibleNotices) node.textContent = translate();
+  }, { signal });
   document.addEventListener('workspace:directory-changed', () => {
     if (!saving && active()) void reconcileCompanies().catch(() => {});
   }, { signal });
@@ -200,7 +212,7 @@ export function initializeCompanyPage(root, user, token) {
     try {
       await reconcileCompanies();
     } catch {
-      if (active()) updateFeedback(removalFeedback, t('workspace.remove_failed'), 'error');
+      if (active()) setNotice(removalFeedback, () => t('workspace.remove_failed'), 'error');
     } finally {
       if (active()) retryRemoval.disabled = false;
     }
@@ -214,7 +226,7 @@ export function initializeCompanyPage(root, user, token) {
     saving = true;
     mutationRevision++;
     syncControls();
-    updateFeedback(removalFeedback, t('workspace.removing', { company: company.agency_name }));
+    setNotice(removalFeedback, () => t('workspace.removing', { company: company.agency_name }));
     try {
       const result = await removeWorkspace(company.id, requestSignal());
       if (!active()) return;
@@ -225,18 +237,19 @@ export function initializeCompanyPage(root, user, token) {
       }
       updateCompanies(result);
       picker.refresh();
-      updateFeedback(removalFeedback);
+      setNotice(removalFeedback);
       await refreshEligibility();
     } catch (error) {
       if (!active()) return;
-      const blocked = error.reasons?.length
-        ? error.reasons.map(code => t('workspace.remove_' + code)).join(' ')
-        : t(error.status === 409 ? 'workspace.remove_conflict' : 'workspace.remove_failed');
-      updateFeedback(removalFeedback, blocked, 'error');
+      const reasons = error.reasons?.filter(code => code !== 'last_workspace');
+      const fallback = error.status === 409 ? 'workspace.remove_conflict' : 'workspace.remove_failed';
+      setNotice(removalFeedback, () => reasons?.length
+        ? reasons.map(code => t('workspace.remove_' + code)).join(' ')
+        : t(fallback), 'error');
       try {
         await reconcileCompanies();
         if (active() && !currentWorkspace().items.some(item => item.id === company.id)) {
-          updateFeedback(removalFeedback);
+          setNotice(removalFeedback);
         }
       } catch {
         if (active()) {
@@ -258,7 +271,7 @@ export function initializeCompanyPage(root, user, token) {
     saving = true;
     mutationRevision++;
     syncControls();
-    updateFeedback(feedback, '');
+    setNotice(feedback);
     try {
       const added = await addWorkspace(selectedId, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
       if (!active()) return;
@@ -268,9 +281,9 @@ export function initializeCompanyPage(root, user, token) {
       updateCompanies({ workspaces: rows, default_workspace_id: context.active.id });
       picker.reset();
       void refreshEligibility();
-      updateFeedback(feedback, t('workspace.added', { company:added.agency_name }), 'success');
+      setNotice(feedback, () => t('workspace.added', { company:added.agency_name }), 'success');
     } catch {
-      if (active()) updateFeedback(feedback, t('workspace.add_failed'), 'error');
+      if (active()) setNotice(feedback, () => t('workspace.add_failed'), 'error');
     } finally {
       saving = false;
       if (active()) {

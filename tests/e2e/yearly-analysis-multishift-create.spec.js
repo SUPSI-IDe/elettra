@@ -75,9 +75,13 @@ const runSummary = (run, comparison) => {
   } } : base;
 };
 
-async function openCreationForm(page) {
+async function openCreationForm(page, { viaNavigation = false } = {}) {
   await page.addInitScript(() => localStorage.setItem("access_token", "test-token"));
   await page.route("**/auth/me", route => route.fulfill({ json: { id: "user-1", role: "analyst", company_id: "test-agency" } }));
+  if (viaNavigation) {
+    await page.goto("./#create-yearly-analysis");
+    return;
+  }
   await page.goto("./");
   await expect(page.locator(".home-page")).toBeVisible();
   await page.evaluate(async () => {
@@ -474,7 +478,7 @@ test("annual sizing offers the eligible bases within each evaluation", async ({ 
     return route.fulfill({ json: [] });
   });
 
-  await openCreationForm(page);
+  await openCreationForm(page, {viaNavigation: true});
   const baseSelect = page.locator('[data-role="base-run-select"]');
   const basisSelect = page.locator('[data-role="sizing-basis-select"]');
   const meanOption = basisSelect.locator('option[value="mean"]');
@@ -500,6 +504,17 @@ test("annual sizing offers the eligible bases within each evaluation", async ({ 
   await baseSelect.selectOption(historicalQ95.id);
   await expect(basisSelect).toHaveValue("aggregate_q95");
   await expect(config).toContainText("12 / 16");
+  await page.locator("#ya-analysis-name").fill("Bozza annuale");
+  await page.locator("#ya-occupancy").selectOption("75");
+  const loaded = [...requestedRunIds];
+  const englishBasis = await q95Option.textContent();
+  await page.locator(".language-select").selectOption("it");
+  await expect(page.locator("#ya-analysis-name")).toHaveValue("Bozza annuale");
+  await expect(page.locator("#ya-occupancy")).toHaveValue("75");
+  await expect(baseSelect).toHaveValue(historicalQ95.id);
+  await expect(basisSelect).toHaveValue("aggregate_q95");
+  await expect(q95Option).not.toHaveText(englishBasis);
+  expect(requestedRunIds).toEqual(loaded);
   await expect(meanOption).toBeDisabled();
   await expect(q95Option).toHaveJSProperty("disabled", false);
 });

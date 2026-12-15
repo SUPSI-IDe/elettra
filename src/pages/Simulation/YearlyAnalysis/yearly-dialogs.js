@@ -1,3 +1,4 @@
+import { setLocalizedText } from "../../../i18n/localized-text.js";
 import { t } from "../../../i18n";
 
 export const createYearlyDialogs = (section) => {
@@ -35,7 +36,7 @@ export const createYearlyDialogs = (section) => {
       field(confirmation, "confirm-scenarios").textContent = scenarioCount;
       field(confirmation, "confirm-weather").textContent = depot;
       field(progress, "progress-name").textContent = name;
-      field(progress, "progress-context").textContent = t("yearly_analysis.progress_context", {count: shiftCount, depot});
+      setLocalizedText(field(progress, "progress-context"), () => t("yearly_analysis.progress_context", {count: shiftCount, depot}));
       confirmation.returnValue = "";
       return new Promise((resolve) => {
         resolveConfirmation = resolve;
@@ -44,11 +45,11 @@ export const createYearlyDialogs = (section) => {
     },
     showProgress(message, completed, total) {
       if (disposed) return;
-      field(progress, "progress-message").textContent = message;
+      setLocalizedText(field(progress, "progress-message"), message);
       const bar = field(progress, "progress-bar");
       bar.max = total;
       bar.value = completed;
-      field(progress, "progress-count").textContent = t("yearly_analysis.progress_count", {completed, total});
+      setLocalizedText(field(progress, "progress-count"), () => t("yearly_analysis.progress_count", {completed, total}));
       if (!progress.open) {
         startedAt = Date.now();
         field(progress, "progress-elapsed").textContent = "0:00";

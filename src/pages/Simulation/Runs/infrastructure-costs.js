@@ -1,3 +1,4 @@
+import { setLocalizedText } from '../../../i18n/localized-text.js';
 import { t } from '../../../i18n';
 import { textContent } from '../../../ui-helpers';
 import { formatChf, formatCostInput } from '../../../utils/number-format';
@@ -37,13 +38,13 @@ export function renderCostCards(container, stops, stored = new Map()) {
       const costs=saved.sourceStation?.slot_costs_chf ?? [];
       return `<div class="station-cost-card" data-cost-stop-id="${textContent(stop.stop_id)}" data-model="null">
         <strong>${textContent(stop.stop_name)}</strong>
-        <p>${textContent(t('simulation.cost_saved_legacy'))}</p>
-        <p>${costs.length ? costs.map(value => formatChf(value, 2)).join(', ') : textContent(t('simulation.cost_saved_none'))}</p>
+        <p data-i18n="simulation.cost_saved_legacy">${textContent(t('simulation.cost_saved_legacy'))}</p>
+        <p ${costs.length ? '' : 'data-i18n="simulation.cost_saved_none"'}>${costs.length ? costs.map(value => formatChf(value, 2)).join(', ') : textContent(t('simulation.cost_saved_none'))}</p>
       </div>`;
     }
     return `<div class="station-cost-card" data-cost-stop-id="${textContent(stop.stop_id)}" data-model="${textContent(JSON.stringify(model))}">
-      <strong>${textContent(stop.stop_name)} <span class="helper-text">· ${textContent(t('simulation.cost_type_'+model.station_type))}</span></strong>
-      <div class="station-cost-fields">${fields.map(([key,label,scale])=>`<label>${textContent(t('simulation.'+label))}
+      <strong>${textContent(stop.stop_name)} <span class="helper-text">· <span data-i18n="simulation.cost_type_${textContent(model.station_type)}">${textContent(t('simulation.cost_type_'+model.station_type))}</span></span></strong>
+      <div class="station-cost-fields">${fields.map(([key,label,scale])=>`<label><span data-i18n="simulation.${label}">${textContent(t('simulation.'+label))}</span>
         <input type="number" min="0" step="any" data-cost-field="${key}" value="${formatCostInput(model[key]/scale)}" /></label>`).join('')}</div>
       <p class="helper-text" data-role="station-cost-total"></p>
     </div>`;
@@ -57,7 +58,8 @@ export function syncCostCards(container, tbody) {
     if (!JSON.parse(card.dataset.model)) continue;
     const n=Number(row.querySelector('[data-field="num_slots"]').value);
     const p=Number(row.querySelector('[data-field="max_total_power_kw"]').value);
-    card.querySelector('[data-role="station-cost-total"]').textContent = `${t('simulation.cost_configured_total')}: ${formatChf(costTotal(readCostModel(card),n,p))}`;
+    const total = costTotal(readCostModel(card), n, p);
+    setLocalizedText(card.querySelector('[data-role="station-cost-total"]'), () => `${t('simulation.cost_configured_total')}: ${formatChf(total)}`);
   }
 }
 

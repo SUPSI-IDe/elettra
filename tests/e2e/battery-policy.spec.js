@@ -387,3 +387,23 @@ test('optional timing defaults are submitted while collapsed and invalid edits r
 });
 
 installIdentityAgencyFixture(test);
+
+test('language changes preserve a configured feasibility evaluation', async ({page}) => {
+  await fixture(page);
+  await openNew(page);
+  await page.locator('#var-state-of-health').fill('68');
+  const checkbox = page.locator('[data-id="shift"] input[type=checkbox]');
+  await expect(checkbox).toBeChecked();
+  const reads = [];
+  page.on('request', request => {
+    if (request.url().includes('/api/v1/')) reads.push(request.url());
+  });
+  await page.locator('.language-select').selectOption('it');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+  await expect(page.locator('#simulation-name')).toHaveValue('Battery policy browser regression');
+  await expect(page.locator('#var-state-of-health')).toHaveValue('68');
+  await expect(page.locator('#var-optimization-mode')).toHaveValue('battery_only');
+  await expect(checkbox).toBeChecked();
+  await expect(checkbox).not.toHaveAttribute('aria-label', 'Select vehicle block');
+  expect(reads).toEqual([]);
+});

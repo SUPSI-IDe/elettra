@@ -7,6 +7,7 @@ import { formatChf } from "../../../utils/number-format";
 import { retainedEvaluationSettings } from '../../../utils/evaluation-duplication';
 import { compatibleWeekdays, copiedStudyWeekday, runsOnWeekday } from '../../../utils/feasibility-weekdays.js';
 import { defaultCostModel, renderCostCards, readCostModel, syncCostCards } from './infrastructure-costs';
+import { setLocalizedText } from "../../../i18n/localized-text.js";
 import { t, getCurrentLang, I18N_CHANGE_EVENT } from "../../../i18n";
 import "./add-simulation.css";
 import { createEvaluationProgress } from "./evaluation-progress";
@@ -102,11 +103,11 @@ const setFeedback = (section, message, tone = "error") => {
   const el = section.querySelector('[data-role="feedback"]');
   if (!el) return;
   if (message) {
-    el.textContent = message;
+    setLocalizedText(el, message);
     el.dataset.tone = tone;
     el.hidden = false;
   } else {
-    el.textContent = "";
+    setLocalizedText(el, "");
     el.hidden = true;
   }
 };
@@ -196,7 +197,7 @@ export const renderShiftRows = (tbody, shifts = [], { selectedIds = new Set(), e
       return `
         <tr data-id="${textContent(shiftId)}">
           <td class="checkbox">
-            <input type="checkbox" aria-label="${textContent(t("simulation.select_shift") || "Select vehicle block")}" ${
+            <input type="checkbox" data-i18n-aria-label="simulation.select_shift" aria-label="${textContent(t("simulation.select_shift") || "Select vehicle block")}" ${
               selectedIds.has(shiftId) ? "checked" : ""
             } />
           </td>
@@ -256,9 +257,9 @@ const renderStopsTable = (thead, tbody, stops, mode) => {
   const isConfigurable = cols.length > 0;
 
   thead.innerHTML = `<tr>
-    ${isConfigurable ? `<th class="checkbox"><input type="checkbox" data-role="select-all-stops" aria-label="${textContent(t("simulation.select_all_stops") || "Select all stops")}" /></th>` : ""}
-    <th>${t("simulation.cs_stop_name") || "Stop"}</th>
-    ${cols.map((c) => `<th>${t(c.label) || c.fallback}</th>`).join("")}
+    ${isConfigurable ? `<th class="checkbox"><input type="checkbox" data-role="select-all-stops" data-i18n-aria-label="simulation.select_all_stops" aria-label="${textContent(t("simulation.select_all_stops") || "Select all stops")}" /></th>` : ""}
+    <th data-i18n="simulation.cs_stop_name">${t("simulation.cs_stop_name") || "Stop"}</th>
+    ${cols.map((c) => `<th data-i18n="${c.label}">${t(c.label) || c.fallback}</th>`).join("")}
   </tr>`;
 
   if (!stops.length) {
@@ -270,12 +271,12 @@ const renderStopsTable = (thead, tbody, stops, mode) => {
     .map((stop) => {
       const defaultSlots = stop.isDepot ? (stop.depotBusCount || 2) : 1;
       return `<tr data-stop-id="${textContent(stop.stop_id)}">
-        ${isConfigurable ? `<td class="checkbox"><input type="checkbox" ${stop.isCustom ? "checked" : ""} aria-label="${textContent(t("simulation.select_stop") || "Select stop")}" /></td>` : ""}
+        ${isConfigurable ? `<td class="checkbox"><input type="checkbox" ${stop.isCustom ? "checked" : ""} data-i18n-aria-label="simulation.select_stop" aria-label="${textContent(t("simulation.select_stop") || "Select stop")}" /></td>` : ""}
         <td class="stop-name" title="${textContent(stop.stop_id)}">${textContent(stop.stop_name || stop.stop_id)}</td>
         ${cols
           .map(
             (c) =>
-              `<td><input type="number" data-field="${c.key}" min="${c.min}" step="${c.key === 'num_slots' ? c.step : 'any'}" ${c.key === 'max_power_per_slot_kw' ? `placeholder="${textContent(t('simulation.cs_no_plug_limit'))}"` : ''} value="${c.key === 'num_slots' ? defaultSlots : c.key === 'max_total_power_kw' ? defaultSlots * (stop.isDepot ? 150 : 450) : c.key === 'max_power_per_slot_kw' ? (stop.isDepot ? 150 : 450) : c.defaultVal}" /></td>`
+              `<td><input type="number" data-field="${c.key}" min="${c.min}" step="${c.key === 'num_slots' ? c.step : 'any'}" ${c.key === 'max_power_per_slot_kw' ? `data-i18n-placeholder="simulation.cs_no_plug_limit" placeholder="${textContent(t('simulation.cs_no_plug_limit'))}"` : ''} value="${c.key === 'num_slots' ? defaultSlots : c.key === 'max_total_power_kw' ? defaultSlots * (stop.isDepot ? 150 : 450) : c.key === 'max_power_per_slot_kw' ? (stop.isDepot ? 150 : 450) : c.defaultVal}" /></td>`
           )
           .join("")}
       </tr>`;
@@ -569,7 +570,7 @@ export const initializeAddSimulation = async (
     syncFixedBatteryField();
     updateBatteryPreview();
     const value=model?.specs?.battery_pack_cost_chf;
-    section.querySelector('[data-role="bus-pack-cost"]').textContent = value == null ? t('simulation.cost_bus_pack_missing') : formatChf(value);
+    setLocalizedText(section.querySelector('[data-role="bus-pack-cost"]'), () => value == null ? t('simulation.cost_bus_pack_missing') : formatChf(value));
   };
   busModelOverride.addEventListener('change',updatePackCost);
   cleanupHandlers.push(()=>busModelOverride.removeEventListener('change',updatePackCost));
@@ -655,11 +656,11 @@ export const initializeAddSimulation = async (
   const setNameFeedback = (message) => {
     if (!nameFeedback) return;
     if (message) {
-      nameFeedback.textContent = message;
+      setLocalizedText(nameFeedback, message);
       nameFeedback.dataset.tone = "error";
       nameFeedback.hidden = false;
     } else {
-      nameFeedback.textContent = "";
+      setLocalizedText(nameFeedback, "");
       nameFeedback.hidden = true;
       delete nameFeedback.dataset.tone;
     }
@@ -831,6 +832,7 @@ export const initializeAddSimulation = async (
       placeholder.value = "";
       placeholder.disabled = true;
       placeholder.selected = true;
+      placeholder.dataset.i18n = "simulation.select_shift_first";
       placeholder.textContent =
         t("simulation.select_shift_first") || "Select a vehicle block first…";
       busModelOverride.appendChild(placeholder);
@@ -894,11 +896,11 @@ export const initializeAddSimulation = async (
       renderStopsTable(stopsThead, stopsTbody, currentStops, mode);
       if (stopsHint) {
         const hasSelectedShifts = selectedIds.length > 0;
-        stopsHint.textContent = hasSelectedShifts
+        setLocalizedText(stopsHint, () => hasSelectedShifts
           ? (t("simulation.configure_stations_missing_mode") ||
             "Select an optimization mode to configure charging stations.")
           : (t("simulation.configure_stations_missing_both") ||
-            "Select at least one vehicle block and an optimization mode to configure charging stations.");
+            "Select at least one vehicle block and an optimization mode to configure charging stations."));
         stopsHint.hidden = false;
       }
       if (stopsWrapper) stopsWrapper.hidden = true;
@@ -911,9 +913,8 @@ export const initializeAddSimulation = async (
       currentStopsKey = "";
       renderStopsTable(stopsThead, stopsTbody, currentStops, mode);
       if (stopsHint) {
-        stopsHint.textContent =
-          t("simulation.configure_stations_missing_shifts") ||
-          "Select at least one vehicle block to configure charging stations.";
+        setLocalizedText(stopsHint, () => t("simulation.configure_stations_missing_shifts") ||
+          "Select at least one vehicle block to configure charging stations.");
         stopsHint.hidden = false;
       }
       if (stopsWrapper) stopsWrapper.hidden = true;
@@ -924,7 +925,7 @@ export const initializeAddSimulation = async (
 
     if (currentStopsKey !== selectionKey) {
       if (stopsHint) {
-        stopsHint.textContent = t("common.loading") || "Loading…";
+        setLocalizedText(stopsHint, () => t("common.loading") || "Loading…");
         stopsHint.hidden = false;
       }
       renderStopsTable(stopsThead, stopsTbody, [], mode);
@@ -959,10 +960,9 @@ export const initializeAddSimulation = async (
         currentStops = [];
         currentStopsKey = "";
         if (stopsHint) {
-          stopsHint.textContent =
-            error?.message ||
+          setLocalizedText(stopsHint, () => error?.message ||
             t("simulation.no_stops_for_shifts") ||
-            "Unable to load charging-stop candidates.";
+            "Unable to load charging-stop candidates.");
           stopsHint.hidden = false;
         }
         if (stopsWrapper) stopsWrapper.hidden = true;
@@ -1001,9 +1001,8 @@ export const initializeAddSimulation = async (
       updateCostCards();
     } else {
       if (stopsHint) {
-        stopsHint.textContent =
-          t("simulation.no_stops_for_shifts") ||
-          "No stops found for the selected vehicle blocks.";
+        setLocalizedText(stopsHint, () => t("simulation.no_stops_for_shifts") ||
+          "No stops found for the selected vehicle blocks.");
         stopsHint.hidden = false;
       }
       renderStopsTable(stopsThead, stopsTbody, currentStops, mode);
@@ -1104,7 +1103,7 @@ export const initializeAddSimulation = async (
     } catch (error) {
       console.error("Failed to load form data", error);
       if (gtfsSelect) gtfsSelect.disabled = true;
-      if (gtfsSummary) gtfsSummary.textContent = t('gtfs.load_error');
+      if (gtfsSummary) setLocalizedText(gtfsSummary, () => t('gtfs.load_error'));
       setFeedback(section, error?.message ?? "Failed to load form data.");
     }
   }
@@ -1150,7 +1149,7 @@ export const initializeAddSimulation = async (
       const keys = new Set(copiedShifts.map(shiftDatasetKey));
       if (keys.size > 1 || keys.has(MIXED_GTFS_DATASETS)) {
         duplicationError = true;
-        duplicationErrorMessage = t('gtfs.analysis_mixed_copy');
+        duplicationErrorMessage = () => t('gtfs.analysis_mixed_copy');
         setFeedback(section, duplicationErrorMessage);
         return;
       }
@@ -1216,7 +1215,11 @@ export const initializeAddSimulation = async (
     if (batterySizingMode) {
       const batterySizingSelect = section.querySelector("#var-battery-sizing-mode");
       if (batterySizingSelect) {
-        if (batterySizingMode === 'per_route') batterySizingSelect.add(new Option(t('simulation.sizing_per_route'), 'per_route'));
+        if (batterySizingMode === 'per_route') {
+          const option = new Option(t('simulation.sizing_per_route'), 'per_route');
+          option.dataset.i18n = 'simulation.sizing_per_route';
+          batterySizingSelect.add(option);
+        }
         batterySizingSelect.value = batterySizingMode;
       }
     }
@@ -1239,29 +1242,33 @@ export const initializeAddSimulation = async (
       syncFixedBatteryField();
     }
     updateBatteryPreview();
-    if (duplicationError) setFeedback(section, t('simulation.duplicate_inputs_missing'));
-    else if (reviewWeekday) setFeedback(section, t('simulation.service_day_copy_review'));
+    if (duplicationError) setFeedback(section, () => t('simulation.duplicate_inputs_missing'));
+    else if (reviewWeekday) setFeedback(section, () => t('simulation.service_day_copy_review'));
   }
 
   // ── Shift filter ─────────────────────────────────────────────────
   function renderGtfsOptions() {
     if (!gtfsSelect) return;
     gtfsCatalog = analysisDatasetCatalog(allShifts);
-    const options = gtfsCatalog.map(dataset => [datasetKey(dataset), datasetLabel(dataset, t)]);
+    const makeOption = (value, label) => {
+      const option = new Option("", value);
+      setLocalizedText(option, label);
+      return option;
+    };
+    const options = gtfsCatalog.map(dataset => makeOption(datasetKey(dataset), () => datasetLabel(dataset, t)));
     for (const [key, label] of [[NO_GTFS_DATASET, 'gtfs.none'], [UNKNOWN_GTFS_DATASET, 'gtfs.unavailable']]) {
-      if (allShifts.some(shift => shiftDatasetKey(shift) === key)) options.push([key, t(label)]);
+      if (allShifts.some(shift => shiftDatasetKey(shift) === key)) options.push(makeOption(key, () => t(label)));
     }
-    if (!options.some(([key]) => key === selectedGtfsKey)) selectedGtfsKey = options[0]?.[0] ?? '';
-    gtfsSelect.replaceChildren(...(options.length ? options : [['', t('simulation.no_shifts_in_table')]])
-      .map(([key, label]) => new Option(label, key)));
+    if (!options.some(option => option.value === selectedGtfsKey)) selectedGtfsKey = options[0]?.value ?? '';
+    gtfsSelect.replaceChildren(...(options.length ? options : [makeOption('', () => t('simulation.no_shifts_in_table'))]));
     gtfsSelect.value = selectedGtfsKey;
     gtfsSelect.disabled = !options.length;
     const dataset = gtfsCatalog.find(d => datasetKey(d) === selectedGtfsKey);
-    gtfsSummary.textContent = dataset
+    setLocalizedText(gtfsSummary, () => dataset
       ? `${t('gtfs.validity')}: ${dateLabel(dataset.valid_from)}–${dateLabel(dataset.valid_to)}. ${t('gtfs.validity_help')}`
-      : selectedGtfsKey === UNKNOWN_GTFS_DATASET ? t('gtfs.unavailable') : '';
+      : selectedGtfsKey === UNKNOWN_GTFS_DATASET ? t('gtfs.unavailable') : '');
     gtfsMixedWarning.hidden = !allShifts.some(shift => shiftDatasetKey(shift) === MIXED_GTFS_DATASETS);
-    gtfsMixedWarning.textContent = t('gtfs.analysis_mixed_excluded');
+    setLocalizedText(gtfsMixedWarning, () => t('gtfs.analysis_mixed_excluded'));
   }
 
   function shiftsInSelectedDataset() {
@@ -1308,19 +1315,12 @@ export const initializeAddSimulation = async (
       void rebuildStopsTable();
     }
     if (!duplicationError) {
-      const feedback = previousCount === selectedShiftIds.size ? "" : t("simulation.service_day_selection_changed");
+      const feedback = previousCount === selectedShiftIds.size ? "" : () => t("simulation.service_day_selection_changed");
       setFeedback(section, feedback);
     }
   };
   weekdaySelect.addEventListener('change', handleWeekdayChange);
   cleanupHandlers.push(() => weekdaySelect.removeEventListener('change', handleWeekdayChange));
-
-  const renderLocalizedShiftView = () => {
-    renderGtfsOptions();
-    renderCurrentView();
-  };
-  document.addEventListener(I18N_CHANGE_EVENT, renderLocalizedShiftView);
-  cleanupHandlers.push(() => document.removeEventListener(I18N_CHANGE_EVENT, renderLocalizedShiftView));
 
   function syncFilteredSelection() {
     if (!selectFilteredShifts) return;
@@ -1336,17 +1336,25 @@ export const initializeAddSimulation = async (
       if (option.value) option.disabled = !!copiedWeekdays.length && !copiedWeekdays.includes(option.value);
     }
     copiedWeekdayHelp.hidden = !copiedWeekdays.length;
-    copiedWeekdayHelp.textContent = copiedWeekdays.length ? t("simulation.service_day_copy_choose") : "";
+    setLocalizedText(copiedWeekdayHelp, copiedWeekdays.length ? () => t("simulation.service_day_copy_choose") : "");
     const editionShifts = shiftsInSelectedDataset();
     const unknownCount = editionShifts.filter(shift => !compatibleWeekdays(shift)?.length).length;
     unverifiedWeekdays.hidden = !unknownCount;
-    unverifiedWeekdays.textContent = unknownCount ? t("simulation.service_day_unknown_blocks", { count: unknownCount }) : "";
-    const emptyMessage = editionShifts.length && !weekdaySelect.value
-      ? t("simulation.service_day_select_first")
-      : t("simulation.no_shifts_in_table");
-    renderShiftRows(shiftTbody, sortShifts(filteredShifts(), sortState), {
+    setLocalizedText(unverifiedWeekdays, unknownCount ? () => t("simulation.service_day_unknown_blocks", { count: unknownCount }) : "");
+    const emptyKey = editionShifts.length && !weekdaySelect.value
+      ? "simulation.service_day_select_first"
+      : "simulation.no_shifts_in_table";
+    const displayed = sortShifts(filteredShifts(), sortState);
+    renderShiftRows(shiftTbody, displayed, {
       selectedIds: selectedShiftIds,
-      emptyMessage,
+      emptyMessage: t(emptyKey),
+    });
+    if (!displayed.length) shiftTbody.rows[0].cells[0].dataset.i18n = emptyKey;
+    displayed.forEach((shift, index) => {
+      const row = shiftTbody.rows[index];
+      setLocalizedText(row.cells[2], () => localizedShiftBusModel(shift, "—"));
+      const pending = row.querySelector('[data-role="pending-elevation"]');
+      if (pending) setLocalizedText(pending, () => t("simulation.pending_elevation", {count: shift.pending_elevation_profiles}));
     });
     updateSortHeaders(shiftTable, sortState);
     syncFilteredSelection();
@@ -1507,7 +1515,7 @@ export const initializeAddSimulation = async (
     feedback.className = 'form-feedback';
     feedback.dataset.tone = 'error';
     feedback.setAttribute('role', 'alert');
-    feedback.textContent = message;
+    setLocalizedText(feedback, message);
     field.insertAdjacentElement('afterend', feedback);
     if (field === fixedPacks) fixedPacksFeedback.hidden = true;
     const describedBy = field.getAttribute('aria-describedby');
@@ -1537,7 +1545,7 @@ export const initializeAddSimulation = async (
     event.preventDefault();
     if (submitting || disposed) return;
     if (duplicationError) {
-      setFeedback(section, duplicationErrorMessage || t('simulation.duplicate_inputs_missing'));
+      setFeedback(section, duplicationErrorMessage || (() => t('simulation.duplicate_inputs_missing')));
       return;
     }
     setFeedback(section, "");
@@ -1556,17 +1564,17 @@ export const initializeAddSimulation = async (
     const optimizationMode = text(formData.get('optimization_mode') ?? '').trim();
     const busModelId = text(formData.get('bus_model_id') ?? '').trim();
     const problems = new Map();
-    if (!name) problems.set(nameInput, t('simulation.name_required'));
-    if (!serviceWeekday) problems.set(weekdaySelect, t('simulation.day_required'));
-    if (!selectedShiftIds.length) problems.set(shiftFilter, t('simulation.shift_required'));
+    if (!name) problems.set(nameInput, () => t('simulation.name_required'));
+    if (!serviceWeekday) problems.set(weekdaySelect, () => t('simulation.day_required'));
+    if (!selectedShiftIds.length) problems.set(shiftFilter, () => t('simulation.shift_required'));
     if (allShifts.some(shift => selectedShiftIds.includes(text(shift.id)) && shiftDatasetKey(shift) !== selectedGtfsKey)) {
-      problems.set(gtfsSelect, t('gtfs.analysis_one_dataset'));
+      problems.set(gtfsSelect, () => t('gtfs.analysis_one_dataset'));
     }
     if (serviceWeekday && allShifts.some(shift => selectedShiftIds.includes(text(shift.id)) && !runsOnWeekday(shift, serviceWeekday))) {
-      problems.set(weekdaySelect, t('simulation.service_day_copy_review'));
+      problems.set(weekdaySelect, () => t('simulation.service_day_copy_review'));
     }
-    if (!busModelId) problems.set(busModelOverride, t('simulation.bus_model_required'));
-    if (!optimizationMode) problems.set(modeSelect, t('simulation.mode_required'));
+    if (!busModelId) problems.set(busModelOverride, () => t('simulation.bus_model_required'));
+    if (!optimizationMode) problems.set(modeSelect, () => t('simulation.mode_required'));
     if (!syncFixedBatteryField()) problems.set(fixedPacks, fixedPacks.validationMessage || fixedPacksHelp.textContent);
     // Include native range/step/required checks even though the form uses novalidate.
     // Collapsed advanced costs are checked; unused station rows are not submitted.
@@ -1601,7 +1609,7 @@ export const initializeAddSimulation = async (
       || selectedShiftIds.length !== options.prefill.shiftIds.length
       || options.prefill.shiftIds.some((id) => !selectedShiftIds.includes(id))
     )) {
-      setFeedback(section, t("simulation.prediction_model_annual_keep_fleet"));
+      setFeedback(section, () => t("simulation.prediction_model_annual_keep_fleet"));
       return;
     }
 
@@ -1641,7 +1649,7 @@ export const initializeAddSimulation = async (
       await updatePackCost();
       const model=allUserModels.find(m=>String(m.id)===busModelOverride.value);
       if (model?.specs?.battery_pack_cost_chf == null || !Number.isFinite(Number(model.specs.battery_pack_cost_chf)) || Number(model.specs.battery_pack_cost_chf) < 0) {
-        showFieldProblem(busModelOverride, t('simulation.cost_bus_pack_missing'));
+        showFieldProblem(busModelOverride, () => t('simulation.cost_bus_pack_missing'));
         return;
       }
     }
@@ -1652,7 +1660,7 @@ export const initializeAddSimulation = async (
     }
 
     if (payload.charging_stations.some(station=>Object.entries(station.cost_model ?? {}).some(([key,value])=>key.endsWith('chf') && (!Number.isFinite(value) || value < 0)))) {
-      setFeedback(section,t('simulation.cost_invalid'));
+      setFeedback(section,() => t('simulation.cost_invalid'));
       costOptions.open=true;
       return;
     }
