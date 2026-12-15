@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { loadManifest, assertOwnedStack, sql } from '../../test-support/live-integration.js';
-import { mockTurnstile, captchaTestToken } from '../../test-support/turnstile-fixture.js';
+import { mockTurnstile } from '../../test-support/turnstile-fixture.js';
 
 const data=loadManifest(), base=data.base_url, password='Recovered-Secure_9Nz5!';
 const bearer=token=>({Authorization:`Bearer ${token}`});
@@ -73,10 +73,21 @@ for(const role of ['analyst','supervisor']) test(`real email recovery for ${role
   if(role==='supervisor') expect((await current.json()).company_id).toBeNull();
 });
 
-test('unknown addresses produce the same receipt and no message or account mutation',async({request},info)=>{
+test('unknown addresses produce the same receipt and no message or account mutation',async({page},info)=>{
   const email=`unknown-${info.project.name}@integration.example.com`;
-  const r=await request.post(`${base}/auth/password-reset/request`,{data:{email,captcha_token:captchaTestToken,language:'it'}});
-  expect(r.status()).toBe(202);expect((await r.json()).status).toBe('accepted');
+  await page.addInitScript(()=>localStorage.setItem('elettra_lang','it'));
+  await mockTurnstile(page, {autoPass:true});
+  await page.goto('./#forgot-password');
+  await page.locator('#recovery-email').fill(email);
+  const [receipt] = await Promise.all([
+    page.waitForResponse(r => r.url() === base + '/auth/password-reset/request'),
+    page.locator('[data-form="forgot-password"] [type="submit"]').click(),
+  ]);
+  expect(receipt.status()).toBe(202);
+  expect((await receipt.json()).status).toBe('accepted');
+  await expect(page.locator('[data-role="recovery-feedback"]')).toHaveText(
+    `Se ${email} è un indirizzo registrato, riceverai un’email con le istruzioni. Controlla anche la posta indesiderata.`
+  );
   await expect.poll(()=>sql(data,"SELECT count(*) FROM password_recovery_jobs WHERE user_id IS NULL AND completed_at IS NULL"),{timeout:10000}).toBe('0');
   const messages=await (await fetch(`${data.mailpit_url}/api/v1/messages`)).json();
   expect(messages.messages.some(row=>row.To.some(to=>to.Address===email))).toBe(false);

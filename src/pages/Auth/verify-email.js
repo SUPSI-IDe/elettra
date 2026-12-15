@@ -3,6 +3,8 @@ import { verificationRequest } from "../../api/email-verification.js";
 import { loadPublicAgencies } from "../../api/public-agencies.js";
 import { getCurrentLang, t, I18N_CHANGE_EVENT } from "../../i18n/index.js";
 import { readAccessToken } from "../../api/client.js";
+import { loadSessionUserInfo, requireNewLogin } from "../../api/session.js";
+import { triggerPartialLoad } from "../../events.js";
 
 import "./password-recovery.css";
 
@@ -36,7 +38,9 @@ export function initializeVerification(container, slug) {
     form.inert = busy;
     submit.disabled = busy || !ready;
     const link = container.querySelector(".login-footer a");
-    link.textContent = t(readAccessToken() ? "recovery.continue" : "recovery.sign_in");
+    link.hidden = !account && busy;
+    link.dataset.i18n = readAccessToken() ? "recovery.continue" : "recovery.sign_in";
+    link.textContent = t(link.dataset.i18n);
   };
   const clear = () => {
     clearRecoveryToken(token, slug);
@@ -57,12 +61,13 @@ export function initializeVerification(container, slug) {
       if (signal.aborted) return;
       form.elements.email.value = identity.email;
       if (account) {
-        const agencies = await loadPublicAgencies({ signal });
+        const companyId = identity.company_id.toLowerCase();
+        const agencies = await loadPublicAgencies({ signal, requiredAgencyId: companyId });
         if (signal.aborted) return;
         form.elements.full_name.value = identity.full_name;
         const company = form.elements.company_id;
         company.replaceChildren(...agencies.map(a => new Option(a.agency_name, a.id)));
-        company.value = identity.company_id;
+        company.value = companyId;
         if (!company.value) throw new Error("First company unavailable");
         company.disabled = slug === "accept-invitation";
       }
@@ -86,6 +91,19 @@ export function initializeVerification(container, slug) {
       await verificationRequest(path + "/confirm", body, signal);
       if (signal.aborted) return;
       clear(); message = account ? "verification.completed" : "session.email_changed";
+      if (!account) {
+        paint();
+        // A public confirmation link can be opened while signed in to another account.
+        try {
+          await loadSessionUserInfo({ signal, notify: true });
+        } catch {
+          if (!signal.aborted && readAccessToken()) {
+            triggerPartialLoad("session-unavailable");
+            return;
+          }
+        }
+        if (!signal.aborted && !readAccessToken()) requireNewLogin("session.email_changed");
+      }
     } catch (err) { if (!signal.aborted) fail(err); }
     finally { if (!signal.aborted) { busy = false; paint(); feedback.focus(); } }
   }

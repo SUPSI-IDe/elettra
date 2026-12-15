@@ -77,19 +77,26 @@ test('registration stays closed when this deployment only enables login CAPTCHA'
 
 test('real failure counters challenge the UI and successful verification restores login', async ({ request, page }) => {
   const user = data.users.challenge;
-  for (let i = 0; i < 3; i++) expect((await request.post(`${base}/auth/login`, { data: { email: user.email, password: 'wrong-password' } })).status()).toBe(401);
+  await mockTurnstile(page);
+  await page.goto('./#login');
+  await page.locator('#login-email').fill(user.email);
+  const password = page.locator('#login-password');
+  const submit = page.locator('[data-action="submit-login"]');
+  await password.fill('wrong-password');
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const rejected = page.waitForResponse(response => response.url() === `${base}/auth/login`);
+    await submit.click();
+    expect((await rejected).status()).toBe(401);
+    if (attempt < 3) await expect(submit).toBeEnabled();
+  }
   const denied = await request.post(`${base}/auth/login`, { data: { email: user.email, password: user.password } });
   expect(denied.status()).toBe(403);
   expect((await denied.json()).detail.code).toBe('captcha_required');
   expect((await request.post(`${base}/auth/login`, { data: { email: user.email, password: user.password, captcha_token: 'invalid' } })).status()).toBe(403);
-  await mockTurnstile(page); // Only the external provider widget is doubled.
-  await page.goto('./#login');
-  await page.locator('#login-email').fill(user.email);
-  await page.locator('#login-password').fill(user.password);
-  await page.locator('[data-action="submit-login"]').click();
   await expect(page.locator('[data-role="login-captcha"]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.captchaInstances?.length ?? 0)).toBeGreaterThan(0);
   await page.evaluate(token => window.captchaInstances.at(-1).options.callback(token), captchaTestToken);
+  await password.fill(user.password);
   const accepted = page.waitForResponse(response => response.url() === `${base}/auth/login` && response.status() === 200);
   await page.locator('[data-action="submit-login"]').click();
   await accepted;

@@ -68,11 +68,11 @@ const readCatalog = async response => {
   return Object.freeze(items);
 };
 
-export const fetchPublicAgencyOptions = async ({ signal } = {}) => {
+export const fetchPublicAgencyOptions = async ({ signal, cache } = {}) => {
   const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000);
   try {
     const response = await fetch(PATH, {
-      method: 'GET', headers: { accept: 'application/json' }, credentials: 'omit', signal: requestSignal,
+      method: 'GET', headers: { accept: 'application/json' }, credentials: 'omit', cache, signal: requestSignal,
     });
     if (!response.ok) {
       // Do not read/retain raw error bodies, cookies, credentials or validation echoes.
@@ -101,7 +101,7 @@ export const fetchPublicAgencyOptions = async ({ signal } = {}) => {
   }
 };
 
-// One public snapshot per page lifetime, independent of login/logout. No browser
+// Share one public snapshot unless a confirmation needs an agency missing from it. No browser
 // storage or privileged cache is used; failures never become successful lists.
 let snapshot = null, pending = null, cooldown = null;
 export const clearPublicAgencyCache = () => {
@@ -119,9 +119,11 @@ const waitForCatalog = (promise, signal) => {
   });
 };
 
-export const loadPublicAgencies = ({ signal } = {}) => {
+export const loadPublicAgencies = ({ signal, requiredAgencyId } = {}) => {
   if (signal?.aborted) return Promise.reject(aborted(signal));
-  if (snapshot) return waitForCatalog(Promise.resolve(snapshot), signal);
+  if (snapshot && (!requiredAgencyId || snapshot.some(agency => agency.id === requiredAgencyId))) {
+    return waitForCatalog(Promise.resolve(snapshot), signal);
+  }
   if (cooldown?.retryAt > Date.now()) {
     return Promise.reject(new PublicAgencyError(cooldown.code, cooldown));
   }
@@ -129,7 +131,7 @@ export const loadPublicAgencies = ({ signal } = {}) => {
     cooldown = null;
     const entry = { controller: new AbortController() };
     pending = entry;
-    entry.promise = fetchPublicAgencyOptions({ signal: entry.controller.signal }).then(items => {
+    entry.promise = fetchPublicAgencyOptions({ signal: entry.controller.signal, cache: snapshot ? 'no-cache' : undefined }).then(items => {
       if (pending !== entry || entry.controller.signal.aborted) throw aborted(entry.controller.signal);
       snapshot = items; return items;
     }).catch(error => {

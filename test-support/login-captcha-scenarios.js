@@ -91,6 +91,27 @@ export function registerLoginCaptchaTests(test, expect) {
     }))).toEqual({ token: "login-test-jwt", email, name: "Ada Rossi", agency: "demo-agency" });
   });
 
+  for (const [failure, message] of [["network", "login.network_error"], ["missing token", "login.unavailable"]]) {
+    test(`login can retry after ${failure} without changing credentials`, async ({ page }) => {
+      const fixture = fixtures.get(page);
+      fixture.abort = failure === "network";
+      fixture.response = { status: 200, json: {} };
+      await fixture.fill();
+      await page.locator(submit).click();
+      await expect(page.locator(feedback)).toHaveAttribute("data-i18n", message);
+      await expect(page.locator(feedback)).toHaveText(translations.en[message]);
+      await expect(page.locator(submit)).toBeEnabled();
+      await expect(page.locator("#login-email")).toHaveValue(email);
+      await expect(page.locator("#login-password")).toHaveValue(password);
+      expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBeNull();
+      fixture.abort = false;
+      fixture.response = success;
+      await page.locator(submit).click();
+      await expect(page.locator(".home-page")).toBeVisible();
+      expect(fixture.posts).toHaveLength(2);
+    });
+  }
+
   test("only a server hint activates the widget and programmatic submission cannot bypass it", async ({ page }) => {
     const fixture = fixtures.get(page);
     await fixture.fill();
@@ -106,7 +127,7 @@ export function registerLoginCaptchaTests(test, expect) {
     fixture.response.json.detail.code = "invalid_credentials"; // A boolean hint is sufficient on its own.
     await page.locator(submit).click();
     await expect(page.locator(host)).toBeVisible();
-    await expect(page.locator(feedback)).toHaveText(translations.en["captcha.login_required"]);
+    await expect(page.locator(feedback)).toHaveText(translations.en["login.error"]);
     await expect(page.locator("#login-email")).toHaveValue(email);
     await expect(page.locator("#login-password")).toHaveValue(password);
     await page.locator('.login-form').evaluate(form => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
@@ -121,7 +142,9 @@ export function registerLoginCaptchaTests(test, expect) {
     await page.locator(submit).click();
     await expect(page.locator(`${host} iframe`)).toBeVisible();
     expect(await page.evaluate(() => window.captchaInstances[0].options.action)).toBe("login");
+    await expect(page.locator(feedback)).toHaveText(translations.en["captcha.login_required"]);
     await fixture.solve();
+    await expect(page.locator(feedback)).toBeHidden();
     fixture.response = success;
     await page.locator(submit).click();
     await expect(page.locator('.home-page')).toBeVisible();
@@ -132,9 +155,9 @@ export function registerLoginCaptchaTests(test, expect) {
   });
 
   for (const [code, status, key] of [
-    ["captcha_required", 401, "captcha.login_required"], ["captcha_invalid", 403, "captcha.error"],
+    ["captcha_required", 401, "login.error"], ["captcha_invalid", 403, "captcha.error"],
     ["captcha_expired_or_duplicate", 403, "captcha.expired"], ["captcha_unavailable", 503, "captcha.unavailable"],
-    [null, 429, null], [null, 503, null], ["network", 0, "login.error"],
+    [null, 429, null], [null, 503, null], ["network", 0, "login.network_error"],
   ]) {
     test(`failed verified request ${code ?? status} requires a fresh token and preserves fields`, async ({ page }) => {
       const fixture = fixtures.get(page);
@@ -153,6 +176,12 @@ export function registerLoginCaptchaTests(test, expect) {
       fixture.abort = false;
       fixture.response = success;
       await fixture.solve("fresh-token");
+      if (status === 401) {
+        await expect(page.locator(feedback)).toBeVisible();
+        await expect(page.locator(feedback)).toHaveText(translations.en["login.error"]);
+      } else if (key?.startsWith("captcha.")) {
+        await expect(page.locator(feedback)).toBeHidden();
+      }
       await page.locator(submit).click();
       await expect(page.locator('.home-page')).toBeVisible();
       expect(fixture.posts.at(-1).captcha_token).toBe("fresh-token");
@@ -234,7 +263,7 @@ export function registerLoginCaptchaTests(test, expect) {
     await fixture.solve("english-token");
     await page.locator('[name="remember"]').check();
     await page.locator('.language-select').selectOption('it');
-    await expect(page.locator(feedback)).toHaveText(translations.it["captcha.login_required"]);
+    await expect(page.locator(feedback)).toHaveText(translations.it["login.error"]);
     await expect(page.locator('#login-email')).toHaveValue(email);
     await expect(page.locator('#login-password')).toHaveValue(password);
     await expect(page.locator('[name="remember"]')).toBeChecked();

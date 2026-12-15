@@ -16,6 +16,15 @@ const CAPTCHA_ERROR_KEYS = {
 };
 const normalizedEmail = value => value.trim().toLowerCase();
 
+function loginErrorKey(error) {
+  // A 401 rejects the credentials. Its CAPTCHA hint applies to the next attempt.
+  if (error?.status === 401) return "login.error";
+  if (Object.hasOwn(CAPTCHA_ERROR_KEYS, error?.code)) return CAPTCHA_ERROR_KEYS[error.code];
+  if (error?.code === "login_network_error") return "login.network_error";
+  if (error?.code === "login_invalid_response") return "login.unavailable";
+  return error instanceof AuthApiError ? null : "login.unavailable";
+}
+
 // Token persistence
 const persistTokens = ({ access_token = "", token_type = "" } = {}) => {
   if (access_token) {
@@ -119,10 +128,7 @@ const handleLogin = async (form, feedback, context) => {
   } catch (error) {
     if (!context.isActive()) return;
     context.failed(error);
-    const translationKey = Object.hasOwn(CAPTCHA_ERROR_KEYS, error?.code)
-      ? CAPTCHA_ERROR_KEYS[error.code]
-      : (error?.captchaRequired === true ? "captcha.login_required"
-        : (error?.status === 401 || !(error instanceof AuthApiError) ? "login.error" : null));
+    const translationKey = loginErrorKey(error);
     showFeedback(feedback, translationKey ? t(translationKey) : error.message, "error", translationKey);
     feedback?.focus();
   } finally {
@@ -211,7 +217,15 @@ export const initializeLogin = (container, options = {}) => {
       void captcha.reset();
     } else {
       captchaHost.hidden = false;
-      captcha = createTurnstileWidget(captchaHost, { action: "login", onChange: syncForm });
+      captcha = createTurnstileWidget(captchaHost, {
+        action: "login",
+        onChange({ state }) {
+          if (state === "verified" && feedback?.dataset.i18n?.startsWith("captcha.")) {
+            hideFeedback(feedback);
+          }
+          syncForm();
+        },
+      });
       const status = captchaHost.querySelector('[data-role="captcha-status"]');
       status.id = "login-captcha-status";
       submitButton.setAttribute("aria-describedby", status.id);

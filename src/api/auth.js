@@ -40,6 +40,9 @@ export const authenticate = async (email, password, { captcha_token, signal } = 
     },
     body: JSON.stringify({ email, password, ...(captcha_token == null ? {} : { captcha_token }) }),
     signal,
+  }).catch(error => {
+    if (signal?.aborted || error.name === "AbortError") throw error;
+    throw new AuthApiError("Login service unreachable.", { code: "login_network_error" });
   });
 
   const payload = await response.json().catch(() => null);
@@ -48,6 +51,11 @@ export const authenticate = async (email, password, { captcha_token, signal } = 
     throw responseError(payload, response.status, "Unable to authenticate.");
   }
 
+  if (response.status !== 200 || typeof payload?.access_token !== "string" ||
+      !payload.access_token || /\s/.test(payload.access_token) ||
+      typeof payload.token_type !== "string" || payload.token_type.toLowerCase() !== "bearer") {
+    throw new AuthApiError("Invalid login response.", { code: "login_invalid_response" });
+  }
   return payload;
 };
 

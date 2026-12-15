@@ -32,6 +32,24 @@ test('concurrent and later callers share one immutable snapshot independently of
   assert.equal((await loadPublicAgencies())[0].agency_name, agency.agency_name);
 });
 
+test('a missing required agency revalidates the snapshot once for concurrent callers', async t => {
+  setup(t);
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    reads++;
+    if (reads === 1) return Response.json(payload([]));
+    assert.equal(options.cache, 'no-cache');
+    return Response.json(payload());
+  });
+  const lookup = () => loadPublicAgencies({ requiredAgencyId: id });
+  assert.deepEqual(await lookup(), []);
+  const [first, second] = await Promise.all([lookup(), lookup()]);
+  assert.deepEqual(first, [agency]);
+  assert.equal(second, first);
+  assert.equal(await lookup(), first);
+  assert.equal(reads, 2);
+});
+
 test('extra fields are discarded, UUIDs normalized, and names are retained as literal text', async t => {
   setup(t); const literal = '<svg onload="alert(1)">';
   t.mock.method(globalThis, 'fetch', async () => Response.json({ ...payload([{ ...agency, id: id.toUpperCase(), agency_name: literal, password: 'PRIVATE-CANARY' }]), private: 'PRIVATE-CANARY' }));

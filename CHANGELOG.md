@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.0-rc.6] - 2026-12-15
+
+- Keep login usable after a network error or an incomplete server response. Show which action to take after a Cloudflare check.
+- Refresh the transport company list when retrying registration or invitation completion.
+- Return to sign-in after confirming an email change for the current account and preserve a different signed-in account.
+
 ## [1.6.0-rc.5] - 2026-12-15
 
 - Keep Account settings accessible after returning to an ELETTRA tab by preserving the verified user identity during the workspace refresh.

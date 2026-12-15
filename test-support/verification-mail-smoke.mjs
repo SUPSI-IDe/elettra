@@ -5,10 +5,21 @@ import { mockTurnstile } from './turnstile-fixture.js';
 const [origin, initial, second] = process.argv.slice(2);
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
 const inbox = new URL('http://127.0.0.1:' + Number(process.env.VERIFICATION_TEST_INBOX_PORT));
+async function deliveredMail(address, subject) {
+  let match;
+  await expect.poll(async () => {
+    const list = await (await fetch(new URL('/api/v1/messages', inbox))).json();
+    const messages = list.messages.filter(m => m.To.some(r => r.Address === address) && (!subject || m.Subject === subject));
+    match = messages[0];
+    return messages.length;
+  }, {timeout:25000}).toBe(1);
+  return (await fetch(new URL('/api/v1/message/' + match.ID, inbox))).json();
+}
 const browser = await chromium.launch();
 let stage = 'registration';
 try {
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const serverErrors = [];
   page.on('response', response => {
     const url = new URL(response.url());
@@ -19,9 +30,12 @@ try {
     }
   });
   await page.addInitScript(() => localStorage.setItem('elettra.usageNotice.dismissed.v1','true'));
-  await page.route('**/*', route => new URL(route.request().url()).origin === origin
+  const liveTurnstile = process.env.VERIFICATION_LIVE_TURNSTILE === '1';
+  const permittedOrigins = new Set([origin]);
+  if (liveTurnstile) permittedOrigins.add('https://challenges.cloudflare.com');
+  await page.route('**/*', route => permittedOrigins.has(new URL(route.request().url()).origin)
     ? route.fallback() : route.abort('blockedbyclient'));
-  await mockTurnstile(page, {autoPass:true});
+  if (!liveTurnstile) await mockTurnstile(page, {autoPass:true});
   await page.goto(origin+'/elettra/#register');
   await page.locator('#register-display-name').fill('Synthetic Recipient');
   await page.locator('#register-email').fill('journey@example.com');
@@ -31,13 +45,7 @@ try {
   stage = 'signup receipt';
   await expect(page.locator('[data-role=register-feedback]')).toContainText('Check your email');
   stage = 'local mail';
-  let id;
-  await expect.poll(async () => {
-    const result = await (await fetch(new URL('/api/v1/messages', inbox))).json();
-    id = result.messages.find(m => m.To.some(r => r.Address === 'journey@example.com'))?.ID;
-    return Boolean(id);
-  },{ timeout:25000 }).toBe(true);
-  const mail = await (await fetch(new URL('/api/v1/message/'+id, inbox))).json();
+  const mail = await deliveredMail('journey@example.com');
   const link = mail.Text.match(/https?:\/\/[^\s<>]+#verify-email\?token=[A-Za-z0-9_-]{43}/)?.[0];
   assert(link && new URL(link).origin === origin);
   stage = 'confirmation';
@@ -54,9 +62,26 @@ try {
   stage = 'login and second workspace';
   await page.goto(origin+'/elettra/#login');
   await page.locator('#login-email').fill('journey@example.com');
+  // Use the browser for all attempts, including the password edit after the widget turns green.
+  await page.locator('#login-password').fill('Synthetic wrong password');
+  const signInButton = page.locator('[data-action=submit-login]');
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const [failure] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + '/auth/login'),
+      signInButton.click(),
+    ]);
+    assert.equal(failure.status(), 401);
+    assert.equal((await failure.json()).detail.captcha_required, attempt === 3);
+  }
+  await expect(page.locator('[data-role=login-captcha] [data-role=captcha]'))
+    .toHaveAttribute('data-state', 'verified', {timeout:30000});
   await page.locator('#login-password').fill(password);
-  await page.locator('[data-action=submit-login]').click();
-  await expect(page.locator('#workspace-selector')).toBeVisible();
+  const [signin] = await Promise.all([
+    page.waitForResponse(r => r.url() === origin + '/auth/login'),
+    signInButton.click(),
+  ]);
+  assert.equal(signin.status(), 200);
+  await expect(page.locator('#workspace-selector')).toBeVisible({timeout:15000});
   await page.locator('.user-menu-toggle').click();
   await page.getByRole('button',{name:'Transport companies'}).click();
   await expect(page).toHaveURL(/#companies$/);
@@ -110,14 +135,41 @@ try {
     await expect(page.locator('[data-role=current-email]')).toHaveText('journey@example.com');
   }
   stage = 'email change delivery';
-  await expect.poll(async () => {
-    const result = await (await fetch(new URL('/api/v1/messages', inbox))).json();
-    return result.messages.filter(m => m.To.some(r => r.Address === replacement)).map(m => m.Subject);
-  }, {timeout:25000}).toEqual(['Conferma il nuovo indirizzo e-mail Elettra']);
+  const changeMail = await deliveredMail(replacement, 'Conferma il nuovo indirizzo e-mail Elettra');
+  const changeLink = changeMail.Text.match(/https?:\/\/[^\s<>]+#confirm-email-change\?token=[A-Za-z0-9_-]{43}/)?.[0];
+  assert(changeLink && new URL(changeLink).origin === origin);
+  stage = 'confirming the new address in a second tab';
+  const confirmation = await context.newPage();
+  await confirmation.goto(changeLink);
+  const changeForm = confirmation.locator('[data-form=verification]');
+  await expect(changeForm.locator('[name=email]')).toHaveValue(replacement);
+  stage = 'loading the active session in the confirmation tab';
+  await expect(confirmation.locator('.user-menu-toggle')).toBeVisible();
+  await expect(confirmation).toHaveURL(origin + '/elettra/#confirm-email-change');
+  stage = 'submitting the email confirmation';
+  await changeForm.locator('[type=submit]').click();
+  stage = 'showing the login with the email change notice';
+  await expect(confirmation.locator('[data-role=login-feedback]')).toHaveText(
+    'L’indirizzo email è stato aggiornato. Accedi di nuovo con il nuovo indirizzo.');
+  await expect(confirmation).toHaveURL(origin + '/elettra/#login');
+  stage = 'synchronizing the original tab';
+  await expect(page.locator('[data-form=login]')).toBeVisible();
+  stage = 'signing in after the address change';
+  await confirmation.locator('#login-email').fill('journey@example.com');
+  await confirmation.locator('#login-password').fill(password);
+  await confirmation.locator('[data-action=submit-login]').click();
+  await expect(confirmation.locator('[data-role=login-feedback]')).toContainText('Verifica le tue credenziali');
+  await confirmation.locator('#login-email').fill(replacement);
+  await confirmation.locator('[data-action=submit-login]').click();
+  await expect(confirmation.locator('.home-page')).toBeVisible();
+  await expect(confirmation.locator('#workspace-selector option')).toHaveCount(2);
+  const notice = await deliveredMail('journey@example.com', 'Indirizzo e-mail Elettra modificato');
+  assert(!notice.Text.includes('#confirm-email-change') && !notice.HTML.includes('#confirm-email-change'));
   stage = 'checking API responses for server errors';
   assert.deepEqual(serverErrors, []);
 } catch (error) {
   process.stderr.write('Synthetic verification journey failed at '+stage+'\n');
-  if (stage.startsWith('email change response')) process.stderr.write(error.message.split('\n').slice(0, 9).join('\n') + '\n');
+  const diagnostic = error.message.replace(/([?&]token=)[^\s\x22<>]+/gi, '$1[redacted]').replace(/[A-Za-z0-9_-]{43,}/g, '[redacted]');
+  process.stderr.write(diagnostic.split('\n').slice(0, 12).join('\n') + '\n');
   process.exitCode = 1;
 } finally { await browser.close(); }

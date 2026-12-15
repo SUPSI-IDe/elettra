@@ -142,6 +142,19 @@ for (const token of ["", " ", 42, "x".repeat(2049)]) {
   });
 }
 
+for (const [variant, payload] of [
+  ["missing token", {}], ["blank token", { access_token: "  ", token_type: "bearer" }],
+  ["non-string token", { access_token: 7, token_type: "bearer" }],
+  ["missing type", { access_token: "test-token" }],
+  ["unexpected type", { access_token: "test-token", token_type: "Basic" }],
+  ["invalid JSON", undefined],
+]) {
+  test(`login rejects a success response with ${variant}`, async t => {
+    t.mock.method(globalThis, "fetch", async () => payload === undefined ? new Response("<html>") : Response.json(payload));
+    await assert.rejects(authenticate("user@example.com", "password"), { code: "login_invalid_response" });
+  });
+}
+
 test("login cancellation remains identifiable", async t => {
   const aborted = new DOMException("Aborted", "AbortError");
   t.mock.method(globalThis, "fetch", async () => { throw aborted; });

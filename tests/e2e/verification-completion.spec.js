@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { translations } from '../../src/i18n/translations.js';
 const agency = '33333333-3333-4333-8333-333333333333';
 
 for (const [slug, api] of [['verify-email','email-verification'],['accept-invitation','invitation'],['confirm-email-change','email-change']]) {
@@ -54,9 +55,52 @@ for (const [slug, api] of [['verify-email','email-verification'],['accept-invita
     await expect(form).toBeHidden();
     expect(posts).toEqual(['/auth/'+api+'/context','/auth/'+api+'/confirm']);
     expect(await page.evaluate(() => JSON.stringify([localStorage,sessionStorage,history.state]))).not.toContain(proof);
-    await page.reload();
+    if (slug === 'confirm-email-change') {
+      await expect(page.locator('[data-role="login-feedback"]')).toHaveText(translations.en['session.email_changed']);
+      await expect(page).toHaveURL(/#login$/);
+      await page.goto('./#confirm-email-change');
+    } else {
+      await page.reload();
+    }
     await expect(page.locator('[data-role=proof-feedback]')).toContainText('invalid');
     expect(posts).toHaveLength(2);
+  });
+}
+
+for (const status of [401, 200, 503]) {
+  test('confirmed email change checks the open session before continuing, HTTP ' + status, async ({ page }) => {
+    let confirmed = false;
+    let holdCheck;
+    const checking = new Promise(resolve => { holdCheck = resolve; });
+    const user = { id: 'other-user', full_name: 'Test User', email: 'profile@example.com',
+      role: 'supervisor', company_id: null };
+    await page.addInitScript(() => localStorage.setItem('access_token', 'test-session'));
+    await page.route('**/auth/me', route => confirmed ? holdCheck(route) : route.fulfill({ json: user }));
+    await page.route('**/auth/email-change/context', route => route.fulfill({ json: { email: 'new@example.com' } }));
+    await page.route('**/auth/email-change/confirm', route => {
+      confirmed = true;
+      return route.fulfill({ json: { status: 'completed' } });
+    });
+    await page.goto('./#confirm-email-change?token=' + 's'.repeat(43));
+    await expect(page.locator('.user-menu-toggle')).toBeVisible();
+    await page.locator('[data-form="verification"] [type=submit]').click();
+    const request = await checking;
+    await expect(page.locator('.login-footer a')).toBeHidden();
+    await expect(page.locator('.home-page')).toHaveCount(0);
+    await request.fulfill({ status, json: status === 200 ? user : {} });
+    if (status === 401) {
+      await expect(page).toHaveURL(/#login$/);
+      await expect(page.locator('[data-role="login-feedback"]')).toHaveText(translations.en['session.email_changed']);
+      expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBeNull();
+    } else {
+      if (status === 200) {
+        await expect(page.locator('.login-footer a')).toBeVisible();
+        await expect(page.locator('.login-footer a')).toHaveText(translations.en['recovery.continue']);
+      } else {
+        await expect(page.locator('.session-unavailable-page')).toBeVisible();
+      }
+      expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe('test-session');
+    }
   });
 }
 
