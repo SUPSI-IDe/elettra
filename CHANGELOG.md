@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.0-rc.5] - 2026-12-15
+
+- Keep Account settings accessible after returning to an ELETTRA tab by preserving the verified user identity during the workspace refresh.
+
 ## [1.6.0-rc.4] - 2026-12-15
 
 - Use the ELETTRA account layout for the registration completion form opened from an email link.
