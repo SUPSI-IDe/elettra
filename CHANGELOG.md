@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.1-rc.1] - 2026-12-16
+
+- Add the workspace attribution filter to supervisor lists for simulations, analyses and resources in all four languages. Applying a filter returns to the first page.
+
 ## [1.6.0] - 2026-12-16
 
 - Add registration and login with Cloudflare Turnstile, password recovery, verified email changes and personal transport company workspaces.

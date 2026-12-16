@@ -144,6 +144,6 @@ Protected API operations require an authorized account.
 
 ---
 
-> Reference versions: Frontend v1.6.0 · Backend v1.11.0
+> Reference versions: Frontend v1.6.1-rc.1 · Backend v1.11.1-rc.1
 >
 > Last updated: 2026-12-15
