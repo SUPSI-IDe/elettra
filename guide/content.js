@@ -1,7 +1,7 @@
 import { useCaseSections } from "./use-cases.js";
 
-export const GUIDE_BASELINE_VERSION = "1.6.0-rc.7";
-export const GUIDE_BACKEND_BASELINE_VERSION = "1.11.0-rc.3";
+export const GUIDE_BASELINE_VERSION = "1.6.0";
+export const GUIDE_BACKEND_BASELINE_VERSION = "1.11.0";
 export const GUIDE_UPDATED_AT = "15 December 2026";
 
 export const SUPPORTED_GUIDE_LANGUAGES = ["en", "de", "fr", "it"];

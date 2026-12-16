@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.6.0] - 2026-12-16
+
+- Add registration and login with Cloudflare Turnstile, password recovery, verified email changes and personal transport company workspaces.
+- Add supervisor monitoring and saved-work inspection. Preserve account navigation and form state across language changes and workspace refreshes. Pair with backend 1.11.0.
+
 ## [1.6.0-rc.7] - 2026-12-15
 
 - Explain how to sign in when an email change may have succeeded despite a lost confirmation response. Recheck the open session and preserve a different signed-in account.
