@@ -15,6 +15,7 @@ export const savedSummary = (kind, n = 1) => ({
 export const savedList = (section, params) => {
   const resourceKind = section.startsWith('resources/') ? section.slice(10) : null;
   let items = Array.from({ length: 25 }, (_, n) => savedSummary(resourceKind || (section === 'analyses' ? 'analysis' : n % 2 === 0 ? 'optimization' : 'prediction'), n + 1));
+  items[4].agency_context_source = 'workspace';
   for (const field of ['kind', 'status', 'owner_user_id', 'agency_context_source']) {
     const filter = field === 'owner_user_id' ? 'user_id' : field;
     if (params.get(filter)) items = items.filter(row => row[field] === params.get(filter));

@@ -24,6 +24,7 @@ const rows = {
   gtfs_stop: ['Stop', 'Fermata', 'Arrêt', 'Haltestelle'],
   audit_event: ['Activity record', 'Registrazione di attività', 'Enregistrement d’activité', 'Aktivitätseintrag'],
   role_login: ['Role at login', 'Ruolo all’accesso', 'Rôle lors de la connexion', 'Rolle bei der Anmeldung'],
+  workspace: ['Workspace', 'Spazio di lavoro', 'Espace de travail', 'Arbeitsbereich'],
   preserved_before_global_scope: ['Agency preserved before global supervision', 'Agenzia conservata prima della supervisione globale', 'Agence conservée avant la supervision globale', 'Agentur vor globaler Aufsicht bewahrt'],
   provenance_owner_mismatch: ['The current owner differs from the owner recorded with the historical agency.', 'Il proprietario attuale è diverso da quello registrato con l’agenzia storica.', 'Le propriétaire actuel diffère de celui enregistré avec l’agence historique.', 'Der aktuelle Eigentümer unterscheidet sich vom Eigentümer der historischen Agenturzuordnung.'],
   operator_supervisor_creation: ['Supervisor account created', 'Account supervisore creato', 'Compte de supervision créé', 'Aufsichtskonto erstellt'],

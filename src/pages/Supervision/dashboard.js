@@ -242,7 +242,7 @@ export const initializeDashboard = (root, options = {}) => {
         field(listForm, "action", ["", ...SUPERVISION_ACTIONS]);
         field(listForm, "identity_scope", ["actor", "owner"]);
       }
-      if (["runs", "analyses", "resources"].includes(tab)) field(listForm, "agency_context_source", ["", "recorded", "preserved_before_global_scope", "derived_current", "unknown"]);
+      if (["runs", "analyses", "resources"].includes(tab)) field(listForm, "agency_context_source", ["", "recorded", "preserved_before_global_scope", "workspace", "derived_current", "unknown"]);
       if (tab === "runs") { field(listForm, "kind", ["", "prediction", "optimization"]); field(listForm, "status", ["", "pending", "running", "completed", "failed"]); }
       if (tab === "resources") field(listForm, "resource_kind", RESOURCE_KINDS);
       if (previous?.applied.tab === tab && previous.draft) for (const [name, value] of Object.entries(previous.draft)) {

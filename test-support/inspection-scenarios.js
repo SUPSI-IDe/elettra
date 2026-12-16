@@ -137,6 +137,29 @@ export function registerInspectionTests(test, expect) {
   await page.goBack(); await expect(rows(page)).toHaveCount(5); await expect(rows(page).first()).toContainText('Fresh saved record');
   await expect(page.locator('[name="from"]')).toHaveValue('01.11.2026'); expect(state.requests.at(-1).params.skip).toBe('20'); expect(state.requests.at(-1).params.from).toBe(appliedFrom);
  });
+ test('workspace attribution filters saved lists from page one and uses the selected language', async ({ page }) => {
+  const state = states.get(page);
+  await state.start();
+  for (const section of ['runs', 'analyses', 'resources']) {
+   await tab(page, section);
+   await page.locator('[data-role="pagination-next"]').click();
+   await expect(rows(page)).toHaveCount(5);
+   const source = page.locator('[name="agency_context_source"]');
+   for (const [lang, label] of Object.entries({ en: 'Workspace', it: 'Spazio di lavoro', fr: 'Espace de travail', de: 'Arbeitsbereich' })) {
+    await page.locator('.language-select').selectOption(lang);
+    await expect(source.locator('option[value="workspace"]')).toHaveText(label);
+   }
+   await source.selectOption('workspace');
+   await page.locator('[data-monitor="list-filters"] button').click();
+   await expect(rows(page)).toHaveCount(1);
+   await expect(rows(page)).toContainText('Arbeitsbereich');
+   expect(state.requests.at(-1).params).toMatchObject({ agency_context_source: 'workspace', skip: '0' });
+   await source.selectOption('');
+   await page.locator('[data-monitor="list-filters"] button').click();
+   await expect(rows(page)).toHaveCount(20);
+   expect(state.requests.at(-1).params.agency_context_source).toBeUndefined();
+  }
+ });
  test('work filters intersect and inapplicable filters do not reach other list kinds', async ({ page }) => {
   const state = states.get(page); await state.start(); await tab(page, 'runs');
   await page.locator('[name="period"]').selectOption('custom');
