@@ -8,8 +8,8 @@ import { RESOURCE_KINDS, WORK_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
-import { initializeAgencyPicker } from './agency-picker.js';
-import { clearSupervisionAgencyCache } from '../../api/supervision-agencies.js';
+import { initializeFilterPicker } from './filter-picker.js';
+import { loadSupervisionAgencies, clearSupervisionAgencyCache } from '../../api/supervision-agencies.js';
 import { supervisionPeriod, localDateInput, europeanDateInput, parseEuropeanDate, displaySupervisionPeriod, supervisionUsesDates, supervisionAllowsAllDates } from "../../utils/supervision-period.js";
 
 import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
@@ -25,8 +25,8 @@ export const initializeDashboard = (root, options = {}) => {
   const common = section.querySelector('[data-monitor="filters"]');
   const invalid = section.querySelector('[data-monitor="invalid"]');
   const denied = section.querySelector('[data-monitor="denied"]');
-  const userLabel = section.querySelector('[data-monitor="user-label"]');
-  const userContext = section.querySelector('[data-monitor="user-context"]');
+  const agencyHost = section.querySelector('[data-monitor="agency-picker"]');
+  const userHost = section.querySelector('[data-monitor="user-picker"]');
   const period = common.elements.namedItem('period');
   const periodPicker = section.querySelector('[data-monitor="period-picker"]');
   const customPeriod = section.querySelector('[data-monitor="custom-period"]');
@@ -48,12 +48,12 @@ export const initializeDashboard = (root, options = {}) => {
     }
   }
   if (options.view != null) state.tab = supervisionView(options.view);
-  let output, coverage, listForm, pagerHost, agencyPicker;
+  let output, coverage, listForm, pagerHost, agencyPicker, userPicker;
   const listen = (node, event, handler) => node.addEventListener(event, handler, { signal: lifetime.signal });
   const listState = () => state.lists[state.tab] ??= { skip: 0, limit: 20, q: "", category: "", action: "", status: "", identity_scope: "actor", kind: "", agency_context_source: "", resource_kind: "bus-models" };
   const periodControls = () => {
     const dated = supervisionUsesDates(state.tab), custom = dated && period.value === 'custom';
-    common.hidden = state.tab === 'agencies';
+    agencyHost.hidden = state.tab === 'agencies';
     if (!dated) invalid.hidden = true;
     periodPicker.hidden = !dated; period.disabled = !dated;
     customPeriod.hidden = !custom;
@@ -77,9 +77,8 @@ export const initializeDashboard = (root, options = {}) => {
   const contextLabels = () => {
     periodControls();
     agencyPicker?.sync();
-    userContext.hidden = !state.user || !['sessions', 'events', 'runs', 'analyses', 'resources'].includes(state.tab);
-    userLabel.textContent = state.user?.name || "";
-    userLabel.title = state.user?.id || "";
+    userHost.hidden = !['sessions', 'events', 'agencies', 'runs', 'analyses', 'resources'].includes(state.tab);
+    userPicker?.sync();
     for (const tab of tabs) {
       const selected = tab.dataset.monitorTab === state.tab;
       tab.classList.toggle("is-active", selected);
@@ -104,7 +103,7 @@ export const initializeDashboard = (root, options = {}) => {
   };
   const query = () => {
     const { tab } = state, list = listState();
-    if (tab === "agencies") return { q: list.q, skip: list.skip, limit: list.limit };
+    if (tab === "agencies") return { q: list.q, user_id: state.user?.id, skip: list.skip, limit: list.limit };
     const filters = { agency_id: state.agency?.id };
     if (tab !== "users" && tab !== "resources") Object.assign(filters, { from: state.from, to: state.to });
     if (tab === "overview") return filters;
@@ -157,10 +156,15 @@ export const initializeDashboard = (root, options = {}) => {
     else if (state.tab === "sessions") output.append(table(key("sessions"), ["identity", "agency_login", "role_login", "login_time", "last_seen", "expires", "ended", "status", "reason"],
       payload.items.map(row => [stacked(button(identityName(row.user_full_name, row.user_email), () => selectUser(row.user_id, identityName(row.user_full_name, row.user_email), "events")), row.user_full_name && row.user_email, row.user_id), agencyContextLabel(row.agency_scope_at_login, row.agency_name_at_login, t), row.role_at_login ? t(`session.role.${row.role_at_login}`) : key("not_recorded"), displayTime(row.created_at),
         displayTime(row.last_seen_at), displayTime(row.expires_at), row.ended_at ? displayTime(row.ended_at) : key("not_ended"), statusBadge(row.status), vocabulary(row.end_reason)])));
-    else if (["runs", "analyses", "resources"].includes(state.tab)) output.append(table(key(state.tab), ["name", "kind", "owner", "agency_work", "agency_context_source", "created", "status", "duration", "result_state", "consult"], payload.items.map(row => [
+    else if (state.tab === "resources") output.append(table(vocabulary(listState().resource_kind),
+      ["name", "owner", "agency_work", "consult"], payload.items.map(row => [
+        stacked(row.name || vocabulary(row.kind), null, row.id), person(row.owner_user_id, row.owner_full_name, row.owner_email),
+        stacked(row.agency_name || key("unknown_agency"), vocabulary(row.agency_context_source)), button(key("detail"), () => inspect({ kind: row.kind, id: row.id })),
+      ])));
+    else if (["runs", "analyses"].includes(state.tab)) output.append(table(key(state.tab), ["name", "kind", "owner", "agency_work", "agency_context_source", "created", "status", "duration", "result_state", "consult"], payload.items.map(row => [
       stacked(row.name || vocabulary(row.kind), row.name ? null : displayTime(row.created_at), row.id), vocabulary(row.kind), person(row.owner_user_id, row.owner_full_name, row.owner_email), row.agency_name || key("unknown_agency"), vocabulary(row.agency_context_source),
       displayTime(row.created_at), statusBadge(row.status), row.duration_seconds == null ? key("not_recorded") : `${row.duration_seconds} s`,
-      key(state.tab === "resources" ? "not_applicable" : row.result_available ? "saved_result" : "no_saved_result"), button(key("detail"), () => inspect({ kind: row.kind, id: row.id })),
+      key(row.result_available ? "saved_result" : "no_saved_result"), button(key("detail"), () => inspect({ kind: row.kind, id: row.id })),
     ])));
     else output.append(table(key("events"), ["occurred", "action", "actor", "owner", "agency_work", "resource", "outcome", "consult"], payload.items.map(row => [
       displayTime(row.occurred_at), stacked(vocabulary(row.action), vocabulary(row.category)),
@@ -179,7 +183,7 @@ export const initializeDashboard = (root, options = {}) => {
     if (error?.status === 403) {
       clearSupervisionAgencyCache();
       state.request?.abort(); ++state.generation;
-      agencyPicker?.destroy();
+      agencyPicker?.destroy(); userPicker?.destroy();
       clearWorkspace();
       state.pager?.destroy(); state.pager = null; state.user = null; state.agency = null; state.lists = {};
       workspace.hidden = true; workspace.replaceChildren();
@@ -228,6 +232,7 @@ export const initializeDashboard = (root, options = {}) => {
     if (!current()) return;
     state.request?.abort(); ++state.generation;
     state.pager?.destroy(); state.pager = null; state.payload = null;
+    agencyPicker?.close(); userPicker?.close();
     state.tab = tab;
     if (supervisionUsesDates(tab) && !supervisionAllowsAllDates(tab) && state.period === 'all') {
       const window = supervisionPeriod('last30');
@@ -236,6 +241,12 @@ export const initializeDashboard = (root, options = {}) => {
     listForm = null; panel.replaceChildren(); contextLabels();
     document.dispatchEvent(new CustomEvent("supervision:view-changed", { detail: { view: tab } }));
     panel.append(element("h2", key(tab)));
+    if (tab === "resources" || tab === "agencies") {
+      const hintKey = tab === "agencies" ? "agency_workspaces_hint" : "resources_hint";
+      const hint = element("p", key(hintKey), "monitor-explanation");
+      hint.dataset.i18n = `monitor.${hintKey}`;
+      panel.append(hint);
+    }
     if (tab !== "overview") {
       listForm = element("form", null, "monitor-list-filters");
       listForm.dataset.monitor = "list-filters";
@@ -246,9 +257,9 @@ export const initializeDashboard = (root, options = {}) => {
         field(listForm, "action", ["", ...SUPERVISION_ACTIONS]);
         field(listForm, "identity_scope", ["actor", "owner"]);
       }
+      if (tab === "resources") field(listForm, "resource_kind", RESOURCE_KINDS);
       if (["runs", "analyses", "resources"].includes(tab)) field(listForm, "agency_context_source", ["", "recorded", "preserved_before_global_scope", "workspace", "derived_current", "unknown"]);
       if (tab === "runs") { field(listForm, "kind", ["", "prediction", "optimization"]); field(listForm, "status", ["", "pending", "running", "completed", "failed"]); }
-      if (tab === "resources") field(listForm, "resource_kind", RESOURCE_KINDS);
       if (previous?.applied.tab === tab && previous.draft) for (const [name, value] of Object.entries(previous.draft)) {
         const input = listForm.elements.namedItem(name); if (input) input.value = value;
       }
@@ -260,6 +271,14 @@ export const initializeDashboard = (root, options = {}) => {
         list.skip = 0; void load();
       });
       panel.append(listForm);
+      const source = listForm.elements.namedItem("agency_context_source");
+      if (source) {
+        const hint = element("p", key("agency_source_hint"));
+        hint.id = "supervision-agency-source-hint";
+        hint.dataset.i18n = "monitor.agency_source_hint";
+        source.setAttribute("aria-describedby", hint.id);
+        panel.append(hint);
+      }
     }
     output = element("div"); output.dataset.monitor = "output";
     coverage = element("div"); coverage.dataset.monitor = "coverage";
@@ -307,7 +326,6 @@ export const initializeDashboard = (root, options = {}) => {
     Object.assign(state, { period: 'last30', from: window.from, to: window.to, agency: null, user: null, lists: {} });
     invalid.hidden = true; open(state.tab);
   });
-  listen(section.querySelector('[data-monitor="clear-user"]'), "click", () => { state.user = null; resetPages(); contextLabels(); void load(); });
   listen(section.querySelector('[data-monitor="verify-access"]'), "click", () => window.location.reload());
   listen(document, I18N_CHANGE_EVENT, () => {
     if (!current() || workspace.hidden) return;
@@ -328,12 +346,38 @@ export const initializeDashboard = (root, options = {}) => {
     else if (state.error) fail(state.error);
     else if (panel.getAttribute("aria-busy") === "true") output.replaceChildren(loadingPopup());
   });
-  agencyPicker = initializeAgencyPicker(section.querySelector('.monitor-agency-picker'), {
-    current, selection: () => state.agency,
+  let agencyCatalog;
+  const matchingAgencies = query => {
+    const needle = query.toLowerCase();
+    const matches = agencyCatalog.filter(agency => agency.name.toLowerCase().includes(needle));
+    return { items: matches.slice(0, 20), has_next: matches.length > 20 };
+  };
+  agencyPicker = initializeFilterPicker(agencyHost, {
+    kind: 'agency', current, selection: () => state.agency,
+    findOptions: query => {
+      if (agencyCatalog) return matchingAgencies(query);
+      return loadSupervisionAgencies().then(agencies => {
+        agencyCatalog = agencies;
+        return matchingAgencies(query);
+      });
+    },
     onSelect: agency => { state.agency = agency; resetPages(); contextLabels(); void load(); },
+    onDenied: fail,
+  });
+  userPicker = initializeFilterPicker(userHost, {
+    kind: 'user', current, selection: () => state.user,
+    findOptions: async (q, signal) => {
+      const page = await fetchSupervision('users', { q, limit: 20 }, { signal });
+      const items = page.items.map(user => ({
+        id: user.id, name: identityName(user.full_name, user.email),
+        label: [user.full_name, user.email].filter(Boolean).join(' · '),
+      }));
+      return { items, has_next: page.has_next };
+    },
+    onSelect: user => { state.user = user && { id: user.id, name: user.name }; resetPages(); contextLabels(); void load(); },
     onDenied: fail,
   });
   open(state.tab);
   previous = null;
-  return () => { if (current() && !workspace.hidden) saveWorkspace(); agencyPicker?.destroy(); lifetime.abort(); state.request?.abort(); state.pager?.destroy(); state.payload = null; state.lists = {}; };
+  return () => { if (current() && !workspace.hidden) saveWorkspace(); agencyPicker?.destroy(); userPicker?.destroy(); lifetime.abort(); state.request?.abort(); state.pager?.destroy(); state.payload = null; state.lists = {}; };
 };

@@ -80,11 +80,12 @@ preserve the applied scope; 401/403 follow the dashboard's session/denial flow,
 including cancellation of pending private results. Registration logic and its
 network-preview calls are not initialized by this supervisor control.
 
-Selecting a user from the directory filters sessions by `user_id` and activity
-by `actor_user_id`. The activity selector can explicitly switch to owner/target
-(`user_id`); those meanings are never silently interchanged. Saved-work lists
-also use the selected user as owner. The overview remains
-agency-wide. User context is shown only on views that apply that user filter.
+Supervisors can search for a user by name or email directly in Sessions,
+Activity, Agencies, Simulations, Yearly analyses and Fleet and transport network.
+Sessions match the selected user, Activity defaults to the actor and can switch
+to the owner or target, and saved work matches the owner. Agencies lists every
+agency where the selected user has a personal workspace. The overview remains
+agency-wide. Clearing a user filter preserves the agency filter.
 
 Search, category, action, session status and 20/50/100-row pagination run on the
 server. Filter/page-size changes restart at the first page. Pages are live views

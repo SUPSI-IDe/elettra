@@ -7,7 +7,7 @@ export const SUPERVISION_ACTIONS = MONITOR_ACTIONS;
 const FILTERS = {
   overview: ["from", "to", "agency_id"],
   users: ["agency_id", "q", "skip", "limit"],
-  agencies: ["q", "skip", "limit"],
+  agencies: ["q", "user_id", "skip", "limit"],
   sessions: ["from", "to", "agency_id", "user_id", "status", "skip", "limit"],
   events: ["from", "to", "agency_id", "user_id", "actor_user_id", "category", "action", "skip", "limit"],
   runs: ["from", "to", "agency_id", "user_id", "agency_context_source", "kind", "status", "operation_id", "skip", "limit"],

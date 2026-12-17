@@ -57,6 +57,8 @@ const rows = {
   to: ['Until (excluded)', 'Fino a (escluso)', 'Au (exclu)', 'Bis (ausschliesslich)'],
   agency: ['Agency', 'Agenzia', 'Agence', 'Agentur'],
   all_agencies: ['All agencies', 'Tutte le agenzie', 'Toutes les agences', 'Alle Agenturen'],
+  user_search_error: ['User search is unavailable.', 'Ricerca utenti non disponibile.', 'Recherche d’utilisateurs indisponible.', 'Benutzersuche nicht verfügbar.'],
+  no_matching_users: ['No matching users.', 'Nessun utente corrispondente.', 'Aucun utilisateur correspondant.', 'Keine passenden Benutzer gefunden.'],
   agency_search_error: ['Agency search is unavailable.', 'Ricerca agenzie non disponibile.', 'Recherche d’agences indisponible.', 'Agentursuche nicht verfügbar.'],
   agency_search_more: ['Refine your search for more results.', 'Affina la ricerca per altri risultati.', 'Affinez la recherche pour plus de résultats.', 'Verfeinern Sie die Suche für weitere Ergebnisse.'],
   choose_agency: ['Choose agency', 'Scegli agenzia', 'Choisir une agence', 'Agentur wählen'],

@@ -375,7 +375,7 @@ export function registerSupervisorSessionTests(test, expect, { globalScope = fal
       await expect(page.locator(".supervision-page")).toBeVisible();
       await page.locator(".language-select").selectOption(lang);
       await expect(page.locator(".supervision-page h1")).toHaveText(translations[lang]["supervision.title"]);
-      await expect(page.locator(".supervision-eyebrow")).toHaveText(translations[lang]["supervision.read_only"]);
+      await expect(page.locator(".supervision-eyebrow")).toHaveCount(0);
       for (const width of [1440, 820, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         if (width <= 1080) await expect(page.locator("#primary-nav")).not.toBeVisible();

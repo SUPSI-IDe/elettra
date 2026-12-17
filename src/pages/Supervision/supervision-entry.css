@@ -11,7 +11,6 @@
   gap: 1rem;
 }
 .supervision-access-card :is(h2, p) { margin: 0; }
-.supervision-eyebrow { font-weight: 600; color: var(--color-primary); }
 .supervision-session-name { font-weight: 600; overflow-wrap: anywhere; }
 .session-access-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .monitor-layout { padding: var(--layout-content-padding); min-width: 0; }
@@ -20,14 +19,13 @@
 .monitor-account p { margin: 0; }
 .monitor-workspace { min-width: 0; }
 .monitor-workspace[hidden], .monitor-layout [hidden] { display: none; }
-.monitor-filters, .monitor-panel, .monitor-user-context, .monitor-denied { background: var(--color-surface); border: 1px solid var(--border-light); border-radius: .75rem; padding: 1rem; }
+.monitor-filters, .monitor-panel, .monitor-denied { background: var(--color-surface); border: 1px solid var(--border-light); border-radius: .75rem; padding: 1rem; }
 .monitor-filters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .monitor-filters legend { font-weight: 600; margin-bottom: .75rem; }
 .monitor-filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
 .monitor-filter-fields label, .monitor-list-filters label, .monitor-agency-picker { display: grid; gap: .4rem; min-width: 0; }
 .monitor-filters :is(input, select), .monitor-list-filters :is(input, select) { width: 100%; min-width: 0; padding: .5rem; border: 1px solid var(--border-light); border-radius: .3rem; background: var(--color-surface); color: inherit; }
 .monitor-filters p, .monitor-explanation, .monitor-coverage { font-size: .875rem; line-height: 1.5; }
-.monitor-user-context { margin-top: 1rem; overflow-wrap: anywhere; }
 .monitor-panel { min-width: 0; margin-top: 1.25rem; }
 .monitor-panel h2 { margin-top: 0; }
 .monitor-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1rem 0; }
@@ -52,7 +50,6 @@
 
 /* Scope these rules above generic form/table styles, also in compiled builds. */
 .supervision-page .page-header { padding: 1rem var(--layout-content-padding); }
-.supervision-page .supervision-eyebrow { margin: 0 0 .35rem; font-size: .8rem; }
 .supervision-page .page-title { margin: 0; font-size: 1.5rem; }
 .supervision-page .intro { margin: .35rem 0 0; font-size: .9rem; }
 .supervision-page .monitor-filters { display: block; }
@@ -70,6 +67,7 @@
 .monitor-filter-footer .monitor-period-summary { margin: 0; font-size: .85rem; color: var(--text-secondary); }
 .monitor-history-status { display: inline-block; color: var(--text-secondary); font-size: .8rem; }
 .supervision-page .monitor-agency-picker { display: grid; align-content: start; gap: .4rem; }
+.supervision-page .monitor-agency-picker[hidden] { display: none; }
 .monitor-agency-picker > label { font-size: .875rem; font-weight: 600; }
 .monitor-agency-entry { min-width: 0; }
 .supervision-page .monitor-filters .monitor-agency-entry > input { padding-right: 2.75rem; }

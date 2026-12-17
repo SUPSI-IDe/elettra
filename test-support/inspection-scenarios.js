@@ -160,6 +160,23 @@ export function registerInspectionTests(test, expect) {
    expect(state.requests.at(-1).params.agency_context_source).toBeUndefined();
   }
  });
+ test('owner selection follows saved lists and fleet tables show the selected category', async ({ page }) => {
+  const state = states.get(page); await state.start();
+  await tab(page, 'runs');
+  const search = page.locator('[data-monitor="user-search"]');
+  await search.fill('user24@');
+  await page.locator(`[data-user-option="${userId(24)}"]`).click();
+  for (const section of ['runs', 'analyses', 'resources']) {
+   await tab(page, section);
+   await expect(rows(page)).toHaveCount(0);
+   expect(state.requests.at(-1).params.user_id).toBe(userId(24));
+  }
+  await page.locator('[data-monitor="clear-user"]').click();
+  await expect(rows(page)).toHaveCount(20);
+  await expect(page.locator('[data-monitor="output"] caption')).toHaveText('Bus models');
+  await expect(page.locator('[data-monitor="output"] th')).toHaveCount(4);
+  await expect(page.locator('[name="agency_context_source"]')).toHaveAccessibleDescription(translations.en['monitor.agency_source_hint']);
+ });
  test('work filters intersect and inapplicable filters do not reach other list kinds', async ({ page }) => {
   const state = states.get(page); await state.start(); await tab(page, 'runs');
   await page.locator('[name="period"]').selectOption('custom');

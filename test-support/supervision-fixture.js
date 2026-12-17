@@ -51,7 +51,10 @@ export function supervisionResponse(section, params = new URLSearchParams(), ove
   let items = override[section] ?? ({ users: supervisionUsers, agencies: supervisionAgencies, sessions: supervisionSessions, events: supervisionEvents }[section]?.() || []);
   if (params.get('q')) items = items.filter(row => [row.full_name, row.email, row.name].filter(Boolean).join(' ').toLowerCase().includes(params.get('q').toLowerCase()));
   for (const field of ['status', 'category', 'action', 'actor_user_id']) if (params.get(field)) items = items.filter(row => row[field] === params.get(field));
-  if (params.get('user_id')) items = items.filter(row => (section === 'events' ? row.owner_user_id : row.user_id) === params.get('user_id'));
+  if (section === 'agencies' && params.has('user_id')) {
+    const workspaces = override.workspaces ?? {};
+    items = items.filter(row => workspaces[params.get('user_id')]?.includes(row.id));
+  } else if (params.get('user_id')) items = items.filter(row => (section === 'events' ? row.owner_user_id : row.user_id) === params.get('user_id'));
   if (params.get('agency_id')) items = items.filter(row => (section === 'events' ? row.resource_agency_id : section === 'sessions' ? row.agency_id_at_login : row.agency_id) === params.get('agency_id'));
   const total = items.length, skip = Number(params.get('skip') || 0), limit = Number(params.get('limit') || 20);
   items = items.slice(skip, skip + limit);

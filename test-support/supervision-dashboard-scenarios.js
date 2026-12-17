@@ -32,7 +32,7 @@ export function registerDashboardTests(test, expect) {
       if (url.pathname === '/api/v1/version') return route.fulfill({ json: { version: 'dashboard-test' } });
       if (url.pathname === '/api/v1/agency/agencies/test-agency') return route.fulfill({ json: { id: 'test-agency', agency_name: 'Test agency' } });
       const section = url.pathname.replace('/api/v1/supervision/', '');
-      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
+      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'user_id', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
       if (request.method() !== 'GET' || !allowed[section] || [...url.searchParams.keys()].some(key => !allowed[section].includes(key))) {
         state.unexpected.push(`${request.method()} ${url.pathname}${url.search}`); return route.fulfill({ status: 500 });
       }
@@ -190,7 +190,8 @@ export function registerDashboardTests(test, expect) {
     await expect(page.locator('[data-monitor="period-picker"]')).toBeHidden();
     await open(page, 'events'); expect(state.last('events').params.from).toBe('2026-11-27T23:00:00.000Z');
     await open(page, 'agencies'); expect(state.last('agencies').params.agency_id).toBeUndefined(); expect(state.last('agencies').params.from).toBeUndefined();
-    await expect(page.locator('[data-monitor="filters"]')).toBeHidden();
+    await expect(page.locator('[data-monitor="agency-picker"]')).toBeHidden();
+    await expect(page.locator('[data-monitor="user-picker"]')).toBeVisible();
     await open(page, 'events');
     const before = state.requests.length;
     await page.locator('[name="to"]').fill('27.11.2026'); await page.locator('[data-monitor="filters"] button[type="submit"]').click();
@@ -527,13 +528,35 @@ export function registerDashboardTests(test, expect) {
   test('user context appears only on views actually filtered by that user', async ({ page }) => {
     const state = fixtures.get(page); await state.start(); await open(page, 'users');
     await rows(page).first().getByRole('button', { name: 'Sessions', exact: true }).click();
-    await expect(page.locator('[data-monitor="user-context"]')).toBeVisible();
-    await expect(page.locator('[data-monitor="user-label"]')).toHaveText('Alice Alpha');
-    await open(page, 'overview'); await expect(page.locator('[data-monitor="user-context"]')).toBeHidden();
+    await expect(page.locator('[data-monitor="user-picker"]')).toBeVisible();
+    await expect(page.locator('[data-monitor="user-search"]')).toHaveValue('Alice Alpha');
+    await open(page, 'overview'); await expect(page.locator('[data-monitor="user-picker"]')).toBeHidden();
     expect(state.last('overview').params.user_id).toBeUndefined();
-    await open(page, 'users'); await expect(page.locator('[data-monitor="user-context"]')).toBeHidden();
-    await open(page, 'events'); await expect(page.locator('[data-monitor="user-context"]')).toBeVisible();
+    await open(page, 'users'); await expect(page.locator('[data-monitor="user-picker"]')).toBeHidden();
+    await open(page, 'events'); await expect(page.locator('[data-monitor="user-picker"]')).toBeVisible();
     expect(state.last('events').params.actor_user_id).toBe(userId(1));
+  });
+  test('find a user by email directly in activity, combine with agency, and clear independently', async ({ page }) => {
+    const state = fixtures.get(page); await state.start(); await open(page, 'events');
+    await page.locator('[data-monitor="agency-search"]').fill('Beta');
+    await page.locator(`[data-agency-option="${AGENCY_B}"]`).click();
+    const search = page.locator('[data-monitor="user-search"]');
+    await search.fill('user24@');
+    const choice = page.locator(`[data-user-option="${userId(24)}"]`);
+    await expect(choice).toContainText('user24@example.invalid');
+    await search.press('ArrowDown'); await search.press('Enter');
+    await expect.poll(() => state.last('events').params).toMatchObject({actor_user_id: userId(24), agency_id: AGENCY_B});
+    state.overrides.workspaces = { [userId(24)]: [AGENCY_A, AGENCY_B] };
+    await open(page, 'agencies');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).first()).toContainText('Agency Alpha');
+    await expect(rows(page).last()).toContainText('Agency Beta');
+    expect(state.last('agencies').params.user_id).toBe(userId(24));
+    await open(page, 'sessions');
+    expect(state.last('sessions').params).toMatchObject({user_id: userId(24), agency_id: AGENCY_B});
+    await page.locator('[data-monitor="clear-user"]').click();
+    await expect.poll(() => state.last('sessions').params.user_id).toBeUndefined();
+    expect(state.last('sessions').params.agency_id).toBe(AGENCY_B);
   });
   test('ordinary accounts do not request supervision data', async ({ page }) => {
     const state = fixtures.get(page); state.role = 'analyst'; await page.goto('./#supervision');
