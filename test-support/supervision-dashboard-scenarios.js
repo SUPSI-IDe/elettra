@@ -32,7 +32,7 @@ export function registerDashboardTests(test, expect) {
       if (url.pathname === '/api/v1/version') return route.fulfill({ json: { version: 'dashboard-test' } });
       if (url.pathname === '/api/v1/agency/agencies/test-agency') return route.fulfill({ json: { id: 'test-agency', agency_name: 'Test agency' } });
       const section = url.pathname.replace('/api/v1/supervision/', '');
-      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['include_work_counts', 'q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
+      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
       if (request.method() !== 'GET' || !allowed[section] || [...url.searchParams.keys()].some(key => !allowed[section].includes(key))) {
         state.unexpected.push(`${request.method()} ${url.pathname}${url.search}`); return route.fulfill({ status: 500 });
       }
@@ -177,9 +177,10 @@ export function registerDashboardTests(test, expect) {
     await expect(rows(page)).toHaveCount(20);
     await page.locator('[data-role="pagination-page-size"]').selectOption('100'); await expect(rows(page)).toHaveCount(100);
     await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(25);
-    expect(state.requests.filter(row => row.section === 'agencies')
-      .every(row => row.params.include_work_counts === 'false')).toBe(true);
     await rows(page).filter({ hasText: 'Agency Beta' }).getByRole('button').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    const inventory = page.getByRole('table', { name: 'Currently saved work · all dates' });
+    await expect(inventory.locator('tbody tr')).toHaveCount(9);
+    await expect(inventory.getByRole('row').filter({ hasText: 'Prediction' })).toContainText('12');
     expect(state.last('overview').params.agency_id).toBe(AGENCY_B);
     await page.locator('[name="period"]').selectOption('custom');
     await page.locator('[name="from"]').fill('28.11.2026'); await page.locator('[name="to"]').fill('29.11.2026');

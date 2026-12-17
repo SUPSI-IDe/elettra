@@ -28,7 +28,7 @@ export const supervisionUsers = () => Array.from({ length: 25 }, (_, n) => ({
 }));
 export const supervisionAgencies = () => Array.from({ length: 125 }, (_, n) => ({
   id: n === 0 ? AGENCY_A : n === 124 ? AGENCY_B : `22222222-2222-4222-8222-${String(n).padStart(12, '0')}`,
-  name: n === 0 ? 'Agency Alpha' : n === 124 ? 'Agency Beta' : `Agency ${n + 1}`, timezone: 'Europe/Rome', current_user_count: 1, current_work_counts: { prediction: 3 },
+  name: n === 0 ? 'Agency Alpha' : n === 124 ? 'Agency Beta' : `Agency ${n + 1}`, timezone: 'Europe/Rome', current_user_count: 1,
 }));
 export const supervisionSessions = () => Array.from({ length: 25 }, (_, n) => ({
   id: `33333333-3333-4333-8333-${String(n + 1).padStart(12, '0')}`, user_id: userId(n % 2 + 1), user_full_name: n % 2 === 0 ? 'Alice Alpha' : 'User 2', user_email: `user${n % 2 + 1}@example.invalid`, agency_id_at_login: AGENCY_B, agency_name_at_login: 'Agency Beta at login',
@@ -45,11 +45,10 @@ export const supervisionEvents = () => Array.from({ length: 25 }, (_, n) => ({
 }));
 export function supervisionResponse(section, params = new URLSearchParams(), override = {}) {
   if (section === 'agency-options') return { schema_version: 1, items: (override.agencies ?? supervisionAgencies()).map(({ id, name }) => ({ id, name })) };
-  if (section === 'overview') return { ...supervisionOverview(), ...(params.get('from') ? { from: params.get('from'), to: params.get('to') } : {}) };
+  if (section === 'overview') return { ...supervisionOverview(),
+    current_work_counts: params.has('agency_id') ? { prediction: 12, optimization: 2, analysis: 1, 'bus-models': 1,
+      buses: 5, depots: 3, shifts: 9, 'auxiliary-trips': 5, 'gtfs-routes': 2 } : null, ...(params.get('from') ? { from: params.get('from'), to: params.get('to') } : {}) };
   let items = override[section] ?? ({ users: supervisionUsers, agencies: supervisionAgencies, sessions: supervisionSessions, events: supervisionEvents }[section]?.() || []);
-  if (section === 'agencies' && params.get('include_work_counts') === 'false') {
-    items = items.map(({ id, name, timezone, current_user_count }) => ({ id, name, timezone, current_user_count }));
-  }
   if (params.get('q')) items = items.filter(row => [row.full_name, row.email, row.name].filter(Boolean).join(' ').toLowerCase().includes(params.get('q').toLowerCase()));
   for (const field of ['status', 'category', 'action', 'actor_user_id']) if (params.get(field)) items = items.filter(row => row[field] === params.get(field));
   if (params.get('user_id')) items = items.filter(row => (section === 'events' ? row.owner_user_id : row.user_id) === params.get('user_id'));

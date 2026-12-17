@@ -7,7 +7,7 @@ export const SUPERVISION_ACTIONS = MONITOR_ACTIONS;
 const FILTERS = {
   overview: ["from", "to", "agency_id"],
   users: ["agency_id", "q", "skip", "limit"],
-  agencies: ["include_work_counts", "q", "skip", "limit"],
+  agencies: ["q", "skip", "limit"],
   sessions: ["from", "to", "agency_id", "user_id", "status", "skip", "limit"],
   events: ["from", "to", "agency_id", "user_id", "actor_user_id", "category", "action", "skip", "limit"],
   runs: ["from", "to", "agency_id", "user_id", "agency_context_source", "kind", "status", "operation_id", "skip", "limit"],
@@ -51,6 +51,7 @@ const validPayload = (section, payload) => {
     ["active_users_last_15_minutes", "login_successes", "simulation_submissions", "security_rejections"].every(key => count(payload[key])) &&
     ["prediction_runs", "optimization_runs"].every(key => ["total", "pending", "running", "completed", "failed", "other"].every(status => count(payload[key]?.[status])) &&
       payload[key].total === ["pending", "running", "completed", "failed", "other"].reduce((sum, status) => sum + payload[key][status], 0)) &&
+    (payload.current_work_counts == null || WORK_KINDS.every(kind => count(payload.current_work_counts[kind]))) &&
     Array.isArray(payload.agency_distribution);
   return Array.isArray(payload.items) && payload.items.every(row => row && typeof row.id === "string") &&
     ["total", "skip", "count"].every(key => count(payload[key])) && payload.count === payload.items.length &&

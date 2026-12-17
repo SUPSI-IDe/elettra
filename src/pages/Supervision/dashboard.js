@@ -4,7 +4,7 @@ import { getSessionUser, handleUnauthorizedSession } from "../../api/session.js"
 import { readAccessToken } from "../../api/client.js";
 import { I18N_CHANGE_EVENT, t } from "../../i18n/index.js";
 import { installPaginationControl } from "../../dom/pagination.js";
-import { RESOURCE_KINDS } from "../../utils/inspection-target.js";
+import { RESOURCE_KINDS, WORK_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
@@ -104,7 +104,7 @@ export const initializeDashboard = (root, options = {}) => {
   };
   const query = () => {
     const { tab } = state, list = listState();
-    if (tab === "agencies") return { include_work_counts: false, q: list.q, skip: list.skip, limit: list.limit };
+    if (tab === "agencies") return { q: list.q, skip: list.skip, limit: list.limit };
     const filters = { agency_id: state.agency?.id };
     if (tab !== "users" && tab !== "resources") Object.assign(filters, { from: state.from, to: state.to });
     if (tab === "overview") return filters;
@@ -132,6 +132,10 @@ export const initializeDashboard = (root, options = {}) => {
       cards.append(card);
     }
     output.append(cards);
+    if (state.agency && payload.current_work_counts) {
+      output.append(table(key("agency_inventory"), ["kind", "inventory_count"],
+        WORK_KINDS.map(kind => [vocabulary(kind), number(payload.current_work_counts[kind])])));
+    }
     const statusRows = ["pending", "running", "completed", "failed", "other"].map(status => [vocabulary(status), number(payload.prediction_runs[status]), number(payload.optimization_runs[status])]);
     output.append(table(key("run_statuses"), ["status", "predictions", "optimizations"], statusRows));
     output.append(table(key("distribution"), ["agency", "current_users", "active", "logins", "submissions", "predictions", "optimizations"],
