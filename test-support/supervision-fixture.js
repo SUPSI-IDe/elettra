@@ -47,6 +47,9 @@ export function supervisionResponse(section, params = new URLSearchParams(), ove
   if (section === 'agency-options') return { schema_version: 1, items: (override.agencies ?? supervisionAgencies()).map(({ id, name }) => ({ id, name })) };
   if (section === 'overview') return { ...supervisionOverview(), ...(params.get('from') ? { from: params.get('from'), to: params.get('to') } : {}) };
   let items = override[section] ?? ({ users: supervisionUsers, agencies: supervisionAgencies, sessions: supervisionSessions, events: supervisionEvents }[section]?.() || []);
+  if (section === 'agencies' && params.get('include_work_counts') === 'false') {
+    items = items.map(({ id, name, timezone, current_user_count }) => ({ id, name, timezone, current_user_count }));
+  }
   if (params.get('q')) items = items.filter(row => [row.full_name, row.email, row.name].filter(Boolean).join(' ').toLowerCase().includes(params.get('q').toLowerCase()));
   for (const field of ['status', 'category', 'action', 'actor_user_id']) if (params.get(field)) items = items.filter(row => row[field] === params.get(field));
   if (params.get('user_id')) items = items.filter(row => (section === 'events' ? row.owner_user_id : row.user_id) === params.get('user_id'));

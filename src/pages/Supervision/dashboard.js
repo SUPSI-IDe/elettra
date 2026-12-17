@@ -104,7 +104,7 @@ export const initializeDashboard = (root, options = {}) => {
   };
   const query = () => {
     const { tab } = state, list = listState();
-    if (tab === "agencies") return { q: list.q, skip: list.skip, limit: list.limit };
+    if (tab === "agencies") return { include_work_counts: false, q: list.q, skip: list.skip, limit: list.limit };
     const filters = { agency_id: state.agency?.id };
     if (tab !== "users" && tab !== "resources") Object.assign(filters, { from: state.from, to: state.to });
     if (tab === "overview") return filters;

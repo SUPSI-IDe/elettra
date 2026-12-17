@@ -32,7 +32,7 @@ export function registerDashboardTests(test, expect) {
       if (url.pathname === '/api/v1/version') return route.fulfill({ json: { version: 'dashboard-test' } });
       if (url.pathname === '/api/v1/agency/agencies/test-agency') return route.fulfill({ json: { id: 'test-agency', agency_name: 'Test agency' } });
       const section = url.pathname.replace('/api/v1/supervision/', '');
-      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
+      const allowed = { 'agency-options': [], overview: ['from', 'to', 'agency_id'], users: ['q', 'agency_id', 'skip', 'limit'], agencies: ['include_work_counts', 'q', 'skip', 'limit'], sessions: ['from', 'to', 'agency_id', 'user_id', 'status', 'skip', 'limit'], events: ['from', 'to', 'agency_id', 'actor_user_id', 'user_id', 'category', 'action', 'skip', 'limit'] };
       if (request.method() !== 'GET' || !allowed[section] || [...url.searchParams.keys()].some(key => !allowed[section].includes(key))) {
         state.unexpected.push(`${request.method()} ${url.pathname}${url.search}`); return route.fulfill({ status: 500 });
       }
@@ -166,8 +166,19 @@ export function registerDashboardTests(test, expect) {
   test('agency selection reaches later pages and applies UTC periods only to applicable surfaces', async ({ page }) => {
     const state = fixtures.get(page); await state.start();
     await open(page, 'agencies'); await expect(rows(page)).toHaveCount(20);
+    const search = page.locator('[data-monitor="list-filters"]');
+    await search.locator('[name="q"]').fill('missing-agency');
+    await search.getByRole('button').click();
+    await expect.poll(() => state.last('agencies').params.q).toBe('missing-agency');
+    await expect(rows(page)).toHaveCount(0);
+    await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
+    await search.locator('[name="q"]').fill('');
+    await search.getByRole('button').click();
+    await expect(rows(page)).toHaveCount(20);
     await page.locator('[data-role="pagination-page-size"]').selectOption('100'); await expect(rows(page)).toHaveCount(100);
     await page.locator('[data-role="pagination-next"]').click(); await expect(rows(page)).toHaveCount(25);
+    expect(state.requests.filter(row => row.section === 'agencies')
+      .every(row => row.params.include_work_counts === 'false')).toBe(true);
     await rows(page).filter({ hasText: 'Agency Beta' }).getByRole('button').click(); await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
     expect(state.last('overview').params.agency_id).toBe(AGENCY_B);
     await page.locator('[name="period"]').selectOption('custom');
