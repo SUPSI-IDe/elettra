@@ -50,8 +50,8 @@ export function registerInspectionTests(test, expect) {
  test('all supervisor sections and saved details share the translated loading popup', async ({ page }, testInfo) => {
   const state = states.get(page), popup = page.locator('.monitor-loading-popup');
   await state.start();
-  for (const section of ['users', 'sessions', 'events', 'runs', 'analyses', 'resources', 'agencies', 'overview']) {
-   const path = section === 'resources' ? 'resources/bus-models' : section;
+  for (const section of ['users', 'sessions', 'events', 'runs', 'analyses', 'resources', 'shifts', 'depots', 'network', 'agencies', 'overview']) {
+   const path = {resources: 'resources/bus-models', shifts: 'resources/shifts', depots: 'resources/depots', network: 'resources/auxiliary-trips'}[section] || section;
    let release; state.gates[path] = new Promise(resolve => { release = resolve; });
    await clickSupervisionSection(page, section);
    await expect(popup).toBeVisible(); await expect(popup.locator('h3')).toHaveText(translations.en['common.loading_data']);
@@ -166,7 +166,7 @@ export function registerInspectionTests(test, expect) {
   const search = page.locator('[data-monitor="user-search"]');
   await search.fill('user24@');
   await page.locator(`[data-user-option="${userId(24)}"]`).click();
-  for (const section of ['runs', 'analyses', 'resources']) {
+  for (const section of ['runs', 'analyses', 'shifts', 'depots', 'network', 'resources']) {
    await tab(page, section);
    await expect(rows(page)).toHaveCount(0);
    expect(state.requests.at(-1).params.user_id).toBe(userId(24));
@@ -240,13 +240,27 @@ export function registerInspectionTests(test, expect) {
   await state.detail('analysis'); await expect(content(page)).toContainText(translations.en[`inspect.${availability}`]);
   await expect(page.locator('[data-inspection-section="results"] details')).toHaveCount(0); expect(await content(page).innerText()).not.toContain('3600 s'); expect(state.requests.length).toBe(1);
  });
- test('all six resource types use dedicated GETs and restore their resource selector', async ({ page }) => {
-  const state = states.get(page); await state.start(); await tab(page, 'resources');
-  for (const kind of resourceKinds) {
-   await page.locator('[name="resource_kind"]').selectOption(kind); await page.locator('[data-monitor="list-filters"] button').click(); await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false');
-   expect(state.requests.at(-1).path).toBe(`resources/${kind}`); expect(state.requests.at(-1).params.from).toBeUndefined();
-   await rows(page).first().getByRole('button', { name: 'Details', exact: true }).click(); await loaded(page); await expect(content(page)).toContainText('This resource has no calculation result');
-   await page.locator('[data-inspect="back"]').click(); await expect(rows(page)).toHaveCount(20); await expect(page.locator('[name="resource_kind"]')).toHaveValue(kind);
+ test('resource sections under Agencies use dedicated lists and restore the selected category from details', async ({ page }) => {
+  const state = states.get(page); await state.start();
+  const links = await page.locator('[data-monitor-tab]').evaluateAll(nodes => nodes.map(node => node.dataset.monitorTab));
+  expect(links.slice(links.indexOf('agencies') + 1, links.indexOf('runs'))).toEqual(['resources', 'shifts', 'depots', 'network']);
+  for (const [view, kinds] of Object.entries({resources: ['bus-models', 'buses'], shifts: ['shifts'], depots: ['depots'], network: ['auxiliary-trips', 'gtfs-routes']})) {
+   await tab(page, view);
+   const selector = page.locator('[name="resource_kind"]');
+   if (kinds.length === 1) await expect(selector).toHaveCount(0);
+   else expect(await selector.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(kinds);
+   for (const kind of kinds) {
+    if (kind !== kinds[0]) {
+     await selector.selectOption(kind); await page.locator('[data-monitor="list-filters"] button').click();
+     await expect(page.locator('[data-monitor="panel"]')).toHaveAttribute('aria-busy', 'false');
+    }
+    expect(state.requests.at(-1).path).toBe(`resources/${kind}`); expect(state.requests.at(-1).params.from).toBeUndefined();
+    await rows(page).first().getByRole('button', { name: 'Details', exact: true }).click(); await loaded(page);
+    await expect(page).toHaveURL(new RegExp('kind='+kind+'&id='));
+    await page.locator('[data-inspect="back"]').click(); await expect(rows(page)).toHaveCount(20);
+    await expect(page.locator(`[data-monitor-tab="${view}"]`)).toHaveAttribute('aria-current', 'page');
+    if (kinds.length > 1) await expect(selector).toHaveValue(kind);
+   }
   }
  });
  test('malicious, missing and unsupported references never become external or ordinary requests', async ({ page }) => {

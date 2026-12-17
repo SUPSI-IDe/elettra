@@ -4,7 +4,7 @@ import { getSessionUser, handleUnauthorizedSession } from "../../api/session.js"
 import { readAccessToken } from "../../api/client.js";
 import { I18N_CHANGE_EVENT, t } from "../../i18n/index.js";
 import { installPaginationControl } from "../../dom/pagination.js";
-import { RESOURCE_KINDS, WORK_KINDS } from "../../utils/inspection-target.js";
+import { WORK_KINDS } from "../../utils/inspection-target.js";
 import { triggerPartialLoad } from "../../events.js";
 import { rememberWorkspace, restoreWorkspace, clearWorkspace } from "./workspace-state.js";
 import { supervisionView } from "../../utils/supervision-views.js";
@@ -14,6 +14,13 @@ import { supervisionPeriod, localDateInput, europeanDateInput, parseEuropeanDate
 
 import { key, element, loadingPopup, displayTime, number, vocabulary, button, table, renderCoverage, identityName, person, stacked, statusBadge, resourceLabel } from "./read-view.js";
 export { renderCoverage } from "./read-view.js";
+
+const resourceKindsByView = {
+  resources: ["bus-models", "buses"],
+  shifts: ["shifts"],
+  depots: ["depots"],
+  network: ["auxiliary-trips", "gtfs-routes"],
+};
 
 export const initializeDashboard = (root, options = {}) => {
   const section = root.querySelector(".supervision-page"), workspace = section?.querySelector(".monitor-workspace");
@@ -50,7 +57,7 @@ export const initializeDashboard = (root, options = {}) => {
   if (options.view != null) state.tab = supervisionView(options.view);
   let output, coverage, listForm, pagerHost, agencyPicker, userPicker;
   const listen = (node, event, handler) => node.addEventListener(event, handler, { signal: lifetime.signal });
-  const listState = () => state.lists[state.tab] ??= { skip: 0, limit: 20, q: "", category: "", action: "", status: "", identity_scope: "actor", kind: "", agency_context_source: "", resource_kind: "bus-models" };
+  const listState = () => state.lists[state.tab] ??= { skip: 0, limit: 20, q: "", category: "", action: "", status: "", identity_scope: "actor", kind: "", agency_context_source: "", resource_kind: resourceKindsByView[state.tab]?.[0] };
   const periodControls = () => {
     const dated = supervisionUsesDates(state.tab), custom = dated && period.value === 'custom';
     agencyHost.hidden = state.tab === 'agencies';
@@ -77,7 +84,7 @@ export const initializeDashboard = (root, options = {}) => {
   const contextLabels = () => {
     periodControls();
     agencyPicker?.sync();
-    userHost.hidden = !['sessions', 'events', 'agencies', 'runs', 'analyses', 'resources'].includes(state.tab);
+    userHost.hidden = ["overview", "users"].includes(state.tab);
     userPicker?.sync();
     for (const tab of tabs) {
       const selected = tab.dataset.monitorTab === state.tab;
@@ -105,7 +112,7 @@ export const initializeDashboard = (root, options = {}) => {
     const { tab } = state, list = listState();
     if (tab === "agencies") return { q: list.q, user_id: state.user?.id, skip: list.skip, limit: list.limit };
     const filters = { agency_id: state.agency?.id };
-    if (tab !== "users" && tab !== "resources") Object.assign(filters, { from: state.from, to: state.to });
+    if (supervisionUsesDates(tab)) Object.assign(filters, { from: state.from, to: state.to });
     if (tab === "overview") return filters;
     Object.assign(filters, { skip: list.skip, limit: list.limit });
     if (tab === "users") filters.q = list.q;
@@ -114,7 +121,7 @@ export const initializeDashboard = (root, options = {}) => {
       Object.assign(filters, { category: list.category, action: list.action });
       if (state.user) filters[list.identity_scope === "actor" ? "actor_user_id" : "user_id"] = state.user.id;
     }
-    if (["runs", "analyses", "resources"].includes(tab)) Object.assign(filters, { user_id: state.user?.id, agency_context_source: list.agency_context_source });
+    if (tab === "runs" || tab === "analyses" || resourceKindsByView[tab]) Object.assign(filters, { user_id: state.user?.id, agency_context_source: list.agency_context_source });
     if (tab === "runs") Object.assign(filters, { kind: list.kind, status: list.status });
     return filters;
   };
@@ -156,7 +163,7 @@ export const initializeDashboard = (root, options = {}) => {
     else if (state.tab === "sessions") output.append(table(key("sessions"), ["identity", "agency_login", "role_login", "login_time", "last_seen", "expires", "ended", "status", "reason"],
       payload.items.map(row => [stacked(button(identityName(row.user_full_name, row.user_email), () => selectUser(row.user_id, identityName(row.user_full_name, row.user_email), "events")), row.user_full_name && row.user_email, row.user_id), agencyContextLabel(row.agency_scope_at_login, row.agency_name_at_login, t), row.role_at_login ? t(`session.role.${row.role_at_login}`) : key("not_recorded"), displayTime(row.created_at),
         displayTime(row.last_seen_at), displayTime(row.expires_at), row.ended_at ? displayTime(row.ended_at) : key("not_ended"), statusBadge(row.status), vocabulary(row.end_reason)])));
-    else if (state.tab === "resources") output.append(table(vocabulary(listState().resource_kind),
+    else if (resourceKindsByView[state.tab]) output.append(table(vocabulary(listState().resource_kind),
       ["name", "owner", "agency_work", "consult"], payload.items.map(row => [
         stacked(row.name || vocabulary(row.kind), null, row.id), person(row.owner_user_id, row.owner_full_name, row.owner_email),
         stacked(row.agency_name || key("unknown_agency"), vocabulary(row.agency_context_source)), button(key("detail"), () => inspect({ kind: row.kind, id: row.id })),
@@ -204,7 +211,7 @@ export const initializeDashboard = (root, options = {}) => {
     output.replaceChildren(loadingPopup()); coverage.replaceChildren();
     state.pager?.setVisible(false);
     try {
-      const path = state.tab === "resources" ? `resources/${listState().resource_kind}` : state.tab;
+      const path = resourceKindsByView[state.tab] ? `resources/${listState().resource_kind}` : state.tab;
       const payload = await fetchSupervision(path, query(), { signal: request.signal });
       if (!valid()) return;
       state.payload = payload;
@@ -241,8 +248,8 @@ export const initializeDashboard = (root, options = {}) => {
     listForm = null; panel.replaceChildren(); contextLabels();
     document.dispatchEvent(new CustomEvent("supervision:view-changed", { detail: { view: tab } }));
     panel.append(element("h2", key(tab)));
-    if (tab === "resources" || tab === "agencies") {
-      const hintKey = tab === "agencies" ? "agency_workspaces_hint" : "resources_hint";
+    if (tab === "agencies") {
+      const hintKey = "agency_workspaces_hint";
       const hint = element("p", key(hintKey), "monitor-explanation");
       hint.dataset.i18n = `monitor.${hintKey}`;
       panel.append(hint);
@@ -257,8 +264,9 @@ export const initializeDashboard = (root, options = {}) => {
         field(listForm, "action", ["", ...SUPERVISION_ACTIONS]);
         field(listForm, "identity_scope", ["actor", "owner"]);
       }
-      if (tab === "resources") field(listForm, "resource_kind", RESOURCE_KINDS);
-      if (["runs", "analyses", "resources"].includes(tab)) field(listForm, "agency_context_source", ["", "recorded", "preserved_before_global_scope", "workspace", "derived_current", "unknown"]);
+      const kinds = resourceKindsByView[tab];
+      if (kinds?.length > 1) field(listForm, "resource_kind", kinds);
+      if (tab === "runs" || tab === "analyses" || resourceKindsByView[tab]) field(listForm, "agency_context_source", ["", "recorded", "preserved_before_global_scope", "workspace", "derived_current", "unknown"]);
       if (tab === "runs") { field(listForm, "kind", ["", "prediction", "optimization"]); field(listForm, "status", ["", "pending", "running", "completed", "failed"]); }
       if (previous?.applied.tab === tab && previous.draft) for (const [name, value] of Object.entries(previous.draft)) {
         const input = listForm.elements.namedItem(name); if (input) input.value = value;

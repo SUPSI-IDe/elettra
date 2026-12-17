@@ -81,7 +81,8 @@ including cancellation of pending private results. Registration logic and its
 network-preview calls are not initialized by this supervisor control.
 
 Supervisors can search for a user by name or email directly in Sessions,
-Activity, Agencies, Simulations, Yearly analyses and Fleet and transport network.
+Activity, Agencies, Fleet, Vehicle blocks, Custom stops, Trips and routes,
+Simulations and Yearly analyses.
 Sessions match the selected user, Activity defaults to the actor and can switch
 to the owner or target, and saved work matches the owner. Agencies lists every
 agency where the selected user has a personal workspace. The overview remains
