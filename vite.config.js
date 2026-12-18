@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, version as viteVersion } from "vite";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -65,6 +65,7 @@ export default defineConfig({
   base: "/elettra/",
   plugins: [deterministicVersionPlugin].filter(Boolean),
   define: {
+    __VITE_VERSION__: JSON.stringify(viteVersion),
     __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version),
   },
   build: {

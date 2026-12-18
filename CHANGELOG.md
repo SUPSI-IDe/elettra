@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.1-rc.3] - 2026-12-18
+
+- Build the frontend with Vite 8.3.8. Show the build-time Vite version in About and the installed FastAPI version when the backend reports it.
+
 ## [1.6.1-rc.2] - 2026-12-18
 
 - Search supervision lists by user name or email and combine the selected user with agency filters. Show the agencies where the selected user has a personal workspace.

@@ -1,5 +1,6 @@
 import { installIdentityAgencyFixture } from "../../test-support/identity-agency-fixture.js";
 import { expect, test } from "@playwright/test";
+import { version as viteVersion } from "vite";
 import { readFileSync } from "node:fs";
 
 const frontendVersion = JSON.parse(
@@ -32,6 +33,7 @@ test("the version lookup starts while session validation is waiting", async ({ p
 
   await expect(page.locator('[data-role="frontend-version"]')).toHaveText(`v${frontendVersion}`);
   await expect(page.locator('[data-role="backend-version"]')).toHaveText("v1.2.3");
+  await expect(page.locator('[data-role="fastapi-version"]')).toBeHidden();
 });
 
 test("About identifies AMSA in each language", async ({ page }) => {
@@ -45,13 +47,18 @@ test("About identifies AMSA in each language", async ({ page }) => {
 
 test("About shows the loaded frontend and the version returned by the backend", async ({ page }) => {
   await page.route("**/api/v1/version", (route) =>
-    route.fulfill({ json: { version: "9.8.7-test" } }));
+    route.fulfill({ json: { version: "9.8.7-test", fastapi_version: "0.123.4" } }));
 
   await page.goto("./#about");
 
   await expect(page.getByRole("heading", { name: "Application versions" })).toBeVisible();
   await expect(page.locator('[data-role="frontend-version"]')).toHaveText(`v${frontendVersion}`);
   await expect(page.locator('[data-role="backend-version"]')).toHaveText("v9.8.7-test");
+  await expect(page.locator('[data-role="vite-version"]')).toHaveText(viteVersion);
+  await expect(page.locator('[data-role="fastapi-version"]')).toHaveText("0.123.4");
+  for (const label of ["Frontend", "Backend"]) {
+    await expect(page.locator(".about-version-list").getByText(label, { exact: true })).toHaveCSS("font-weight", "700");
+  }
   await expect(page.locator("footer")).not.toContainText("Frontend");
 });
 

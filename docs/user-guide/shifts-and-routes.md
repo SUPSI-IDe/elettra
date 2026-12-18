@@ -145,6 +145,6 @@ which vehicle and battery assumptions apply.
 
 ---
 
-> Reference versions: Frontend v1.6.1-rc.2 · Backend v1.11.1-rc.2
+> Reference versions: Frontend v1.6.1-rc.3 · Backend v1.11.1-rc.2
 >
 > Last updated: 2026-12-18
