@@ -122,6 +122,10 @@ test('the supervisor logs in through the compiled UI and filters real users, ses
   await rows(page).getByRole('button', { name: 'Sessions', exact: true }).click();
   await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
   await tab(page, 'agencies');
+  // This fixture has no personal workspaces. Clear the selected user to
+  // consult the complete agency directory.
+  await expect(rows(page)).toHaveCount(0);
+  await page.locator('[data-monitor="clear-user"]').click();
   await expect(rows(page)).toHaveCount(2);
   await rows(page).filter({ hasText: 'Integration Beta' }).getByRole('button').click();
   await expect(panel(page)).toHaveAttribute('aria-busy', 'false');
