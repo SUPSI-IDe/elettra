@@ -549,7 +549,7 @@ export const guideContent = {
       baselineLabel: "Referenzversionen",
       baselineValue: referenceVersions,
       updatedLabel: "Handbuch aktualisiert",
-      updatedValue: "15. Dezember 2026",
+      updatedValue: "18. Dezember 2026",
       footer:
         "ELETTRA unterstützt Vorstudien. Endgültige Fahrzeug-, Lade-, Netz- und Infrastrukturentscheidungen müssen durch eine detaillierte Fachplanung bestätigt werden.",
       skipLink: "Zum Handbuch springen",
@@ -814,7 +814,7 @@ export const guideContent = {
       baselineLabel: "Versions de référence",
       baselineValue: referenceVersions,
       updatedLabel: "Guide mis à jour",
-      updatedValue: "15 décembre 2026",
+      updatedValue: "18 décembre 2026",
       footer:
         "ELETTRA soutient les études de préfaisabilité. Les décisions finales relatives aux véhicules, à la recharge, au réseau et aux infrastructures doivent être confirmées par des études d’ingénierie détaillées.",
       skipLink: "Accéder au guide",
@@ -1065,7 +1065,7 @@ export const guideContent = {
       baselineLabel: "Versioni di riferimento",
       baselineValue: referenceVersions,
       updatedLabel: "Guida aggiornata",
-      updatedValue: "15 dicembre 2026",
+      updatedValue: "18 dicembre 2026",
       footer:
         "ELETTRA supporta studi di prefattibilità. Le decisioni finali su veicoli, ricarica, rete e infrastrutture devono essere confermate mediante una progettazione tecnica dettagliata.",
       skipLink: "Vai alla guida",
