@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.1-rc.2] - 2026-12-18
+
+- Search supervision lists by user name or email and combine the selected user with agency filters. Show the agencies where the selected user has a personal workspace.
+- Give Fleet, Vehicle blocks and Custom stops dedicated navigation below Agencies. Keep auxiliary trips and GTFS routes available in Trips and routes.
+- Clarify agency source labels and simplify resource tables. Show saved-work inventory counts in the overview for one selected agency. Pair with backend 1.11.1-rc.2.
+
 ## [1.6.1-rc.1] - 2026-12-16
 
 - Add the workspace attribution filter to supervisor lists for simulations, analyses and resources in all four languages. Applying a filter returns to the first page.
