@@ -32,7 +32,7 @@ jobs:
 
   deploy:
     needs: release-channel
-    if: needs.release-channel.outputs.channel == 'stable'
+    if: needs.release-channel.outputs.channel == 'stable' && !contains(github.event.head_commit.message, '[skip pages]')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

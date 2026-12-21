@@ -256,6 +256,6 @@ To update an annual analysis, choose **Create a copy with the current model**. I
 
 ---
 
-> Reference versions: Frontend v1.6.1-rc.3 · Backend v1.11.1-rc.2
+> Reference versions: Frontend v1.6.1 · Backend v1.11.1
 >
 > Last updated: 2026-12-18
